@@ -1,0 +1,131 @@
+<* c3ro.lock (REQ-DEP-005): what each dependency resolved to. *>
+module c3ro::lock;
+import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, std::sort;
+import c3ro::jsonw, c3ro::manifest;
+
+excuse INVALID_LOCK;
+
+struct Entry
+{
+	String name;
+	Source source;
+	String location;
+	String request;   // Dep.tref(): "tag:v1", "branch:main", ...
+	String commit;    // git only
+}
+
+struct Lock
+{
+	String c3c;
+	List{Entry} entries;
+}
+
+fn void Entry.free(&self)
+{
+	self.name.free(mem);
+	self.location.free(mem);
+	self.request.free(mem);
+	self.commit.free(mem);
+}
+
+fn void Lock.free(&self)
+{
+	foreach (&e : self.entries) e.free();
+	self.entries.free();
+	self.c3c.free(mem);
+}
+
+<* The entry recorded for `d`, if it was resolved from the same request. *>
+fn Entry*? Lock.find(&self, Dep* d)
+{
+	foreach (&e : self.entries)
+	{
+		if (e.name == d.name && e.source == d.source && e.location == d.location && e.request == d.tref()) return e;
+	}
+	return NOT_FOUND~;
+}
+
+<* `commit` may point into the entry being replaced, so the new entry is copied before the old one is freed. *>
+fn void Lock.set(&self, Dep* d, String commit)
+{
+	Entry fresh = { .name = d.name.copy(mem), .source = d.source, .location = d.location.copy(mem),
+		.request = d.tref().copy(mem), .commit = commit.copy(mem) };
+	foreach (i, &e : self.entries)
+	{
+		if (e.name == d.name)
+		{
+			e.free();
+			self.entries.remove_at(i);
+			break;
+		}
+	}
+	self.entries.push(fresh);
+	quicksort(self.entries.array_view(), fn int(Entry a, Entry b) => a.name.compare_to(b.name));
+}
+
+<* Drop entries whose name is not in `m`. *>
+fn void Lock.retain(&self, Manifest* m)
+{
+	for (sz i = self.entries.len() - 1; i >= 0; i--)
+	{
+		if (m.find(self.entries[i].name) < 0)
+		{
+			self.entries[i].free();
+			self.entries.remove_at(i);
+		}
+	}
+}
+
+<* True when every dependency of `m` has a matching entry and there are no others. *>
+fn bool Lock.satisfies(&self, Manifest* m)
+{
+	if (self.entries.len() != m.deps.len()) return false;
+	foreach (&d : m.deps) if (!@ok(self.find(d))) return false;
+	return true;
+}
+
+fn void? Lock.load(&self, String root)
+{
+	self.entries.init(mem);
+	String p = root.tconcat("/c3ro.lock");
+	if (!file::is_file(p)) return;
+	@pool()
+	{
+		Object* o = json::tparse((String)file::load_temp(p)!) ?? INVALID_LOCK~!;
+		self.c3c = (o.get_string("c3c") ?? "").copy(mem);
+		Object* list = o.get("packages") ?? INVALID_LOCK~!;
+		for (sz i = 0; i < list.get_len(); i++)
+		{
+			Object* e = list.get_at(i);
+			String src = e.get_string("source") ?? INVALID_LOCK~!;
+			Source s = src == "git" ? GIT : src == "path" ? PATH : REGISTRY;
+			self.entries.push({ .name = e.get_string("name").copy(mem) ?? INVALID_LOCK~!, .source = s,
+				.location = (e.get_string("location") ?? "").copy(mem), .request = (e.get_string("request") ?? "").copy(mem),
+				.commit = (e.get_string("commit") ?? "").copy(mem) });
+		}
+	};
+}
+
+fn String Lock.tformat(&self)
+{
+	DString out = dstring::temp();
+	out.append("{\n  \"version\": 1,\n");
+	out.appendf("  \"c3c\": %s,\n", jsonw::tquote(self.c3c));
+	out.append("  \"packages\": [");
+	foreach (i, e : self.entries)
+	{
+		out.append(i == 0 ? "\n" : ",\n");
+		out.appendf("    { \"name\": %s, \"source\": %s, \"location\": %s", jsonw::tquote(e.name),
+			jsonw::tquote(manifest::source_name(e.source)), jsonw::tquote(e.location));
+		if (e.request.len) out.appendf(", \"request\": %s", jsonw::tquote(e.request));
+		if (e.commit.len) out.appendf(", \"commit\": %s", jsonw::tquote(e.commit));
+		out.append(" }");
+	}
+	out.append(self.entries.len() ? "\n  ]\n}\n" : "]\n}\n");
+	return out.str_view();
+}
+
+fn void? Lock.save(&self, String root) => @pool()
+{
+	file::save(root.tconcat("/c3ro.lock"), self.tformat())!;
+}
