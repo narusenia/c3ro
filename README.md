@@ -7,7 +7,19 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 - Lua recipes for libraries that need a special build
 - Ships **cubiq**, a terminal styling library for C3
 
-Status: early development; `new`, `build`, `run`, `test` and `clean` work, dependencies are next. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+<img src="docs/images/add-run.png" alt="c3ro add ../mathx, then c3ro run" width="520">
+
+Status: early development; `new`, `build`, `run`, `test`, `clean` and dependencies (registry, git, path, transitive) work, Lua recipes are next. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+
+## Output
+
+Compile errors come with the source line:
+
+<img src="docs/images/compile-error.png" alt="c3ro build showing a type error with a source excerpt" width="640">
+
+Two different requests for one library fail with the dependency tree:
+
+<img src="docs/images/conflict.png" alt="c3ro add failing with a conflict tree for leaf" width="600">
 
 ## Try it
 
