@@ -82,6 +82,23 @@ fn void Ui.ok(&self, String text)
 	self.term.print("\n");
 }
 
+<* `  ✓  name        detail` *>
+fn void Ui.task_ok(&self, String name, String detail)
+{
+	if (!self.normal()) return;
+	self.term.print("  ✓  ", green());
+	self.term.print(string::tformat("%-11s ", name));
+	self.term.print(detail, dim());
+	self.term.print("\n");
+}
+
+fn void Ui.task_failed(&self, String name)
+{
+	self.term.print("  ✗  ", red());
+	self.term.print(name);
+	self.term.print("\n");
+}
+
 fn void Ui.warn(&self, String text)
 {
 	self.term.print("  ", yellow());
