@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# End-to-end checks of registry dependencies (REQ-DEP-004) against a file:// registry (no network).
+# Usage: test/e2e/registry.sh <path to c3ro>
+set -eu
+c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export C3RO_CACHE="$work/cache"
+fail() { echo "FAIL: $*"; exit 1; }
+sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+cd "$work"
+
+# publish <version body>: build twice.c3l and serve it as t/twice@1.0.0 from $work/reg
+publish() {
+	rm -rf twice reg
+	"$c3ro" -q new twice --kind source-lib --vcs none
+	printf 'module twice;\nfn int twice(int x) => %s;\n' "$1" > twice/src/twice.c3
+	(cd twice && c3c build twice >/dev/null)
+	mkdir -p reg/info/t reg/download/t
+	cp twice/build/twice.c3l reg/download/t/twice@1.0.0
+	printf '{ "library": "t/twice", "description": "doubles", "latest": "1.0.0", "updated": "x", "versions": { "1.0.0": { "checksum": "sha256:%s" } } }' \
+		"$(sha reg/download/t/twice@1.0.0)" > reg/info/t/twice
+	printf '{ "libraries": [ { "library": "t/twice", "description": "doubles", "latest": "1.0.0", "updated": "x", "versions": [ "1.0.0" ] } ] }' > reg/index.json
+}
+publish 'x * 2'
+first=$(sha reg/download/t/twice@1.0.0)
+
+"$c3ro" -q new app --vcs none
+cd app
+sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"file://$work/reg\",|" c3ro.json && rm c3ro.json.bak
+
+if "$c3ro" -q add t/twice 2>/dev/null; then fail "registry spec without a version accepted"; fi
+"$c3ro" -q add t/twice@1.0.0 || fail "add registry"
+grep -q '"twice": { "registry": "t/twice@1.0.0" }' c3ro.json || fail "c3ro.json: $(cat c3ro.json)"
+grep -q '"fetch-url": "file://' c3ro.json || fail "fetch-url lost: $(cat c3ro.json)"
+grep -q "\"sha256\": \"$first\"" c3ro.lock || fail "lock sha256: $(cat c3ro.lock)"
+
+printf 'module app;\nimport std::io, twice;\nfn int main(String[] args)\n{\n\tio::printfn("%%d", twice::twice(4));\n\treturn 0;\n}\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "8" ] || fail "run with a registry dependency"
+
+# offline from the cache
+mv "$work/reg" "$work/reg.off"
+rm -rf .c3ro
+[ "$("$c3ro" -q run)" = "8" ] || fail "restore from cache without the registry"
+mv "$work/reg.off" "$work/reg"
+
+# the registry changes the published file: a fresh fetch must refuse it
+(cd "$work" && publish 'x * 3')
+rm -rf .c3ro "$C3RO_CACHE"
+out=$("$c3ro" fetch 2>&1) && fail "changed checksum accepted"
+echo "$out" | grep -q "checksum" || fail "no checksum message: $out"
+grep -q "\"sha256\": \"$first\"" c3ro.lock || fail "failed fetch changed the lock"
+
+"$c3ro" -q update || fail "update takes the new checksum"
+[ "$("$c3ro" -q run)" = "12" ] || fail "run after update"
+echo "registry e2e ok"

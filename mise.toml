@@ -36,12 +36,13 @@ mise run test:examples
 '''
 
 [tasks."test:e2e"]
-description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path and git dependencies)"
+description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path, git and registry dependencies)"
 depends = ["build"]
 run = """
 set -eu
 bash test/e2e/cli.sh build/c3ro
 bash test/e2e/deps.sh build/c3ro
+bash test/e2e/registry.sh build/c3ro
 """
 
 [tasks."test:examples"]
