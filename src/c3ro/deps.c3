@@ -299,7 +299,7 @@ fn bool Resolver.visit(&self, Dep* req, sz parent, int depth, String base) @loca
 	}
 	else if (d.source == PATH && !d.location.starts_with("/") && depth > 0)
 	{
-		String abs = string::tformat("%s/%s", base, d.location);
+		String abs = (String)path::tnew(string::tformat("%s/%s", base, d.location))!!;
 		d.location.free(mem);
 		d.location = abs.copy(mem);
 	}
