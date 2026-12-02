@@ -7,7 +7,17 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 - Lua recipes for libraries that need a special build
 - Ships **cubiq**, a terminal styling library for C3
 
-Status: design. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+Status: early development; `new`, `build`, `run`, `test` and `clean` work, dependencies are next. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+
+## Try it
+
+```sh
+mise install          # c3c 0.8.6
+mise run build        # build/c3ro
+cd examples/hello && ../../build/c3ro run -- Alice
+```
+
+More in [examples/](examples/README.md). `mise run install` copies c3ro to `~/.local/bin`.
 
 ## License
 
