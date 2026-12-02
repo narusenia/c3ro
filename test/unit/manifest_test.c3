@@ -1,0 +1,65 @@
+module c3ro::manifest_test @test;
+import std::io, c3ro::manifest;
+
+fn void parses_a_new_project_manifest()
+{
+	Manifest m;
+	defer m.free();
+	if (catch err = m.parse("{\n  \"c3c\": \"0.8.6\",\n  \"dependencies\": {}\n}\n"))
+	{
+		io::printfn("err=%s msg=%s", err, m.error);
+		assert(false);
+	}
+	test::eq(m.c3c, "0.8.6");
+	test::eq(m.deps.len(), 0);
+}
+
+fn void parses_every_source_and_sorts_by_name()
+{
+	Manifest m;
+	defer m.free();
+	m.parse(`{ "dependencies": {
+		"zlib": { "git": "https://x/zlib", "rev": "51b7f2a", "build": "recipes/zlib.lua" },
+		"util": { "path": "../util" },
+		"raylib": { "registry": "c3lang/raylib6@6.0" },
+		"mylib": { "git": "https://x/mylib", "tag": "v0.3.0" },
+	} }`)!!;
+	test::eq(m.deps.len(), 4);
+	test::eq(m.deps[0].name, "mylib");
+	assert(m.deps[0].source == GIT && m.deps[0].ref_kind == TAG);
+	test::eq(m.deps[0].tref(), "tag:v0.3.0");
+	assert(m.deps[1].source == REGISTRY);
+	assert(m.deps[2].source == PATH);
+	test::eq(m.deps[3].build, "recipes/zlib.lua");
+}
+
+fn void rejects_invalid_entries()
+{
+	String[*] bad = {
+		`{ "dependencies": { "a": { "path": "x", "git": "y" } } }`,
+		`{ "dependencies": { "a": { "git": "y" } } }`,
+		`{ "dependencies": { "a": { "git": "y", "tag": "1", "rev": "2" } } }`,
+		`{ "dependencies": { "a": { "path": "x", "tag": "1" } } }`,
+		`{ "dependencies": { "a": { "path": "x", "extra": "1" } } }`,
+		`{ "dependencies": { "a": "x" } }`,
+		`{ "colour": 1 }`,
+		`{ "overrides": { "a": { "path": "x" } } }`,
+		`[ ]`,
+	};
+	foreach (text : bad)
+	{
+		Manifest m;
+		defer m.free();
+		assert(@catch(m.parse(text)) == manifest::INVALID_MANIFEST, "accepted: %s", text);
+		assert(m.error.len > 0, "no message for: %s", text);
+	}
+}
+
+fn void writes_what_it_reads()
+{
+	String text = "{\n  \"c3c\": \"0.8.6\",\n  \"dependencies\": {\n    \"a\": { \"git\": \"https://x/a\", \"branch\": \"main\" },\n    \"b\": { \"path\": \"../b\", \"build\": \"r.lua\" }\n  }\n}\n";
+	Manifest m;
+	defer m.free();
+	m.parse(text)!!;
+	test::eq(m.tformat(), text);
+}
