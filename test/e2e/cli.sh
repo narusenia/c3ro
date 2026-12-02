@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# End-to-end checks of the c3ro binary (REQ-CLI, REQ-OPS-003). Usage: test/e2e/cli.sh <path to c3ro>
+set -eu
+c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+esc=$(printf '\033')
+fail() { echo "FAIL: $*"; exit 1; }
+has_esc() { case "$1" in *"$esc"*) return 0;; esac; return 1; }
+
+cd "$work"
+"$c3ro" --version | grep -q '^c3ro ' || fail "--version"
+"$c3ro" --help | grep -q 'Commands' || fail "--help"
+if "$c3ro" frob 2>/dev/null; then fail "unknown command should fail"; fi
+
+"$c3ro" -q new demo --vcs none || fail "new"
+"$c3ro" -q new demo --vcs none 2>/dev/null && fail "new over a non-empty directory"
+"$c3ro" -q new Bad 2>/dev/null && fail "invalid name accepted"
+cd demo
+[ -f project.json ] && [ -f c3ro.json ] && [ -f src/main.c3 ] && [ -f test/demo_test.c3 ] || fail "new layout"
+
+out=$("$c3ro" -q run) || fail "run"
+[ "$out" = "Hello from demo!" ] || fail "run output: $out"
+mkdir -p sub && (cd sub && "$c3ro" -q build) || fail "build from a subdirectory"
+"$c3ro" -q test >/dev/null || fail "test"
+
+err=$("$c3ro" build 2>&1 >/dev/null) || fail "build"
+has_esc "$err" && fail "piped status has escape sequences"
+err=$(FORCE_COLOR=1 "$c3ro" build 2>&1 >/dev/null) || fail "build with FORCE_COLOR"
+has_esc "$err" || fail "FORCE_COLOR status has no escape sequences"
+
+sed -i.bak 's/io::printfn/io::println/' src/main.c3
+if err=$(NO_COLOR=1 FORCE_COLOR=1 "$c3ro" build 2>&1); then fail "broken build succeeded"; fi
+has_esc "$err" && fail "NO_COLOR error output has escape sequences"
+echo "$err" | grep -q '\[ERROR\] src/main.c3:6:2' || fail "error location: $err"
+echo "$err" | grep -q '│     io::println' || fail "error excerpt: $err"
+mv src/main.c3.bak src/main.c3
+
+sed -i.bak 's/, 5);/, 6);/' test/demo_test.c3
+if "$c3ro" -q test >/dev/null 2>&1; then fail "failing test passed"; fi
+mv test/demo_test.c3.bak test/demo_test.c3
+
+"$c3ro" -q clean || fail "clean"
+[ ! -d build ] || fail "clean left build/"
+echo "e2e ok"

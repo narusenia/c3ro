@@ -26,30 +26,18 @@ description = "Build the c3ro binary into build/"
 run = "c3c build c3ro"
 
 [tasks.test]
-description = "Run all offline test layers: unit (c3c test), the cubiq boundary check, then the binary smoke test"
+description = "Run all offline test layers: unit (c3c test), the cubiq boundary check, then end to end"
 run = '''
 set -eu
 c3c test
 mise run check:cubiq
-mise run test:smoke
+mise run test:e2e
 '''
 
-[tasks."test:smoke"]
-description = "Build c3ro and check its output with and without color (REQ-UI-002)"
+[tasks."test:e2e"]
+description = "Build c3ro and drive it end to end in a temporary directory (new, build, run, test, errors, clean)"
 depends = ["build"]
-run = '''
-set -eu
-esc=$(printf '\033')
-out=$(NO_COLOR=1 FORCE_COLOR=3 build/c3ro)
-case "$out" in *"$esc"*) echo "NO_COLOR output has escape sequences"; exit 1;; esac
-case "$out" in *"C3RO v"*) ;; *) echo "header missing"; exit 1;; esac
-out=$(build/c3ro | cat)
-case "$out" in *"$esc"*) echo "piped output has escape sequences"; exit 1;; esac
-out=$(FORCE_COLOR=1 build/c3ro)
-case "$out" in *"$esc"*) ;; *) echo "FORCE_COLOR output has no escape sequences"; exit 1;; esac
-if build/c3ro nope 2>/dev/null; then echo "unknown command should fail"; exit 1; fi
-echo "smoke ok"
-'''
+run = "bash test/e2e/cli.sh build/c3ro"
 
 [tasks."check:cubiq"]
 description = "cubiq must compile on its own and never import c3ro (REQ-UI-001)"
