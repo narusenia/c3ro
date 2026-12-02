@@ -33,8 +33,16 @@ struct Dep
 struct Manifest
 {
 	String c3c;
+	String fetch_url; // registry to fetch from instead of c3c's default (REQ-DEP-004)
 	List{Dep} deps;
 	String error;     // why parsing failed (heap), for the message
+}
+
+<* The version of a registry spec `ns/name@version`, or "". *>
+fn String registry_version(String spec)
+{
+	sz at = spec.rindex_of("@") ?? -1;
+	return at > (spec.rindex_of("/") ?? -1) ? spec[at + 1..] : "";
 }
 
 fn String source_name(Source s) => s == PATH ? "path" : s == GIT ? "git" : "registry";
@@ -62,6 +70,7 @@ fn void Manifest.free(&self)
 	foreach (&d : self.deps) d.free();
 	self.deps.free();
 	self.c3c.free(mem);
+	self.fetch_url.free(mem);
 	self.error.free(mem);
 }
 
@@ -96,6 +105,9 @@ fn void? Manifest.parse(&self, String text)
 				case "c3c":
 					if (!value.is_string()) bad = "\"c3c\" must be a string";
 					if (value.is_string()) self.c3c = value.s.copy(mem);
+				case "fetch-url":
+					if (!value.is_string()) bad = "\"fetch-url\" must be a string";
+					if (value.is_string()) self.fetch_url = value.s.copy(mem);
 				case "dependencies":
 					if (!value.is_map()) bad = "\"dependencies\" must be an object";
 				case "overrides":
@@ -166,6 +178,10 @@ fn Dep? parse_dep(String name, Object* e) @local
 		{
 			bad = string::tformat("only git dependencies take \"tag\", \"rev\" or \"branch\" (\"%s\")", name);
 		}
+		else if (d.source == REGISTRY && !registry_version(d.location).len)
+		{
+			bad = string::tformat("registry dependency \"%s\" needs a version: \"ns/name@version\"", name);
+		}
 	}
 	if (try b = bad)
 	{
@@ -195,6 +211,7 @@ fn String Manifest.tformat(&self)
 	DString out = dstring::temp();
 	out.append("{\n");
 	if (self.c3c.len) out.appendf("  \"c3c\": %s,\n", jsonw::tquote(self.c3c));
+	if (self.fetch_url.len) out.appendf("  \"fetch-url\": %s,\n", jsonw::tquote(self.fetch_url));
 	if (self.deps.len() == 0)
 	{
 		out.append("  \"dependencies\": {}\n}\n");

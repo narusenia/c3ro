@@ -12,6 +12,7 @@ struct Project
 	List{String} executables; // executable target names
 	List{String} targets;     // all target names
 	String c3c_version;       // from c3ro.json; empty when not set
+	String fetch_url;         // "fetch-url" of c3ro.json, else of project.json; empty for c3c's default
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -38,6 +39,7 @@ fn Project? load(String root)
 		Object* o = json::tparse((String)data) ?? BAD_PROJECT_JSON~!;
 		if (try out = o.get_string("output")) p.output = out;
 		if (try opt = o.get_string("opt")) p.opt = opt;
+		String fetch_url = o.get_string("fetch-url") ?? "";
 		p.output = p.output.copy(mem);
 		p.opt = p.opt.copy(mem);
 		if (try targets = o.get("targets"))
@@ -54,7 +56,9 @@ fn Project? load(String root)
 			char[] cdata = file::load_temp(c3ro_json) ?? BAD_C3RO_JSON~!;
 			Object* c = json::tparse((String)cdata) ?? BAD_C3RO_JSON~!;
 			if (try v = c.get_string("c3c")) p.c3c_version = v.copy(mem);
+			if (try u = c.get_string("fetch-url")) fetch_url = u;
 		}
+		if (fetch_url.len) p.fetch_url = fetch_url.copy(mem);
 	};
 	return p;
 }
@@ -72,4 +76,5 @@ fn void Project.free(&self)
 	self.executables.free();
 	self.targets.free();
 	if (self.c3c_version.len) self.c3c_version.free(mem);
+	if (self.fetch_url.len) self.fetch_url.free(mem);
 }
