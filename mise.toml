@@ -26,18 +26,32 @@ description = "Build the c3ro binary into build/"
 run = "c3c build c3ro"
 
 [tasks.test]
-description = "Run all offline test layers: unit (c3c test), the cubiq boundary check, then end to end"
+description = "Run all offline test layers: unit (c3c test), the cubiq boundary check, end to end, then the examples"
 run = '''
 set -eu
 c3c test
 mise run check:cubiq
 mise run test:e2e
+mise run test:examples
 '''
 
 [tasks."test:e2e"]
 description = "Build c3ro and drive it end to end in a temporary directory (new, build, run, test, errors, clean)"
 depends = ["build"]
 run = "bash test/e2e/cli.sh build/c3ro"
+
+[tasks."test:examples"]
+description = "Every example behaves as its README says: hello and geometry build and test, broken fails to build"
+depends = ["build"]
+run = '''
+set -eu
+c3ro="$PWD/build/c3ro"
+for ex in hello geometry; do (cd "examples/$ex" && "$c3ro" -q build && "$c3ro" -q test >/dev/null); done
+[ "$(cd examples/hello && "$c3ro" -q run -- Alice)" = "Hello, Alice!" ]
+if (cd examples/broken && "$c3ro" -q build 2>/dev/null); then echo "examples/broken should not build"; exit 1; fi
+for ex in hello geometry broken; do rm -rf "examples/$ex/build"; done
+echo "examples ok"
+'''
 
 [tasks."check:cubiq"]
 description = "cubiq must compile on its own and never import c3ro (REQ-UI-001)"
