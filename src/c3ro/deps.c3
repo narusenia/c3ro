@@ -372,9 +372,16 @@ fn void Resolver.print_conflicts(&self) @local
 	foreach (n : self.nodes) if (n.conflict && !names.contains(n.dep.name)) names.push(n.dep.name);
 	Ui* ui = &self.app.ui;
 	ui.error(string::tformat("different requests for %s", string::tjoin(names.array_view(), ", ")));
+	sz width;
+	foreach (n : self.nodes) width = math::max(width, (sz)n.depth * 2 + n.dep.name.len);
 	foreach (&n : self.nodes)
 	{
-		String line = string::tformat("  %s%s  %s\n", "                    "[:math::min(n.depth * 2 + 2, 20)], n.dep.name, tdescribe(&n.dep));
+		DString head = dstring::temp();
+		head.append("    ");
+		for (int i = 0; i < n.depth * 2; i++) head.append_char(' ');
+		head.append(n.dep.name);
+		while (head.len() < width + 4) head.append_char(' ');
+		String line = string::tformat("%s  %s\n", head.str_view(), tdescribe(&n.dep));
 		ui.term.print(line, names.contains(n.dep.name) ? ui::red() : ui::dim());
 	}
 	ui.hint("pin one in \"overrides\" of c3ro.json");

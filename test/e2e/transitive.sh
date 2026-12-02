@@ -44,7 +44,7 @@ rm -rf .c3ro
 before=$(cat c3ro.json c3ro.lock project.json | cksum)
 out=$("$c3ro" add "file://$work/leaf@v2" 2>&1) && fail "conflict accepted"
 echo "$out" | grep -q "different requests for leaf" || fail "no conflict message: $out"
-[ "$(echo "$out" | grep -c 'leaf  git')" = "2" ] || fail "tree does not show both requests: $out"
+[ "$(echo "$out" | grep -c 'leaf  *git')" = "2" ] || fail "tree does not show both requests: $out"
 [ "$(cat c3ro.json c3ro.lock project.json | cksum)" = "$before" ] || fail "a conflict changed files"
 
 # an override settles it
