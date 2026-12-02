@@ -1,0 +1,22 @@
+# `mise install` sets up the toolchain; `mise run <task>` runs project tasks.
+
+[tools]
+"github:c3lang/c3c" = "0.8.6"
+
+[tasks."skill:sources"]
+description = "Shallow-clone the C3 sources the skill is based on into build/sources (c3c at the pinned tag, c3-web, c3-spec)"
+run = '''
+set -eu
+mkdir -p build/sources && cd build/sources
+[ -d c3c ] || git -c advice.detachedHead=false clone -q --depth 1 --branch v0.8.6 https://github.com/c3lang/c3c.git c3c
+[ -d c3-web ] || git -c advice.detachedHead=false clone -q --depth 1 https://github.com/c3lang/c3-web.git c3-web
+[ -d c3-spec ] || git -c advice.detachedHead=false clone -q --depth 1 https://github.com/c3lang/c3-spec.git c3-spec
+'''
+
+[tasks."skill:check"]
+description = "Compile (and run) every example of the C3 skill with the pinned c3c"
+run = "bash .agents/skills/c3/examples/check.sh"
+
+[tasks."skill:grade"]
+description = "Grade C3 skill eval solutions: mise run skill:grade <results-dir>"
+run = "bash .agents/skills/c3/evals/grade.sh"
