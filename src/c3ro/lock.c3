@@ -12,6 +12,7 @@ struct Entry
 	String location;
 	String request;   // Dep.tref(): "tag:v1", "branch:main", ...
 	String commit;    // git: the commit; registry: the sha256 of the .c3l
+	String by;        // requested-by, comma separated: "(root)" for c3ro.json, else dependency names
 }
 
 struct Lock
@@ -26,6 +27,7 @@ fn void Entry.free(&self)
 	self.location.free(mem);
 	self.request.free(mem);
 	self.commit.free(mem);
+	self.by.free(mem);
 }
 
 fn void Lock.free(&self)
@@ -46,10 +48,10 @@ fn Entry*? Lock.find(&self, Dep* d)
 }
 
 <* `commit` may point into the entry being replaced, so the new entry is copied before the old one is freed. *>
-fn void Lock.set(&self, Dep* d, String commit)
+fn void Lock.set(&self, Dep* d, String commit, String by = "(root)")
 {
 	Entry fresh = { .name = d.name.copy(mem), .source = d.source, .location = d.location.copy(mem),
-		.request = d.tref().copy(mem), .commit = commit.copy(mem) };
+		.request = d.tref().copy(mem), .commit = commit.copy(mem), .by = by.copy(mem) };
 	foreach (i, &e : self.entries)
 	{
 		if (e.name == d.name)
@@ -63,12 +65,14 @@ fn void Lock.set(&self, Dep* d, String commit)
 	quicksort(self.entries.array_view(), fn int(Entry a, Entry b) => a.name.compare_to(b.name));
 }
 
-<* Drop entries whose name is not in `m`. *>
-fn void Lock.retain(&self, Manifest* m)
+<* Drop entries whose name is not in `names`. *>
+fn void Lock.retain(&self, String[] names)
 {
 	for (sz i = self.entries.len() - 1; i >= 0; i--)
 	{
-		if (m.find(self.entries[i].name) < 0)
+		bool keep;
+		foreach (n : names) if (n == self.entries[i].name) keep = true;
+		if (!keep)
 		{
 			self.entries[i].free();
 			self.entries.remove_at(i);
@@ -76,11 +80,10 @@ fn void Lock.retain(&self, Manifest* m)
 	}
 }
 
-<* True when every dependency of `m` has a matching entry and there are no others. *>
+<* True when every direct dependency of `m` (after overrides) has a matching entry. Transitive ones are checked while resolving. *>
 fn bool Lock.satisfies(&self, Manifest* m)
 {
-	if (self.entries.len() != m.deps.len()) return false;
-	foreach (&d : m.deps) if (!@ok(self.find(d))) return false;
+	foreach (&d : m.deps) if (!@ok(self.find(m.override(d.name) ?? d))) return false;
 	return true;
 }
 
@@ -101,9 +104,17 @@ fn void? Lock.load(&self, String root)
 			Source s = src == "git" ? GIT : src == "path" ? PATH : REGISTRY;
 			self.entries.push({ .name = e.get_string("name").copy(mem) ?? INVALID_LOCK~!, .source = s,
 				.location = (e.get_string("location") ?? "").copy(mem), .request = (e.get_string("request") ?? "").copy(mem),
-				.commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem) });
+				.commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem), .by = tby(e).copy(mem) });
 		}
 	};
+}
+
+fn String tby(Object* e) @local
+{
+	List{String} by;
+	by.tinit();
+	if (try list = e.get("requested-by")) for (sz i = 0; i < list.get_len(); i++) by.push(list.get_string_at(i) ?? "");
+	return string::tjoin(by.array_view(), ",");
 }
 
 fn String Lock.tformat(&self)
@@ -119,6 +130,7 @@ fn String Lock.tformat(&self)
 			jsonw::tquote(manifest::source_name(e.source)), jsonw::tquote(e.location));
 		if (e.request.len) out.appendf(", \"request\": %s", jsonw::tquote(e.request));
 		if (e.commit.len) out.appendf(", %s: %s", e.source == REGISTRY ? "\"sha256\"" : "\"commit\"", jsonw::tquote(e.commit));
+		if (e.by.len) out.appendf(", \"requested-by\": %s", jsonw::tarray(e.by.tsplit(",")));
 		out.append(" }");
 	}
 	out.append(self.entries.len() ? "\n  ]\n}\n" : "]\n}\n");

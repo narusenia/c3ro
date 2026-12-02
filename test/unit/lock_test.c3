@@ -19,6 +19,11 @@ fn void satisfies_only_matching_requests()
 	defer changed.free();
 	changed.parse(`{ "dependencies": { "a": { "git": "u", "tag": "v2" }, "b": { "path": "../b" } } }`)!!;
 	assert(!l.satisfies(&changed));
+	Manifest pinned;
+	defer pinned.free();
+	pinned.parse(`{ "dependencies": { "a": { "git": "u", "tag": "v2" } }, "overrides": { "a": { "git": "u", "tag": "v1" } } }`)!!;
+	assert(l.satisfies(&pinned), "an override replaces the request");
+	test::eq(l.tformat().contains(`"requested-by": [ "(root)" ]`), true);
 }
 
 fn void retain_drops_removed_names()
@@ -31,9 +36,7 @@ fn void retain_drops_removed_names()
 	defer l.free();
 	l.set(&m.deps[0], "");
 	l.set(&m.deps[1], "");
-	m.deps[0].free();
-	m.deps.remove_at(0);
-	l.retain(&m);
+	l.retain({ "b" });
 	test::eq(l.entries.len(), 1);
 	test::eq(l.entries[0].name, "b");
 }

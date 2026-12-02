@@ -1,6 +1,6 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
-import std::io, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
+import std::io, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
 import cubiq, c3ro::ui, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys;
 
 excuse DEP_FAILED;
@@ -185,18 +185,19 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 }
 
 <* Bring one dependency into `.c3ro/deps`. Returns the commit (git), the sha256 (registry) or "". `adopt`: take the library's own name. *>
-fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String* detail) @local
+fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String* detail, String* src) @local
 {
 	String dir;
 	String commit;
 	String provides;
 	String lib;
+	Entry*? locked = l.find(d);
+	if (mode == FROZEN && d.source != PATH && !@ok(locked)) return fail_dep("not in c3ro.lock; run `c3ro fetch`")~;
+	bool refresh = mode == UPDATE && (only.len == 0 || only == d.name);
 	switch (d.source)
 	{
 		case REGISTRY:
 			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
-			Entry*? locked = l.find(d);
-			bool refresh = mode == UPDATE && (only.len == 0 || only == d.name);
 			String pinned = @ok(locked) && !refresh ? locked!!.commit : "";
 			lib = registry_lib(p, cache, d.location, pinned, &commit)!;
 			provides = registry_name(d.location);
@@ -208,8 +209,6 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 		case GIT:
 			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
 			String mirror = string::tformat("%s/git/%s", cache, tsanitize(d.location));
-			bool refresh = mode == UPDATE && (only.len == 0 || only == d.name);
-			Entry*? locked = l.find(d);
 			if (try locked && !refresh)
 			{
 				commit = locked.commit;
@@ -233,6 +232,7 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
 	}
+	*src = dir;
 	if (d.source != REGISTRY) lib = library_in(dir, &provides)!;
 	if (provides != d.name)
 	{
@@ -244,9 +244,161 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 	return commit;
 }
 
+<* One request in the dependency tree (REQ-DEP-007). *>
+struct Node
+{
+	Dep dep;       // heap copy, after overrides
+	String commit; // heap: what it resolved to
+	sz parent;     // index in Resolver.nodes; -1: asked for by c3ro.json
+	int depth;
+	bool repeat;   // the name was requested before; not resolved again
+	bool conflict; // ... with a different request
+}
+
+struct Resolver
+{
+	App* app;
+	Project* p;
+	Manifest* m;
+	Lock* lock;
+	SyncMode mode;
+	String only;
+	String adopt;
+	List{Node} nodes;
+	bool conflict;
+}
+
+fn void Resolver.free(&self) @local
+{
+	foreach (&n : self.nodes)
+	{
+		n.dep.free();
+		n.commit.free(mem);
+	}
+	self.nodes.free();
+}
+
+fn bool same_request(Dep* a, Dep* b) @local => a.source == b.source && a.location == b.location && a.tref() == b.tref();
+
+<* `git https://x tag:v1`. Temp memory. *>
+fn String tdescribe(Dep* d) @local => string::tformat("%s %s %s", manifest::source_name(d.source), d.location, d.tref()).trim();
+
 <*
- Make `.c3ro/deps`, c3ro.lock and project.json match `m`. Nothing is written unless every
- dependency succeeds. `adopt` names a dependency (just added) that takes its library's own name.
+ Resolve `req` (asked for by node `parent`, or by c3ro.json) and then what its own c3ro.json asks for.
+ `base` is the directory relative paths in `req` start from. A name seen before is not resolved again;
+ a different request for it is a conflict, reported after the whole tree is known.
+*>
+fn bool Resolver.visit(&self, Dep* req, sz parent, int depth, String base) @local
+{
+	Dep d = req.copy();
+	bool overridden = @ok(self.m.override(d.name));
+	if (overridden)
+	{
+		d.free();
+		d = self.m.override(req.name)!!.copy();
+	}
+	else if (d.source == PATH && !d.location.starts_with("/") && depth > 0)
+	{
+		String abs = string::tformat("%s/%s", base, d.location);
+		d.location.free(mem);
+		d.location = abs.copy(mem);
+	}
+	sz first = -1;
+	foreach (i, n : self.nodes) if (first < 0 && !n.repeat && n.dep.name == d.name) first = i;
+	self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0 });
+	sz me = self.nodes.len() - 1;
+	if (first >= 0)
+	{
+		if (!same_request(&self.nodes[first].dep, &self.nodes[me].dep))
+		{
+			self.nodes[me].conflict = true;
+			self.conflict = true;
+		}
+		return true;
+	}
+	Ui* ui = &self.app.ui;
+	String label = string::tformat("%s%s", "                "[:math::min(depth * 2, 16)], d.name);
+	Spinner sp;
+	if (ui.normal()) sp.start(&ui.term, label, "  ", ui::green());
+	String detail;
+	String dir;
+	Dep* dep = &self.nodes[me].dep;
+	String? commit = materialize(self.p, self.lock, dep, self.mode, self.only, depth == 0 && dep.name == self.adopt, &detail, &dir);
+	if (ui.normal()) sp.finish();
+	if (catch commit)
+	{
+		ui.task_failed(label);
+		ui.error(dep_error);
+		return false;
+	}
+	self.nodes[me].commit = commit.copy(mem);
+	if (depth == 0 && !overridden)
+	{
+		// the library's own name, the default branch: c3ro.json is saved with them
+		req.free();
+		*req = dep.copy();
+	}
+	if (depth == 0)
+	{
+		foreach (i, n : self.nodes)
+		{
+			if (i != me && n.depth == 0 && n.dep.name == dep.name)
+			{
+				ui.task_failed(label);
+				ui.error(string::tformat("'%s' is already a dependency; remove it first", dep.name));
+				return false;
+			}
+		}
+	}
+	ui.task_ok(label, detail);
+	if (!dir.len || !file::is_file(dir.tconcat("/c3ro.json"))) return true;
+	Manifest child;
+	defer child.free();
+	if (catch child.load(dir))
+	{
+		ui.error(string::tformat("%s: %s", dep.name, child.error.len ? child.error : "cannot read c3ro.json"));
+		return false;
+	}
+	// `overrides` of dependencies are ignored
+	foreach (&c : child.deps) if (!self.visit(c, me, depth + 1, dir)) return false;
+	return true;
+}
+
+<* The tree with each request; requests of conflicting names in red. *>
+fn void Resolver.print_conflicts(&self) @local
+{
+	List{String} names;
+	names.tinit();
+	foreach (n : self.nodes) if (n.conflict && !names.contains(n.dep.name)) names.push(n.dep.name);
+	Ui* ui = &self.app.ui;
+	ui.error(string::tformat("different requests for %s", string::tjoin(names.array_view(), ", ")));
+	foreach (&n : self.nodes)
+	{
+		String line = string::tformat("  %s%s  %s\n", "                    "[:math::min(n.depth * 2 + 2, 20)], n.dep.name, tdescribe(&n.dep));
+		ui.term.print(line, names.contains(n.dep.name) ? ui::red() : ui::dim());
+	}
+	ui.hint("pin one in \"overrides\" of c3ro.json");
+}
+
+<* Who asked for `name`: "(root)" or dependency names, comma separated. Temp memory. *>
+fn String Resolver.tby(&self, String name) @local
+{
+	List{String} by;
+	by.tinit();
+	foreach (n : self.nodes)
+	{
+		if (n.dep.name != name) continue;
+		String who = n.parent < 0 ? "(root)" : self.nodes[n.parent].dep.name;
+		if (!by.contains(who)) by.push(who);
+	}
+	quicksort(by.array_view(), fn int(String a, String b) => a.compare_to(b));
+	return string::tjoin(by.array_view(), ",");
+}
+
+<*
+ Make `.c3ro/deps`, c3ro.lock and project.json match `m` and what its dependencies ask for. c3ro.lock and
+ project.json are written only when every dependency succeeds. `adopt` names a dependency (just added)
+ that takes its library's own name.
 *>
 fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only = "", String adopt = "") => @pool()
 {
@@ -271,32 +423,26 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 		return false;
 	}
 	if (m.deps.len()) app.ui.step("Resolving", string::tformat("%d %s", m.deps.len(), m.deps.len() == 1 ? "dep" : "deps"));
-	foreach (&d : m.deps)
+	Resolver r = { .app = app, .p = p, .m = m, .lock = &l, .mode = mode, .only = only, .adopt = adopt };
+	r.nodes.init(mem);
+	defer r.free();
+	foreach (&d : m.deps) if (!r.visit(d, -1, 0, p.root)) return false;
+	if (r.conflict)
 	{
-		Spinner sp;
-		if (app.ui.normal()) sp.start(&app.ui.term, d.name, "  ", ui::green());
-		String detail;
-		String? commit = materialize(p, &l, d, mode, only, d.name == adopt, &detail);
-		if (app.ui.normal()) sp.finish();
-		if (catch commit)
-		{
-			app.ui.task_failed(d.name);
-			app.ui.error(dep_error);
-			return false;
-		}
-		int same;
-		foreach (other : m.deps) if (other.name == d.name) same++;
-		if (same > 1)
-		{
-			app.ui.task_failed(d.name);
-			app.ui.error(string::tformat("'%s' is already a dependency; remove it first", d.name));
-			return false;
-		}
-		app.ui.task_ok(d.name, detail);
-		l.set(d, commit);
+		r.print_conflicts();
+		return false;
 	}
-	l.retain(m);
-	prune_links(deps_dir, m);
+	List{String} names;
+	names.tinit();
+	foreach (&n : r.nodes)
+	{
+		if (n.repeat) continue;
+		names.push(n.dep.name);
+		l.set(&n.dep, n.commit, r.tby(n.dep.name));
+	}
+	quicksort(names.array_view(), fn int(String a, String b) => a.compare_to(b));
+	l.retain(names.array_view());
+	prune_links(deps_dir, names.array_view());
 	if (mode != FROZEN)
 	{
 		l.c3c = (toolchain::version() ?? "").copy(mem);
@@ -311,11 +457,11 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 			}
 		}
 	}
-	return update_project_json(app, p, m);
+	return update_project_json(app, p, names.array_view());
 }
 
-<* Remove links in .c3ro/deps for dependencies no longer in `m`. *>
-fn void prune_links(String deps_dir, Manifest* m) @local
+<* Remove links in .c3ro/deps for libraries not in `names`. *>
+fn void prune_links(String deps_dir, String[] names) @local
 {
 	PathList? entries = path::ls(tmem, path::tnew(deps_dir)!!);
 	if (catch entries) return;
@@ -323,12 +469,14 @@ fn void prune_links(String deps_dir, Manifest* m) @local
 	{
 		String n = e;
 		if (!n.ends_with(".c3l")) continue;
-		if (m.find(n[:n.len - 4]) < 0) (void)sys::remove_link(string::tformat("%s/%s", deps_dir, n));
+		bool keep;
+		foreach (name : names) if (name == n[:n.len - 4]) keep = true;
+		if (!keep) (void)sys::remove_link(string::tformat("%s/%s", deps_dir, n));
 	}
 }
 
 <* REQ-DEP-006: `.c3ro/deps` in dependency-search-paths, all names in dependencies. *>
-fn bool update_project_json(App* app, Project* p, Manifest* m) @local
+fn bool update_project_json(App* app, Project* p, String[] names) @local
 {
 	String file_path = p.root.tconcat("/project.json");
 	String text = (String)(file::load_temp(file_path) ?? "");
@@ -345,11 +493,8 @@ fn bool update_project_json(App* app, Project* p, Manifest* m) @local
 		for (sz i = 0; i < paths.get_len(); i++) search.push(paths.get_string_at(i) ?? "");
 	}
 	if (!search.contains(DEPS_DIR)) search.push(DEPS_DIR);
-	List{String} names;
-	names.tinit();
-	foreach (d : m.deps) names.push(d.name);
 	String? first = projedit::tset(text, "dependency-search-paths", jsonw::tarray(search.array_view()));
-	String? edited = projedit::tset(first ?? text, "dependencies", jsonw::tarray(names.array_view()));
+	String? edited = projedit::tset(first ?? text, "dependencies", jsonw::tarray(names));
 	if (!@ok(first) || !@ok(edited))
 	{
 		app.ui.error("cannot update project.json: it is not a JSON object");
