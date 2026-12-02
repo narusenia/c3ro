@@ -20,3 +20,53 @@ run = "bash .agents/skills/c3/examples/check.sh"
 [tasks."skill:grade"]
 description = "Grade C3 skill eval solutions: mise run skill:grade <results-dir>"
 run = "bash .agents/skills/c3/evals/grade.sh"
+
+[tasks.build]
+description = "Build the c3ro binary into build/"
+run = "c3c build c3ro"
+
+[tasks.test]
+description = "Run all offline test layers: unit (c3c test), the cubiq boundary check, then the binary smoke test"
+run = '''
+set -eu
+c3c test
+mise run check:cubiq
+mise run test:smoke
+'''
+
+[tasks."test:smoke"]
+description = "Build c3ro and check its output with and without color (REQ-UI-002)"
+depends = ["build"]
+run = '''
+set -eu
+esc=$(printf '\033')
+out=$(NO_COLOR=1 FORCE_COLOR=3 build/c3ro)
+case "$out" in *"$esc"*) echo "NO_COLOR output has escape sequences"; exit 1;; esac
+case "$out" in *"C3RO v"*) ;; *) echo "header missing"; exit 1;; esac
+out=$(build/c3ro | cat)
+case "$out" in *"$esc"*) echo "piped output has escape sequences"; exit 1;; esac
+out=$(FORCE_COLOR=1 build/c3ro)
+case "$out" in *"$esc"*) ;; *) echo "FORCE_COLOR output has no escape sequences"; exit 1;; esac
+if build/c3ro nope 2>/dev/null; then echo "unknown command should fail"; exit 1; fi
+echo "smoke ok"
+'''
+
+[tasks."check:cubiq"]
+description = "cubiq must compile on its own and never import c3ro (REQ-UI-001)"
+run = '''
+set -eu
+if grep -rnE '^\s*import[^;]*\bc3ro\b' src/cubiq; then echo "cubiq imports c3ro"; exit 1; fi
+c3c compile -C $(find src/cubiq -name '*.c3')
+echo "cubiq boundary ok"
+'''
+
+[tasks.install]
+description = "Build c3ro and copy it to $C3RO_INSTALL_DIR (default ~/.local/bin)"
+depends = ["build"]
+run = '''
+set -eu
+dir="${C3RO_INSTALL_DIR:-$HOME/.local/bin}"
+mkdir -p "$dir"
+install -m 755 build/c3ro "$dir/c3ro"
+echo "installed $dir/c3ro"
+'''
