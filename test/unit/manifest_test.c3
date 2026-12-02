@@ -43,7 +43,7 @@ fn void rejects_invalid_entries()
 		`{ "dependencies": { "a": { "path": "x", "extra": "1" } } }`,
 		`{ "dependencies": { "a": "x" } }`,
 		`{ "colour": 1 }`,
-		`{ "overrides": { "a": { "path": "x" } } }`,
+		`{ "overrides": { "a": "x" } }`,
 		`{ "dependencies": { "a": { "registry": "c3lang/a" } } }`,
 		`{ "fetch-url": 1 }`,
 		`[ ]`,
@@ -59,7 +59,7 @@ fn void rejects_invalid_entries()
 
 fn void writes_what_it_reads()
 {
-	String text = "{\n  \"c3c\": \"0.8.6\",\n  \"fetch-url\": \"https://r\",\n  \"dependencies\": {\n    \"a\": { \"git\": \"https://x/a\", \"branch\": \"main\" },\n    \"b\": { \"path\": \"../b\", \"build\": \"r.lua\" }\n  }\n}\n";
+	String text = "{\n  \"c3c\": \"0.8.6\",\n  \"fetch-url\": \"https://r\",\n  \"dependencies\": {\n    \"a\": { \"git\": \"https://x/a\", \"branch\": \"main\" },\n    \"b\": { \"path\": \"../b\", \"build\": \"r.lua\" }\n  },\n  \"overrides\": {\n    \"c\": { \"registry\": \"x/c@1\" }\n  }\n}\n";
 	Manifest m;
 	defer m.free();
 	m.parse(text)!!;

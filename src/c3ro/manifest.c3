@@ -35,6 +35,7 @@ struct Manifest
 	String c3c;
 	String fetch_url; // registry to fetch from instead of c3c's default (REQ-DEP-004)
 	List{Dep} deps;
+	List{Dep} overrides; // REQ-DEP-007: replace every request of the name in the tree; read from the root only
 	String error;     // why parsing failed (heap), for the message
 }
 
@@ -69,9 +70,18 @@ fn void Manifest.free(&self)
 {
 	foreach (&d : self.deps) d.free();
 	self.deps.free();
+	foreach (&d : self.overrides) d.free();
+	self.overrides.free();
 	self.c3c.free(mem);
 	self.fetch_url.free(mem);
 	self.error.free(mem);
+}
+
+<* The override for `name`, if any. *>
+fn Dep*? Manifest.override(&self, String name)
+{
+	foreach (&d : self.overrides) if (d.name == name) return d;
+	return NOT_FOUND~;
 }
 
 fn sz Manifest.find(&self, String name)
@@ -84,6 +94,7 @@ fn sz Manifest.find(&self, String name)
 fn void? Manifest.load(&self, String root)
 {
 	self.deps.init(mem);
+	self.overrides.init(mem);
 	String p = root.tconcat("/c3ro.json");
 	if (!file::is_file(p)) return;
 	return self.parse((String)file::load_temp(p)!);
@@ -92,6 +103,7 @@ fn void? Manifest.load(&self, String root)
 fn void? Manifest.parse(&self, String text)
 {
 	if (!self.deps.allocator) self.deps.init(mem);
+	if (!self.overrides.allocator) self.overrides.init(mem);
 	@pool()
 	{
 		Object*? root = json::tparse(text);
@@ -111,28 +123,38 @@ fn void? Manifest.parse(&self, String text)
 				case "dependencies":
 					if (!value.is_map()) bad = "\"dependencies\" must be an object";
 				case "overrides":
-					if (!value.is_map() || value.len() > 0) bad = "\"overrides\" is not supported yet (planned with transitive dependencies)";
+					if (!value.is_map()) bad = "\"overrides\" must be an object";
 				default:
 					bad = string::tformat("unknown key \"%s\"", key);
 			}
 		};
 		if (try b = bad) return self.fail(b);
-		if (try deps = root.get("dependencies"))
-		{
-			deps.@each_entry(; String name, Object* entry)
-			{
-				// `return` here would leave parse(), so failures only set `bad`
-				if (!@ok(bad))
-				{
-					Dep? d = parse_dep(name, entry);
-					if (try d) self.deps.push(d);
-					if (catch d) bad = d_error;
-				}
-			};
-		}
-		if (try b = bad) return self.fail(b);
+		String why = parse_deps(root, "dependencies", &self.deps);
+		if (!why.len) why = parse_deps(root, "overrides", &self.overrides);
+		if (why.len) return self.fail(why);
 	};
 	quicksort(self.deps.array_view(), fn int(Dep a, Dep b) => a.name.compare_to(b.name));
+	quicksort(self.overrides.array_view(), fn int(Dep a, Dep b) => a.name.compare_to(b.name));
+}
+
+<* Parse the entries of `root.<key>` into `into`. Returns why one failed, or "". *>
+fn String parse_deps(Object* root, String key, List{Dep}* into) @local
+{
+	String bad;
+	if (try deps = root.get(key))
+	{
+		deps.@each_entry(; String name, Object* entry)
+		{
+			// `return` here would leave parse_deps(), so failures only set `bad`
+			if (!bad.len)
+			{
+				Dep? d = parse_dep(name, entry);
+				if (try d) into.push(d);
+				if (catch d) bad = d_error;
+			}
+		};
+	}
+	return bad;
 }
 
 String d_error @local;   // shortcut: message of the last parse_dep failure; fine while parsing is single threaded
@@ -212,21 +234,29 @@ fn String Manifest.tformat(&self)
 	out.append("{\n");
 	if (self.c3c.len) out.appendf("  \"c3c\": %s,\n", jsonw::tquote(self.c3c));
 	if (self.fetch_url.len) out.appendf("  \"fetch-url\": %s,\n", jsonw::tquote(self.fetch_url));
-	if (self.deps.len() == 0)
+	append_deps(&out, "dependencies", self.deps.array_view(), self.overrides.len() > 0);
+	if (self.overrides.len()) append_deps(&out, "overrides", self.overrides.array_view(), false);
+	out.append("}\n");
+	return out.str_view();
+}
+
+fn void append_deps(DString* out, String key, Dep[] deps, bool more) @local
+{
+	String end = more ? ",\n" : "\n";
+	if (deps.len == 0)
 	{
-		out.append("  \"dependencies\": {}\n}\n");
-		return out.str_view();
+		out.appendf("  \"%s\": {}%s", key, end);
+		return;
 	}
-	out.append("  \"dependencies\": {\n");
-	foreach (i, d : self.deps)
+	out.appendf("  \"%s\": {\n", key);
+	foreach (i, d : deps)
 	{
 		out.appendf("    %s: { %s: %s", jsonw::tquote(d.name), jsonw::tquote(source_name(d.source)), jsonw::tquote(d.location));
 		if (d.ref_kind != NONE) out.appendf(", %s: %s", jsonw::tquote(ref_name(d.ref_kind)), jsonw::tquote(d.ref));
 		if (d.build.len) out.appendf(", \"build\": %s", jsonw::tquote(d.build));
-		out.append(i + 1 < self.deps.len() ? " },\n" : " }\n");
+		out.append(i + 1 < deps.len ? " },\n" : " }\n");
 	}
-	out.append("  }\n}\n");
-	return out.str_view();
+	out.appendf("  }%s", end);
 }
 
 fn void? Manifest.save(&self, String root) => @pool()
