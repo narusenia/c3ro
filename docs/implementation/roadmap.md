@@ -1,0 +1,18 @@
+# Roadmap
+
+Each stage leaves c3ro usable.
+
+| Stage | Content | Done when |
+|---|---|---|
+| M0 | Source layout, `project.json`, CI, cubiq core (REQ-UI-001, REQ-UI-002), REQ-OPS-002, REQ-OPS-003 skeleton | `mise run test` passes in CI on macOS and Linux; cubiq prints styled text that respects `NO_COLOR` |
+| M1 | `new` without prompts (REQ-CLI-001), `build` / `run` / `test` / `clean` (REQ-CLI-002), error formatting (REQ-CLI-003), REQ-CLI-004, REQ-OPS-001 | c3ro is a pleasant daily wrapper for c3c |
+| M2 | `c3ro.json`, path and git dependencies, `c3ro.lock`, `project.json` edits, cache, `add` / `remove` / `fetch` / `update`, spinners (REQ-DEP-001 to 003, 005, 006, 008, 009, REQ-UI-003) | A git-hosted C3 library can be added and built |
+| M3 | Registry through `c3c fetch`, transitive dependencies, conflicts and overrides (REQ-DEP-004, REQ-DEP-007) | Registry libraries work, conflicts are explained |
+| M4 | Embedded Lua and recipes (REQ-LUA), multi-line progress | A C library such as raylib builds from a recipe |
+| M5 | Prompts and interactive `new` (REQ-UI-005), badges and boxes polish (REQ-UI-004, REQ-UI-006), REQ-OPS-004 | **v0.1.0 released**; `mise use github:NaruseNia/c3ro` works |
+| Later | REQ-FUT-001 semver, REQ-FUT-002 ccu-lsp integration, REQ-FUT-003 | — |
+
+## Notes
+
+- M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
+- Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.
