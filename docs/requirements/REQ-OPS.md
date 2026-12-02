@@ -35,7 +35,7 @@ v0.1 supports macOS and Linux (arm64 and x86_64). Code that depends on the OS (p
 
 ### Acceptance criteria
 
-- [ ] CI passes on macOS and Linux
+- [x] CI passes on macOS and Linux
 
 ### Dependencies
 

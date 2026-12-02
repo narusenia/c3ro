@@ -14,8 +14,8 @@ cubiq lives in `src/cubiq/` under the `cubiq` module namespace. It depends only 
 
 ### Acceptance criteria
 
-- [ ] `src/cubiq/` compiles on its own with its tests
-- [ ] No `import c3ro` in `src/cubiq/` (checked in CI)
+- [x] `src/cubiq/` compiles on its own with its tests
+- [x] No `import c3ro` in `src/cubiq/` (checked in CI)
 
 ### Dependencies
 
@@ -35,9 +35,9 @@ Styles: bold, dim, italic, underline, inverse; foreground and background colors.
 
 ### Acceptance criteria
 
-- [ ] `NO_COLOR=1` removes every escape sequence
-- [ ] Piped output has no escape sequences unless `FORCE_COLOR` is set
-- [ ] A truecolor color is reduced to the nearest 256 or 16 color
+- [x] `NO_COLOR=1` removes every escape sequence
+- [x] Piped output has no escape sequences unless `FORCE_COLOR` is set
+- [x] A truecolor color is reduced to the nearest 256 or 16 color
 
 ### Dependencies
 
