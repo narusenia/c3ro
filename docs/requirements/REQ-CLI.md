@@ -67,7 +67,7 @@ For `run`, the program's own stdout, stderr and stdin are passed through unchang
 - [x] `c3ro build` in a subdirectory of a project builds the project
 - [x] `c3ro run -- a b` passes `a b` to the program, and its exit code is returned
 - [x] `c3ro test` returns 1 when a test fails
-- [ ] (M2) Missing dependencies are fetched before the build, and an up-to-date project does no network access
+- [x] Missing dependencies are fetched before the build, and an up-to-date project does no network access
 
 ### Dependencies
 
