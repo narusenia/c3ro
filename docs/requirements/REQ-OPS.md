@@ -14,8 +14,8 @@ c3ro uses the `c3c` on `PATH` (or `C3C`) and never installs it (ADR-0009). When 
 
 ### Acceptance criteria
 
-- [ ] A mismatch prints one warning line with both versions
-- [ ] A missing `c3c` gives a clear error suggesting how to install it
+- [x] A mismatch prints one warning line with both versions
+- [x] A missing `c3c` gives a clear error suggesting how to install it
 
 ### Dependencies
 

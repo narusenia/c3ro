@@ -15,6 +15,7 @@ Each stage leaves c3ro usable.
 ## Notes
 
 - M0 done on 2026-12-03 (CI green on macOS and Linux).
+- M1 done on 2026-12-03, except the interactive `new` (M5) and dependency fetching (M2).
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.

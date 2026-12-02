@@ -19,8 +19,12 @@ Generated files:
 ```text
 hello/
   project.json   c3ro.json   .gitignore   README.md
-  src/main.c3    test/main_test.c3
+  src/main.c3    test/hello_test.c3
 ```
+
+Library kinds get `src/<name>.c3` instead of `src/main.c3`. A `source-lib` project also gets a `<name>_test` target of type `test`, because c3c 0.8.6 refuses `c3c test` on a source-lib target.
+
+The name must be a valid C3 module name (lower case letter, then `[a-z0-9_]`, at most 31 characters). `init` takes the name from the directory and keeps files that already exist.
 
 Options:
 
@@ -30,11 +34,11 @@ Options:
 
 ### Acceptance criteria
 
-- [ ] `c3ro new hello && cd hello && c3ro run` prints the template's greeting
-- [ ] `c3ro test` passes in a new project
-- [ ] Each `--kind` builds with `c3ro build`
+- [x] `c3ro new hello && cd hello && c3ro run` prints the template's greeting
+- [x] `c3ro test` passes in a new project
+- [x] Each `--kind` builds with `c3ro build`
 - [ ] `c3ro new` without a name runs the prompts in a TTY and fails with a clear message when stdin is not a TTY
-- [ ] An existing non-empty directory is not overwritten
+- [x] An existing non-empty directory is not overwritten
 
 ### Dependencies
 
@@ -52,16 +56,18 @@ Options:
 
 `c3ro build [target]`, `run [target] [-- args]`, `test [target]` and `clean` find the project root (the nearest `project.json` upwards), make sure dependencies are present (REQ-DEP-009, `fetch` without network when the lock file is satisfied), then run the matching `c3c` command. c3c's output is captured and shown through cubiq (REQ-CLI-003). The exit code is c3c's exit code (for `run`, the program's).
 
-For `run`, the program's own stdout, stderr and stdin are passed through unchanged after the build step finishes.
+For `run`, the program's own stdout, stderr and stdin are passed through unchanged after the build step finishes. c3ro's own status lines go to stderr (like cargo), so `c3ro run | other` gets only the program's output.
+
+`clean` removes the output directory itself: c3c 0.8.6 `clean` leaves it in place. It refuses an `output` that is absolute or contains `.` / `..`.
 
 `-- args` after `run` go to the program. Build profiles (for example a release flag) are not decided yet; until then the optimization level comes from `project.json`.
 
 ### Acceptance criteria
 
-- [ ] `c3ro build` in a subdirectory of a project builds the project
-- [ ] `c3ro run -- a b` passes `a b` to the program, and its exit code is returned
-- [ ] `c3ro test` returns 1 when a test fails
-- [ ] Missing dependencies are fetched before the build, and an up-to-date project does no network access
+- [x] `c3ro build` in a subdirectory of a project builds the project
+- [x] `c3ro run -- a b` passes `a b` to the program, and its exit code is returned
+- [x] `c3ro test` returns 1 when a test fails
+- [ ] (M2) Missing dependencies are fetched before the build, and an up-to-date project does no network access
 
 ### Dependencies
 
@@ -93,13 +99,13 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
   ➜  failed in 0.31s
 ```
 
-`ERROR` is a badge with a red background (REQ-UI-004). The surrounding lines are read from the source file by c3ro. Lines that c3ro cannot parse are printed unchanged, so no information is lost.
+`ERROR` is a badge with a red background (REQ-UI-004). The surrounding lines are read from the source file by c3ro. Lines that c3ro cannot parse are printed unchanged, so no information is lost. Linker errors have no fixed format and are always shown this way. Without color, escape sequences in c3c's own output (the test runner colors its results) are removed. Blank lines are dropped.
 
 ### Acceptance criteria
 
-- [ ] A type error, a syntax error and a linker error each produce readable output (fixtures captured from c3c 0.8.6)
-- [ ] Unknown output lines appear unchanged and in order
-- [ ] With `NO_COLOR` the output has no escape sequences
+- [x] A type error, a syntax error and a linker error each produce readable output (fixtures captured from c3c 0.8.6)
+- [x] Unknown output lines appear unchanged and in order
+- [x] With `NO_COLOR` the output has no escape sequences
 
 ### Dependencies
 
@@ -115,14 +121,14 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 
 ### Description
 
-- `-q`: errors only
+- `-q`: errors only; other c3c output is held back and shown only when the command fails
 - default: the REQ-UI-006 style
 - `-v`: also print every external command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output
 
 ### Acceptance criteria
 
-- [ ] `-q` prints nothing on a successful build
-- [ ] `-v` shows the exact `c3c` command line
+- [x] `-q` prints nothing on a successful build
+- [x] `-v` shows the exact `c3c` command line
 
 ### Dependencies
 
