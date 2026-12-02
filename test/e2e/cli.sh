@@ -40,6 +40,9 @@ sed -i.bak 's/, 5);/, 6);/' test/demo_test.c3
 if "$c3ro" -q test >/dev/null 2>&1; then fail "failing test passed"; fi
 mv test/demo_test.c3.bak test/demo_test.c3
 
+mkdir gone && (cd gone && rmdir ../gone && { "$c3ro" build >/dev/null 2>&1; [ $? -eq 1 ]; }) || fail "build in a deleted directory must fail cleanly"
+(mkdir gone && cd gone && rmdir ../gone && { "$c3ro" init >/dev/null 2>&1; [ $? -eq 1 ]; }) || fail "init in a deleted directory must fail cleanly"
+
 "$c3ro" -q clean || fail "clean"
 [ ! -d build ] || fail "clean left build/"
 echo "e2e ok"
