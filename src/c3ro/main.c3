@@ -10,7 +10,11 @@ const String HELP = `
     build [target]    Build the project
     run [target]      Build and run an executable target (program args after --)
     test              Build and run the tests
-    clean             Remove build output
+    clean             Remove build output (--deps: also .c3ro/)
+    add <spec>        Add a dependency: ./path, github:user/repo[@tag|#rev], or a git URL
+    remove <name>     Remove a dependency
+    fetch             Get every dependency as c3ro.lock says (creates it when missing)
+    update [name]     Resolve dependencies again and rewrite c3ro.lock
 
   Options
     -q, --quiet       Only print errors
@@ -23,12 +27,19 @@ const String HELP = `
     --kind <kind>     exe (default), static-lib, dynamic-lib, source-lib
     --vcs <git|none>  Initialize a git repository (default git)
     --mise            Also write mise.toml pinning the current c3c
+
+  add
+    --name <name>     Name in c3ro.json (default: the library's own name)
+    --tag, --rev, --branch <ref>   Which commit of a git dependency
+    --build <file>    Lua recipe for the dependency (used from M4)
 `;
 
 fn int main(String[] args)
 {
 	App app = { .ui = ui::new(NORMAL) };
 	NewOptions new_opts = { .kind = "exe", .git = true };
+	AddOptions add_opts;
+	bool clean_deps;
 	List{String} words;
 	words.tinit();
 	String[] rest;
@@ -58,6 +69,27 @@ fn int main(String[] args)
 				return 0;
 			case "--mise":
 				new_opts.mise = true;
+			case "--deps":
+				clean_deps = true;
+			case "--name":
+			case "--tag":
+			case "--rev":
+			case "--branch":
+			case "--build":
+				if (i + 1 >= args.len)
+				{
+					app.ui.error(string::tformat("%s needs a value", a));
+					return 2;
+				}
+				String v = args[++i];
+				switch (a)
+				{
+					case "--name": add_opts.name = v;
+					case "--tag": add_opts.tag = v;
+					case "--rev": add_opts.rev = v;
+					case "--branch": add_opts.branch = v;
+					default: add_opts.build = v;
+				}
 			case "--kind":
 			case "--vcs":
 				if (i + 1 >= args.len)
@@ -109,7 +141,23 @@ fn int main(String[] args)
 		case "build": return cmd_build(&app, arg);
 		case "run": return cmd_run(&app, arg, rest);
 		case "test": return cmd_test(&app, words.array_view()[1..]);
-		case "clean": return cmd_clean(&app);
+		case "clean": return cmd_clean(&app, clean_deps);
+		case "add":
+			if (!arg.len)
+			{
+				app.ui.error("missing dependency: c3ro add <spec>");
+				return 2;
+			}
+			return cmd_add(&app, arg, add_opts);
+		case "remove":
+			if (!arg.len)
+			{
+				app.ui.error("missing name: c3ro remove <name>");
+				return 2;
+			}
+			return cmd_remove(&app, arg);
+		case "fetch": return cmd_fetch(&app, SYNC, "");
+		case "update": return cmd_fetch(&app, UPDATE, arg);
 		default:
 			app.ui.error(string::tformat("unknown command '%s'", cmd));
 			app.ui.hint("see c3ro --help");

@@ -194,6 +194,7 @@ fn int cmd_build(App* app, String target)
 	defer p.free();
 	app.ui.header("build", p.opt);
 	if (!check_c3c(app, &p)) return 1;
+	if (!ensure_deps(app, &p)) return 1;
 	return build_target(app, &p, target, true);
 }
 
@@ -225,6 +226,7 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	defer p.free();
 	app.ui.header("run", p.opt);
 	if (!check_c3c(app, &p)) return 1;
+	if (!ensure_deps(app, &p)) return 1;
 	String exe = pick_executable(app, &p, target);
 	if (!exe.len) return 1;
 	int code = build_target(app, &p, exe, false);
@@ -253,6 +255,7 @@ fn int cmd_test(App* app, String[] extra)
 	defer p.free();
 	app.ui.header("test", p.opt);
 	if (!check_c3c(app, &p)) return 1;
+	if (!ensure_deps(app, &p)) return 1;
 	Clock c = clock::now();
 	app.ui.step("Testing", tdisplay_name(&p, ""));
 	List{String} args;
@@ -271,7 +274,7 @@ fn int cmd_test(App* app, String[] extra)
 }
 
 <* Remove the output directory (c3c 0.8.6 `clean` leaves it in place). Only a plain relative path inside the root. *>
-fn int cmd_clean(App* app)
+fn int cmd_clean(App* app, bool deps)
 {
 	Project? p = open_project(app);
 	if (catch p) return 1;
@@ -281,6 +284,19 @@ fn int cmd_clean(App* app)
 	{
 		app.ui.error(string::tformat("refusing to remove output '%s': not a plain directory inside the project", p.output));
 		return 1;
+	}
+	if (deps)
+	{
+		String dot = p.root.tconcat("/.c3ro");
+		if (file::is_dir(dot))
+		{
+			if (catch err = path::rmtree(path::tnew(dot)!!))
+			{
+				app.ui.error(string::tformat("cannot remove .c3ro (%s)", err));
+				return 1;
+			}
+			app.ui.ok("removed .c3ro");
+		}
 	}
 	String dir = string::tformat("%s/%s", p.root, p.output);
 	if (!file::is_dir(dir))
