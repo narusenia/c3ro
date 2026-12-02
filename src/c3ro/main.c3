@@ -15,6 +15,8 @@ const String HELP = `
     remove <name>     Remove a dependency
     fetch             Get every dependency as c3ro.lock says (creates it when missing)
     update [name]     Resolve dependencies again and rewrite c3ro.lock
+    search [query]    List registry libraries (query: part of ns/name, or tag:<tag>)
+    info <ns/name>    Show a registry library's versions and checksums
 
   Options
     -q, --quiet       Only print errors
@@ -158,6 +160,14 @@ fn int main(String[] args)
 			return cmd_remove(&app, arg);
 		case "fetch": return cmd_fetch(&app, SYNC, "");
 		case "update": return cmd_fetch(&app, UPDATE, arg);
+		case "search": return cmd_registry(&app, cmd, arg);
+		case "info":
+			if (!arg.len)
+			{
+				app.ui.error("missing library: c3ro info <ns/name>");
+				return 2;
+			}
+			return cmd_registry(&app, cmd, arg);
 		default:
 			app.ui.error(string::tformat("unknown command '%s'", cmd));
 			app.ui.hint("see c3ro --help");

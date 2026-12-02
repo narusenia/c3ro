@@ -29,6 +29,9 @@ first=$(sha reg/download/t/twice@1.0.0)
 cd app
 sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"file://$work/reg\",|" c3ro.json && rm c3ro.json.bak
 
+"$c3ro" -q search twi | grep -q '^t/twice' || fail "search"
+"$c3ro" -q info t/twice | grep -q "sha256:$first" || fail "info"
+
 if "$c3ro" -q add t/twice 2>/dev/null; then fail "registry spec without a version accepted"; fi
 "$c3ro" -q add t/twice@1.0.0 || fail "add registry"
 grep -q '"twice": { "registry": "t/twice@1.0.0" }' c3ro.json || fail "c3ro.json: $(cat c3ro.json)"

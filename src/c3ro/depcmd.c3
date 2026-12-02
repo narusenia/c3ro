@@ -1,7 +1,8 @@
 <* `add`, `remove`, `fetch`, `update` (REQ-DEP-009). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::math;
-import c3ro::ui, c3ro::project, c3ro::manifest;
+import std::collections::list;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain;
 
 struct AddOptions
 {
@@ -188,4 +189,52 @@ fn bool ensure_deps(App* app, Project* p)
 		return false;
 	}
 	return sync_deps(app, p, &m, FROZEN);
+}
+
+<*
+ `c3ro search [query]` (`ns/name` part or `tag:x`) and `c3ro info <ns/name>`: c3c's fetch-list and
+ fetch-info, from the project's fetch-url when inside a project. The listing goes to stdout.
+*>
+fn int cmd_registry(App* app, String command, String arg) => @pool()
+{
+	List{String} argv;
+	argv.tinit();
+	argv.push(toolchain::tc3c());
+	if (try cwd = path::tcwd())
+	{
+		if (try root = project::find_root(cwd))
+		{
+			defer root.free(mem);
+			if (try p = project::load(root))
+			{
+				if (p.fetch_url.len) argv.push_all({ "--fetch-url", p.fetch_url.tcopy() });
+				p.free();
+			}
+		}
+	}
+	argv.push(command == "search" ? "fetch-list" : "fetch-info");
+	if (arg.len) argv.push(arg);
+	app.ui.command(argv.array_view());
+	DString out = dstring::temp();
+	int? rc = toolchain::run_capture(argv.array_view(), &out);
+	if (catch rc)
+	{
+		app.ui.error(string::tformat("could not run '%s'", toolchain::tc3c()));
+		return 1;
+	}
+	String text = out.str_view().trim();
+	if (rc != 0)
+	{
+		app.ui.error(text);
+		return 1;
+	}
+	io::printn(text);
+	if (command == "info" && app.ui.normal())
+	{
+		foreach (line : text.tsplit("\n"))
+		{
+			if (line.starts_with("Latest:")) app.ui.hint(string::tformat("add it: c3ro add %s@%s", arg, line["Latest:".len..].trim()));
+		}
+	}
+	return 0;
 }
