@@ -2,7 +2,7 @@
 module c3ro::toolchain;
 import std::io, std::os::process, std::os::env, std::collections::list;
 
-excuse C3C_NOT_FOUND;
+excuse C3C_NOT_FOUND, COMMAND_FAILED;
 
 <* The c3c command: $C3C, else `c3c` from PATH. Temp memory. *>
 fn String tc3c() => env::tget_var("C3C") ?? "c3c";
@@ -52,5 +52,32 @@ fn int? run_inherit(String[] argv)
 {
 	Process proc = process::spawn(argv, INHERIT_ENV | INHERIT_STDIO)!;
 	defer proc.destroy();
+	return proc.join()!;
+}
+
+fn void append_line(void* ctx, String line) @local
+{
+	DString* out = ctx;
+	out.append(line);
+	out.append("\n");
+}
+
+<* Run `argv` (stderr merged) and collect its output. Returns the exit code; COMMAND_FAILED when it cannot start. *>
+fn int? run_capture(String[] argv, DString* out)
+{
+	Process proc = process::spawn(argv, INHERIT_ENV | STDERR_TO_STDOUT) ?? COMMAND_FAILED~!;
+	defer proc.destroy();
+	File f = proc.stdout();
+	while (true)
+	{
+		bool done;
+		@pool()
+		{
+			String? line = io::treadline(&f);
+			if (catch line) done = true;
+			if (try line) append_line(out, line);
+		};
+		if (done) break;
+	}
 	return proc.join()!;
 }
