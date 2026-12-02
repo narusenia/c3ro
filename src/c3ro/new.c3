@@ -1,0 +1,160 @@
+<* `new` and `init` (REQ-CLI-001). *>
+module c3ro;
+import std::io, std::io::file, std::io::path, std::os::process, std::collections::list;
+import c3ro::ui, c3ro::toolchain;
+
+struct NewOptions
+{
+	String kind;   // exe, static-lib, dynamic-lib, source-lib
+	bool git;
+	bool mise;
+}
+
+const String TPL_PROJECT = (String)$embed("templates/project.json.tpl");
+const String TPL_MAIN = (String)$embed("templates/main.c3.tpl");
+const String TPL_LIB = (String)$embed("templates/lib.c3.tpl");
+const String TPL_TEST = (String)$embed("templates/test.c3.tpl");
+const String TPL_GITIGNORE = (String)$embed("templates/gitignore.tpl");
+const String TPL_README = (String)$embed("templates/README.md.tpl");
+
+<* A C3 module name: lower case letter, then [a-z0-9_], at most 31 characters. *>
+fn bool valid_name(String s)
+{
+	if (s.len == 0 || s.len > 31 || !s[0].is_lower()) return false;
+	foreach (c : s) if (!c.is_lower() && !c.is_digit() && c != '_') return false;
+	return true;
+}
+
+fn String target_type(String kind) => kind == "exe" ? "executable" : kind;
+
+fn String tfill(String tpl, String name, String kind)
+{
+	// c3c 0.8.6 refuses `c3c test` on a source-lib target, so source libraries get a test target.
+	String test_target = kind == "source-lib" ? string::tformat(",\n    \"%s_test\": { \"type\": \"test\" }", name) : "";
+	return tpl.treplace("{{name}}", name).treplace("{{type}}", target_type(kind)).treplace("{{test_target}}", test_target);
+}
+
+<* `c3ro new <name>`: a new directory. *>
+fn int cmd_new(App* app, String name, NewOptions opts)
+{
+	if (!check_new_args(app, name, opts)) return 1;
+	if (file::exists(name))
+	{
+		bool empty = file::is_dir(name) && (path::ls(tmem, path::tnew(name)!!).len() ?? 1) == 0;
+		if (!empty)
+		{
+			app.ui.error(string::tformat("'%s' already exists and is not empty", name));
+			return 1;
+		}
+	}
+	return create(app, name, name, opts, true);
+}
+
+<* `c3ro init`: the current directory, named after it. *>
+fn int cmd_init(App* app, NewOptions opts)
+{
+	String cwd = path::tcwd()!!;
+	String name = path::tnew(cwd).basename() ?? "";
+	if (!valid_name(name))
+	{
+		app.ui.error(string::tformat("the directory name '%s' is not a valid C3 module name", name));
+		app.ui.hint("use lower case letters, digits and '_', starting with a letter");
+		return 1;
+	}
+	if (!check_new_args(app, name, opts)) return 1;
+	if (file::exists("project.json"))
+	{
+		app.ui.error("project.json already exists here");
+		return 1;
+	}
+	return create(app, ".", name, opts, false);
+}
+
+fn bool check_new_args(App* app, String name, NewOptions opts) @local
+{
+	if (!valid_name(name))
+	{
+		app.ui.error(string::tformat("'%s' is not a valid C3 module name", name));
+		app.ui.hint("use lower case letters, digits and '_', starting with a letter (at most 31)");
+		return false;
+	}
+	switch (opts.kind)
+	{
+		case "exe":
+		case "static-lib":
+		case "dynamic-lib":
+		case "source-lib":
+			return true;
+		default:
+			app.ui.error(string::tformat("unknown kind '%s'", opts.kind));
+			app.ui.hint("use exe, static-lib, dynamic-lib or source-lib");
+			return false;
+	}
+}
+
+fn int create(App* app, String dir, String name, NewOptions opts, bool fresh) @local
+{
+	app.ui.header("new", opts.kind);
+	String c3c_version = toolchain::version() ?? "";
+	defer if (c3c_version.len) c3c_version.free(mem);
+	if (!c3c_version.len)
+	{
+		if (opts.mise)
+		{
+			c3c_missing(app);
+			return 1;
+		}
+		app.ui.warn("c3c not found; c3ro.json will not name a c3c version");
+	}
+	bool exe = opts.kind == "exe";
+	String src = exe ? "src/main.c3" : string::tformat("src/%s.c3", name);
+	List{String[2]} files;
+	files.tinit();
+	files.push({ "project.json", tfill(TPL_PROJECT, name, opts.kind) });
+	files.push({ "c3ro.json", c3c_version.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version) : "{\n  \"dependencies\": {}\n}\n" });
+	files.push({ ".gitignore", TPL_GITIGNORE });
+	files.push({ "README.md", tfill(TPL_README, name, opts.kind) });
+	files.push({ src, tfill(exe ? TPL_MAIN : TPL_LIB, name, opts.kind) });
+	files.push({ string::tformat("test/%s_test.c3", name), tfill(TPL_TEST, name, opts.kind) });
+	if (opts.mise) files.push({ "mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", c3c_version) });
+	foreach (f : files)
+	{
+		String target = string::tformat("%s/%s", dir, f[0]);
+		if (!fresh && file::exists(target))
+		{
+			app.ui.warn(string::tformat("%s exists, kept as is", f[0]));
+			continue;
+		}
+		if (catch err = write_file(target, f[1]))
+		{
+			app.ui.error(string::tformat("cannot write %s (%s)", target, err));
+			return 1;
+		}
+	}
+	app.ui.ok(string::tformat("Created %s (%s)", name, opts.kind));
+	if (opts.git && !file::exists(string::tformat("%s/.git", dir)))
+	{
+		int? rc = process::run({ "git", "init", "-q", dir }, INHERIT_ENV);
+		if (try rc && rc == 0)
+		{
+			app.ui.ok("Initialized a git repository");
+		}
+		else
+		{
+			app.ui.warn("git init failed; continuing without a repository");
+		}
+	}
+	if (app.ui.normal())
+	{
+		app.ui.term.print("\n");
+		app.ui.output("next", fresh ? string::tformat("cd %s && c3ro %s", name, exe ? "run" : "test") : (exe ? "c3ro run" : "c3ro test"));
+	}
+	return 0;
+}
+
+fn void? write_file(String target, String data) @local
+{
+	Path p = path::tnew(target)!;
+	if (try parent = p.parent()) path::mkdir(parent, true)!;
+	file::save(target, data)!;
+}
