@@ -34,6 +34,7 @@ fn void urls_paths_and_registry() @test
 	Dep r = spec("c3lang/raylib6@6.0");
 	defer r.free();
 	assert(r.source == REGISTRY);
+	test::eq(r.name, "raylib6");
 }
 
 fn void rejects_conflicting_refs() @test
@@ -44,4 +45,5 @@ fn void rejects_conflicting_refs() @test
 	assert(!@ok(c3ro::parse_spec("./path", &tag)));
 	AddOptions none;
 	assert(!@ok(c3ro::parse_spec("word", &none)));
+	assert(!@ok(c3ro::parse_spec("c3lang/raylib6", &none)));
 }

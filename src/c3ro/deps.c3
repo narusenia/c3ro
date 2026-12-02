@@ -1,6 +1,6 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
-import std::io, std::io::file, std::io::path, std::encoding::json, std::collections::object, std::collections::list;
+import std::io, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
 import cubiq, c3ro::ui, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys;
 
 excuse DEP_FAILED;
@@ -130,15 +130,77 @@ fn String? library_in(String dir, String* provides) @local
 	return string::tformat("%s/%s/%s.c3l", dir, o.get_string("output") ?? "out", target);
 }
 
-<* Bring one dependency into `.c3ro/deps`. Returns the commit (git) or "". `adopt`: take the library's own name. *>
+<* `ns/name@version` (maybe after `url:`) → `name`. Temp memory. *>
+fn String registry_name(String spec) @local
+{
+	String last = spec[(spec.rindex_of("/") ?? -1) + 1..];
+	return last[:last.index_of("@") ?? last.len];
+}
+
+<*
+ REQ-DEP-004: the .c3l of a registry dependency, `<cache>/registry/<sha256>/<name>.c3l`. A locked sha256
+ already in the cache needs no network; otherwise `c3c fetch` downloads it (checking `pinned` when set)
+ and c3ro hashes the file. Sets `sha`. Temp memory.
+*>
+fn String? registry_lib(Project* p, String cache, String spec, String pinned, String* sha) @local
+{
+	String name = registry_name(spec);
+	if (pinned.len)
+	{
+		String cached = string::tformat("%s/registry/%s/%s.c3l", cache, pinned, name);
+		*sha = pinned;
+		if (file::is_file(cached)) return cached;
+	}
+	String tmp = string::tformat("%s/registry/tmp-%s", cache, tsanitize(spec));
+	if (file::is_dir(tmp)) path::rmtree(path::tnew(tmp)!)!;
+	path::mkdir(path::tnew(tmp)!, true) ?? fail_dep(string::tformat("cannot create %s", tmp))~!;
+	defer (void)path::rmtree(path::tnew(tmp)!!);
+	List{String} argv;
+	argv.tinit();
+	argv.push(toolchain::tc3c());
+	if (p.fetch_url.len)
+	{
+		argv.push("--fetch-url");
+		argv.push(p.fetch_url);
+	}
+	argv.push_all({ "--decompress=no", "--path", tmp, "fetch", pinned.len ? string::tformat("%s:%s", spec, pinned) : spec });
+	DString out = dstring::temp();
+	int? rc = toolchain::run_capture(argv.array_view(), &out);
+	if (catch rc) return fail_dep(string::tformat("could not run '%s'", toolchain::tc3c()))~;
+	String file_path = string::tformat("%s/%s.c3l", tmp, name);
+	if (rc != 0 || !file::is_file(file_path))
+	{
+		// c3c prints `Failed: '<why>'` between its own progress lines
+		String why = out.str_view().trim();
+		foreach (line : why.tsplit("\n")) if (line.starts_with("Failed: '")) why = line["Failed: '".len..].trim_right("'");
+		return fail_dep(string::tformat("fetching %s failed: %s", spec, why))~;
+	}
+	char[32] digest = sha256::hash(file::load_temp(file_path)!);
+	*sha = hex::tencode(digest[..]);
+	String dir = string::tformat("%s/registry/%s", cache, *sha);
+	path::mkdir(path::tnew(dir)!, true) ?? fail_dep(string::tformat("cannot create %s", dir))~!;
+	String lib = string::tformat("%s/%s.c3l", dir, name);
+	sys::rename(file_path, lib) ?? fail_dep(string::tformat("cannot move %s into place", file_path))~!;
+	return lib;
+}
+
+<* Bring one dependency into `.c3ro/deps`. Returns the commit (git), the sha256 (registry) or "". `adopt`: take the library's own name. *>
 fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String* detail) @local
 {
 	String dir;
 	String commit;
+	String provides;
+	String lib;
 	switch (d.source)
 	{
 		case REGISTRY:
-			return fail_dep("registry dependencies are not supported yet (planned for M3)")~;
+			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
+			Entry*? locked = l.find(d);
+			bool refresh = mode == UPDATE && (only.len == 0 || only == d.name);
+			String pinned = @ok(locked) && !refresh ? locked!!.commit : "";
+			lib = registry_lib(p, cache, d.location, pinned, &commit)!;
+			provides = registry_name(d.location);
+			*detail = string::tformat("%s  %s", commit[:7], pinned.len ? "cached" : manifest::registry_version(d.location));
 		case PATH:
 			dir = d.location.starts_with("/") ? d.location : string::tformat("%s/%s", p.root, d.location);
 			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is not a directory", dir))~;
@@ -171,8 +233,7 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
 	}
-	String provides;
-	String lib = library_in(dir, &provides)!;
+	if (d.source != REGISTRY) lib = library_in(dir, &provides)!;
 	if (provides != d.name)
 	{
 		if (!adopt) return fail_dep(string::tformat("the library provides '%s', not '%s'; rename the dependency to '%s'", provides, d.name, provides))~;

@@ -49,6 +49,7 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 	else if (spec.contains("/"))
 	{
 		d.source = REGISTRY;
+		if (!manifest::registry_version(spec).len) return manifest::INVALID_MANIFEST~;
 	}
 	else
 	{
@@ -61,7 +62,7 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 	if (o.branch.len) { d.ref_kind = BRANCH; d.ref = o.branch; }
 	d.location = loc;
 	d.build = o.build;
-	d.name = o.name.len ? o.name : default_name(loc);
+	d.name = o.name.len ? o.name : default_name(d.source == REGISTRY ? loc[:loc.rindex_of("@")!!] : loc);
 	return d.copy();
 }
 
@@ -100,7 +101,7 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	if (catch d)
 	{
 		app.ui.error(string::tformat("cannot read '%s' as a dependency", spec));
-		app.ui.hint("use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version; at most one of --tag, --rev, --branch");
+		app.ui.hint("use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version (see `c3ro info ns/name`); at most one of --tag, --rev, --branch");
 		return 2;
 	}
 	if (d.source == PATH && !d.location.starts_with("/"))

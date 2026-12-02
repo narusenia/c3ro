@@ -11,7 +11,7 @@ struct Entry
 	Source source;
 	String location;
 	String request;   // Dep.tref(): "tag:v1", "branch:main", ...
-	String commit;    // git only
+	String commit;    // git: the commit; registry: the sha256 of the .c3l
 }
 
 struct Lock
@@ -101,7 +101,7 @@ fn void? Lock.load(&self, String root)
 			Source s = src == "git" ? GIT : src == "path" ? PATH : REGISTRY;
 			self.entries.push({ .name = e.get_string("name").copy(mem) ?? INVALID_LOCK~!, .source = s,
 				.location = (e.get_string("location") ?? "").copy(mem), .request = (e.get_string("request") ?? "").copy(mem),
-				.commit = (e.get_string("commit") ?? "").copy(mem) });
+				.commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem) });
 		}
 	};
 }
@@ -118,7 +118,7 @@ fn String Lock.tformat(&self)
 		out.appendf("    { \"name\": %s, \"source\": %s, \"location\": %s", jsonw::tquote(e.name),
 			jsonw::tquote(manifest::source_name(e.source)), jsonw::tquote(e.location));
 		if (e.request.len) out.appendf(", \"request\": %s", jsonw::tquote(e.request));
-		if (e.commit.len) out.appendf(", \"commit\": %s", jsonw::tquote(e.commit));
+		if (e.commit.len) out.appendf(", %s: %s", e.source == REGISTRY ? "\"sha256\"" : "\"commit\"", jsonw::tquote(e.commit));
 		out.append(" }");
 	}
 	out.append(self.entries.len() ? "\n  ]\n}\n" : "]\n}\n");

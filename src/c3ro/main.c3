@@ -11,7 +11,7 @@ const String HELP = `
     run [target]      Build and run an executable target (program args after --)
     test              Build and run the tests
     clean             Remove build output (--deps: also .c3ro/)
-    add <spec>        Add a dependency: ./path, github:user/repo[@tag|#rev], or a git URL
+    add <spec>        Add a dependency: ./path, github:user/repo[@tag|#rev], a git URL, or ns/name@version
     remove <name>     Remove a dependency
     fetch             Get every dependency as c3ro.lock says (creates it when missing)
     update [name]     Resolve dependencies again and rewrite c3ro.lock
