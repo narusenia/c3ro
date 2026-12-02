@@ -103,10 +103,25 @@ fn void c3c_missing(App* app)
 	app.ui.hint("install c3c (for example `mise use github:c3lang/c3c`) or set C3C");
 }
 
+<* The current directory, or an error message when it cannot be read (for example after it was deleted). *>
+fn String? current_dir(App* app)
+{
+	String? cwd = path::tcwd();
+	if (catch err = cwd)
+	{
+		app.ui.error(string::tformat("cannot read the current directory (%s)", err));
+		app.ui.hint("it may have been deleted or recreated; `cd` into it again");
+		return err~;
+	}
+	return cwd;
+}
+
 <* Load the project around the current directory, or report why not. *>
 fn Project? open_project(App* app)
 {
-	String? root = project::find_root(path::tcwd()!!);
+	String? cwd = current_dir(app);
+	if (catch err = cwd) return err~;
+	String? root = project::find_root(cwd);
 	if (catch root)
 	{
 		app.ui.error("no project.json in this directory or any parent");

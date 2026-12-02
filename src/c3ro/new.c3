@@ -53,7 +53,8 @@ fn int cmd_new(App* app, String name, NewOptions opts)
 <* `c3ro init`: the current directory, named after it. *>
 fn int cmd_init(App* app, NewOptions opts)
 {
-	String cwd = path::tcwd()!!;
+	String? cwd = current_dir(app);
+	if (catch cwd) return 1;
 	String name = path::tnew(cwd).basename() ?? "";
 	if (!valid_name(name))
 	{
