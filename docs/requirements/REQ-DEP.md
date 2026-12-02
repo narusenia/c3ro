@@ -15,6 +15,7 @@ c3ro's own settings live in `c3ro.json` next to `project.json` (ADR-0002). `proj
 ```json
 {
   "c3c": "0.8.6",
+  "fetch-url": "https://example.com/registry",
   "dependencies": {
     "raylib": { "registry": "c3lang/raylib6@6.0" },
     "mylib":  { "git": "https://github.com/user/mylib", "tag": "v0.3.0" },
@@ -26,11 +27,12 @@ c3ro's own settings live in `c3ro.json` next to `project.json` (ADR-0002). `proj
 ```
 
 - `c3c`: expected c3c version (REQ-OPS-001)
-- `dependencies.<name>`: exactly one of `registry`, `git`, `path`; `git` takes exactly one of `tag`, `rev`, `branch`; `build` is an optional recipe path (REQ-LUA-002)
+- `fetch-url`: optional registry for registry dependencies (REQ-DEP-004)
+- `dependencies.<name>`: exactly one of `registry`, `git`, `path`; `git` takes exactly one of `tag`, `rev`, `branch`; `build` is an optional recipe path (REQ-LUA-002); `registry` must name a version (`ns/name@version`, ADR-0004)
 - `overrides`: same shape as `dependencies`; replaces any dependency of that name anywhere in the tree (REQ-DEP-007)
 - The key is the library name c3c sees (`provides` of the `.c3l`)
 
-Parsed with the C3 standard library JSON parser. Unknown keys are an error naming the key and the entry (the parser gives no file positions). Until transitive dependencies arrive (M3), `overrides` must be empty. When c3ro writes the file (`add`, `remove`), dependencies are sorted by name and each entry is on one line.
+Parsed with the C3 standard library JSON parser. Unknown keys are an error naming the key and the entry (the parser gives no file positions). When c3ro writes the file (`add`, `remove`), dependencies and overrides are sorted by name and each entry is on one line.
 
 ### Acceptance criteria
 
@@ -99,14 +101,16 @@ Short forms for `c3ro add`: `github:user/repo@v1.0` (tag), `github:user/repo#51b
 
 ### Description
 
-`{ "registry": "c3lang/raylib6@6.0" }` is fetched by running `c3c fetch` (c3c 0.8.6), which verifies the sha256 from the repository. c3ro records the version and sha256 in the lock file and passes the sha256 back on later fetches (`ns/name@ver:sha256`). A `fetch-url` in `c3ro.json` or `project.json` selects another repository.
+`{ "registry": "c3lang/raylib6@6.0" }` is fetched by running `c3c --decompress=no --path <tmp> fetch` (c3c 0.8.6), which verifies the sha256 from the repository. c3ro hashes the downloaded `.c3l`, stores it as `<cache>/registry/<sha256>/<name>.c3l`, records the sha256 in the lock file and passes it back on later fetches (`ns/name@ver:sha256`); a locked sha256 already in the cache needs no network. A `fetch-url` in `c3ro.json` (first) or `project.json` selects another repository and is passed as `--fetch-url`; a `file://` URL works, which the offline tests use.
 
-c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with output captured and shown through cubiq.
+c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with output captured and shows c3c's reason on failure.
+
+`c3ro search [query]` and `c3ro info <ns/name>` show `c3c fetch-list [query]` and `c3c fetch-info` from the same repository; the query is part of `ns/name` or `tag:<tag>`. `info` adds a hint with the `c3ro add` line for the latest version.
 
 ### Acceptance criteria
 
-- [ ] A registry dependency is fetched into `.c3ro/deps/` and builds
-- [ ] A changed checksum fails the fetch with a clear message
+- [x] A registry dependency is fetched into `.c3ro/deps/` and builds
+- [x] A changed checksum fails the fetch with a clear message
 
 ### Dependencies
 
@@ -122,7 +126,7 @@ c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with 
 
 ### Description
 
-A flat list, one entry per library (ADR-0004): name, source kind and location, the request (`tag:v1`, `branch:main`, ...) and the resolved commit (git). The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small. Added later: the sha256 of registry libraries (M3), which dependencies asked for an entry (M3), the recipe's sha256 (M4). For git the commit is the integrity anchor, so the produced `.c3l` is not hashed.
+A flat list, one entry per library (ADR-0004): name, source kind and location, the request (`tag:v1`, `branch:main`, ...), the resolved `commit` (git) or `sha256` (registry), and `requested-by` (`(root)` for `c3ro.json`, else the names of the dependencies that asked, sorted). The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small. Added later: the recipe's sha256 (M4). For git the commit is the integrity anchor, so the produced `.c3l` is not hashed.
 
 `build`, `run`, `test` and `fetch` use the lock file as is. Only `add`, `remove` and `update` change it. A lock file that does not match `c3ro.json` is updated by `fetch` and reported.
 
@@ -172,13 +176,13 @@ The change is a text edit of those two values only. Comments, trailing commas, k
 
 ### Description
 
-A dependency with its own `c3ro.json` brings its dependencies. Versions are exact (ADR-0004). When two requests for one name differ (source, version or commit), resolution fails and c3ro prints the dependency tree with each request. An entry in the root `overrides` replaces every request of that name and resolves the conflict. `overrides` in dependencies are ignored.
+A dependency with its own `c3ro.json` brings its dependencies (git and path dependencies; registry libraries carry no `c3ro.json`). Versions are exact (ADR-0004). A path inside a dependency's `c3ro.json` is relative to that dependency. When two requests for one name differ (source, location or ref), resolution fails and c3ro prints the dependency tree with each request, the conflicting ones in red. An entry in the root `overrides` replaces every request of that name, including the root's own, and resolves the conflict. `overrides` in dependencies are ignored. `project.json` lists every resolved library. A source-lib dependency is built without its own dependencies present (c3c records them in the `.c3l` manifest).
 
 ### Acceptance criteria
 
-- [ ] A three-level chain resolves and appears in the lock file
-- [ ] A conflict shows both paths in the tree
-- [ ] An override resolves the conflict
+- [x] A three-level chain resolves and appears in the lock file
+- [x] A conflict shows both paths in the tree
+- [x] An override resolves the conflict
 
 ### Dependencies
 
@@ -221,7 +225,8 @@ A dependency with its own `c3ro.json` brings its dependencies. Versions are exac
 - `c3ro add <spec> [--name n] [--build recipe.lua]`: add to `c3ro.json`, resolve, fetch, update the lock file and `project.json`
 - `c3ro remove <name>`: the reverse
 - `c3ro fetch`: make `.c3ro/deps/` match the lock file (create the lock file if missing)
-- `c3ro update [name]`: re-resolve branches and registry entries, rewrite the lock file
+- `c3ro update [name]`: re-resolve branches and registry entries, rewrite the lock file (a registry entry takes the sha256 the repository now publishes)
+- `c3ro search [query]`, `c3ro info <ns/name>`: browse the registry (REQ-DEP-004)
 
 Fetches of independent dependencies run in parallel and show one progress line each (REQ-UI-003).
 

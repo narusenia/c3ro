@@ -72,5 +72,4 @@ Not planned:
 ## Open questions
 
 - Does c3c 0.8.6 reject unknown keys in `project.json`? Not relied on (ADR-0002), but worth checking before extending the file.
-- Can `c3c fetch` use a local `fetch-url` (for example `file://`), so registry tests can run offline? (REQ-OPS-003)
 - Brand color and the glyph fallback for terminals without Unicode (REQ-UI-006).

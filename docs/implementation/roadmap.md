@@ -17,6 +17,7 @@ Each stage leaves c3ro usable.
 - M0 done on 2026-12-03 (CI green on macOS and Linux).
 - M1 done on 2026-12-03, except the interactive `new` (M5).
 - M2 done on 2026-12-03. Not yet covered by automated tests: `rev` requests end to end, a path dependency that is an unpacked `.c3l`, a missing `git`, sharing the cache between two projects, and the spinner in a real TTY.
+- M3 done on 2026-12-03, with `c3ro search` and `c3ro info`. Registry tests use a `file://` registry. Not yet covered: the real registry in CI, `update <name>` for a transitive-only dependency (only direct names are accepted), registry libraries' own dependencies (left to c3c), and a dependency renamed by its library's `provides` while also requested elsewhere.
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.
