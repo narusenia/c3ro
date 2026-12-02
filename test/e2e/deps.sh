@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# End-to-end checks of dependencies (REQ-DEP): path and git (local file:// repositories, no network).
+# Usage: test/e2e/deps.sh <path to c3ro>
+set -eu
+c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export C3RO_CACHE="$work/cache"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+fail() { echo "FAIL: $*"; exit 1; }
+sum() { cat "$@" | cksum; }
+cd "$work"
+
+# strutil: a project with a source-lib target; tag v1 returns 1, main returns 2
+"$c3ro" -q new strutil --kind source-lib --vcs none
+printf 'module strutil;\nfn int version() => 1;\nfn int add(int a, int b) => a + b;\n' > strutil/src/strutil.c3
+(cd strutil && git init -q -b main && git add -A && git commit -qm v1 && git tag v1)
+printf 'module strutil;\nfn int version() => 2;\nfn int add(int a, int b) => a + b;\n' > strutil/src/strutil.c3
+(cd strutil && git commit -qam v2)
+
+# twice-lib: an unpacked .c3l whose manifest provides "twice"
+mkdir -p twice-lib/src
+printf '{ "provides": "twice", "sources": [ "src/**" ] }\n' > twice-lib/manifest.json
+printf 'module twice;\nfn int twice(int x) => x * 2;\n' > twice-lib/src/twice.c3
+(cd twice-lib && git init -q -b main && git add -A && git commit -qm init)
+
+# util: a local path dependency
+"$c3ro" -q new util --kind source-lib --vcs none
+printf 'module util;\nfn int ten() => 10;\nfn int add(int a, int b) => a + b;\n' > util/src/util.c3
+
+"$c3ro" -q new app --vcs none
+cd app
+sed -i.bak 's/^{$/{\n  \/\/ keep this comment/' project.json && rm project.json.bak
+grep -q 'keep this comment' project.json || fail "setup: comment"
+
+"$c3ro" -q add "file://$work/strutil@v1" || fail "add git tag"
+"$c3ro" -q add "file://$work/twice-lib" || fail "add unpacked c3l"
+"$c3ro" -q add ../util || fail "add path"
+grep -q '"strutil": { "git": "file://.*strutil", "tag": "v1" }' c3ro.json || fail "c3ro.json strutil: $(cat c3ro.json)"
+grep -q '"twice": { "git": ".*twice-lib", "branch": "main" }' c3ro.json || fail "library name adopted: $(cat c3ro.json)"
+grep -q '"util": { "path": "../util" }' c3ro.json || fail "c3ro.json util"
+grep -q '"commit": "[0-9a-f]\{40\}"' c3ro.lock || fail "lock commit"
+grep -q 'keep this comment' project.json || fail "project.json comment lost"
+grep -q '"dependencies": \[ "strutil", "twice", "util" \]' project.json || fail "project.json dependencies: $(cat project.json)"
+grep -q '"dependency-search-paths": \[ ".c3ro/deps" \]' project.json || fail "project.json search paths"
+
+printf 'module app;\nimport std::io, strutil, twice, util;\nfn int main(String[] args)\n{\n\tio::printfn("%%d %%d %%d", strutil::version(), twice::twice(4), util::ten());\n\treturn 0;\n}\nfn int add(int a, int b) => a + b;\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "1 8 10" ] || fail "run with dependencies"
+(cd "$work/app" && c3c build >/dev/null 2>&1) || fail "plain c3c build after fetch"
+
+before=$(sum c3ro.json c3ro.lock project.json)
+sed -i.bak 's/=> 10/=> 11/' ../util/src/util.c3
+[ "$("$c3ro" -q run)" = "1 8 11" ] || fail "path dependency change not picked up"
+[ "$(sum c3ro.json c3ro.lock project.json)" = "$before" ] || fail "build changed c3ro.json, c3ro.lock or project.json"
+
+# offline from the cache
+mv "$work/strutil" "$work/strutil.off"
+rm -rf .c3ro
+[ "$("$c3ro" -q run)" = "1 8 11" ] || fail "restore from cache without the remote"
+mv "$work/strutil.off" "$work/strutil"
+
+# a changed request needs fetch; update moves a branch
+sed -i.bak 's/"tag": "v1"/"branch": "main"/' c3ro.json
+if "$c3ro" -q build 2>/dev/null; then fail "build with a stale lock should fail"; fi
+"$c3ro" -q fetch || fail "fetch"
+[ "$("$c3ro" -q run)" = "2 8 11" ] || fail "branch main"
+
+# failures leave files unchanged
+before=$(sum c3ro.json c3ro.lock project.json)
+if "$c3ro" -q add "file://$work/strutil@nope" --name other 2>/dev/null; then fail "bad tag accepted"; fi
+if "$c3ro" -q add "file://$work/twice-lib" 2>/dev/null; then fail "duplicate accepted"; fi
+[ "$(sum c3ro.json c3ro.lock project.json)" = "$before" ] || fail "failed add changed files"
+
+"$c3ro" -q remove twice || fail "remove"
+grep -q twice c3ro.json c3ro.lock && fail "remove left entries"
+grep -q '"dependencies": \[ "strutil", "util" \]' project.json || fail "remove: project.json"
+[ ! -e .c3ro/deps/twice.c3l ] || fail "remove left the link"
+
+"$c3ro" -q clean --deps || fail "clean --deps"
+[ ! -d .c3ro ] || fail ".c3ro left"
+[ -f ../util/src/util.c3 ] && [ -d "$C3RO_CACHE/src" ] || fail "clean --deps removed a link target"
+echo "deps e2e ok"
