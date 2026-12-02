@@ -1,0 +1,235 @@
+# DEP requirements (dependencies)
+
+## REQ-DEP-001: `c3ro.json` manifest
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-001 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+c3ro's own settings live in `c3ro.json` next to `project.json` (ADR-0002). `project.json` stays the source of truth for everything c3c knows (sources, targets, options).
+
+```json
+{
+  "c3c": "0.8.6",
+  "dependencies": {
+    "raylib": { "registry": "c3lang/raylib6@6.0" },
+    "mylib":  { "git": "https://github.com/user/mylib", "tag": "v0.3.0" },
+    "zlib":   { "git": "https://github.com/madler/zlib", "rev": "51b7f2a", "build": "recipes/zlib.lua" },
+    "util":   { "path": "../util" }
+  },
+  "overrides": { }
+}
+```
+
+- `c3c`: expected c3c version (REQ-OPS-001)
+- `dependencies.<name>`: exactly one of `registry`, `git`, `path`; `git` takes exactly one of `tag`, `rev`, `branch`; `build` is an optional recipe path (REQ-LUA-002)
+- `overrides`: same shape as `dependencies`; replaces any dependency of that name anywhere in the tree (REQ-DEP-007)
+- The key is the library name c3c sees (`provides` of the `.c3l`)
+
+Parsed with the C3 standard library JSON parser. Unknown keys are an error, with the file position.
+
+### Acceptance criteria
+
+- [ ] Each example entry above parses
+- [ ] An entry with two sources, or `git` without a ref, is rejected with a message naming the entry
+- [ ] A missing `c3ro.json` means no dependencies
+
+### Dependencies
+
+- None
+
+## REQ-DEP-002: Path dependencies
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-002 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+`{ "path": "../util" }` points to a directory relative to `c3ro.json`. The directory is either an unpacked `.c3l` (has `manifest.json`) or a c3ro/c3c project with a `source-lib` target, which c3ro builds into a `.c3l`. A path dependency is not copied into the cache; changes are picked up on the next build. The lock file records the path but no hash.
+
+### Acceptance criteria
+
+- [ ] An edit in the path dependency is visible on the next `c3ro build`
+- [ ] Both directory kinds work
+
+### Dependencies
+
+- REQ-DEP-001
+
+## REQ-DEP-003: Git dependencies
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-003 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+c3ro runs the `git` command (no libgit2). It clones into the cache (REQ-DEP-008), checks out the commit from the lock file, or resolves `tag` / `rev` / `branch` to a commit and records it. A `branch` moves only on `c3ro update`.
+
+After checkout, the library is produced by, in order: the recipe (REQ-LUA-002), an existing `manifest.json` (unpacked `.c3l`), or a `project.json` with a `source-lib` target.
+
+Short forms for `c3ro add`: `github:user/repo@v1.0` (tag), `github:user/repo#51b7f2a` (rev), and full URLs.
+
+### Acceptance criteria
+
+- [ ] A tag, a rev and a branch dependency resolve to commits recorded in the lock file
+- [ ] With an existing lock file, no `git fetch` runs when the commit is already in the cache
+- [ ] A missing `git` command gives a clear error
+
+### Dependencies
+
+- REQ-DEP-001, REQ-DEP-005, REQ-DEP-008
+
+## REQ-DEP-004: Registry dependencies through `c3c fetch`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-004 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+`{ "registry": "c3lang/raylib6@6.0" }` is fetched by running `c3c fetch` (c3c 0.8.6), which verifies the sha256 from the repository. c3ro records the version and sha256 in the lock file and passes the sha256 back on later fetches (`ns/name@ver:sha256`). A `fetch-url` in `c3ro.json` or `project.json` selects another repository.
+
+c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with output captured and shown through cubiq.
+
+### Acceptance criteria
+
+- [ ] A registry dependency is fetched into `.c3ro/deps/` and builds
+- [ ] A changed checksum fails the fetch with a clear message
+
+### Dependencies
+
+- REQ-DEP-005, REQ-DEP-008
+
+## REQ-DEP-005: Lock file `c3ro.lock`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-005 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+A flat list, one entry per library (ADR-0004): name, source kind and location, resolved version or commit, sha256 of the produced `.c3l` (not for path dependencies), recipe path and its sha256, and which dependencies asked for it. The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small.
+
+`build`, `run`, `test` and `fetch` use the lock file as is. Only `add`, `remove` and `update` change it. A lock file that does not match `c3ro.json` is updated by `fetch` and reported.
+
+### Acceptance criteria
+
+- [ ] Two machines with the same lock file and c3c version produce the same `.c3ro/deps/`
+- [ ] `c3ro build` never changes the lock file
+
+### Dependencies
+
+- REQ-DEP-001
+
+## REQ-DEP-006: `project.json` partial update
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-006 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+So that plain `c3c build` and editors (ccu-lsp) see dependencies, c3ro writes two keys of `project.json` (ADR-0007):
+
+- `dependency-search-paths` contains `.c3ro/deps`
+- `dependencies` lists the names of all resolved libraries
+
+The change is a text edit of those two values only. Comments, trailing commas, key order and formatting elsewhere stay byte-identical. When a key is missing it is inserted after `sources`. c3ro prints `project.json updated` when it changes the file.
+
+### Acceptance criteria
+
+- [ ] A `project.json` with comments and trailing commas keeps them after `c3ro add`
+- [ ] `c3c build` works without c3ro after `c3ro fetch`
+- [ ] No write happens when the values are already correct
+
+### Dependencies
+
+- REQ-DEP-009
+
+## REQ-DEP-007: Transitive dependencies, conflicts and overrides
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-007 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+A dependency with its own `c3ro.json` brings its dependencies. Versions are exact (ADR-0004). When two requests for one name differ (source, version or commit), resolution fails and c3ro prints the dependency tree with each request. An entry in the root `overrides` replaces every request of that name and resolves the conflict. `overrides` in dependencies are ignored.
+
+### Acceptance criteria
+
+- [ ] A three-level chain resolves and appears in the lock file
+- [ ] A conflict shows both paths in the tree
+- [ ] An override resolves the conflict
+
+### Dependencies
+
+- REQ-DEP-001, REQ-DEP-005
+
+## REQ-DEP-008: Cache and project layout
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-008 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+- Global cache: `$XDG_CACHE_HOME/c3ro` (default `~/.cache/c3ro`), overridable with `C3RO_CACHE`. Holds git clones and built `.c3l` files keyed by sha256, shared between projects
+- Project: `.c3ro/deps/<name>.c3l`, a symlink to the cache entry (a copy where symlinks fail); `.c3ro/` is git-ignored
+- `c3ro clean` removes c3c's output directory; `c3ro clean --deps` also removes `.c3ro/`. The global cache is never removed implicitly
+
+### Acceptance criteria
+
+- [ ] A second project using the same dependency does not clone or build it again
+- [ ] Deleting `.c3ro/` and running `c3ro build` restores it from the cache without network
+
+### Dependencies
+
+- None
+
+## REQ-DEP-009: `add`, `remove`, `fetch`, `update`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-009 |
+| Priority | Must |
+| Status | Draft |
+
+### Description
+
+- `c3ro add <spec> [--name n] [--build recipe.lua]`: add to `c3ro.json`, resolve, fetch, update the lock file and `project.json`
+- `c3ro remove <name>`: the reverse
+- `c3ro fetch`: make `.c3ro/deps/` match the lock file (create the lock file if missing)
+- `c3ro update [name]`: re-resolve branches and registry entries, rewrite the lock file
+
+Fetches of independent dependencies run in parallel and show one progress line each (REQ-UI-003).
+
+### Acceptance criteria
+
+- [ ] `c3ro add github:user/repo@v1` then `c3ro build` works
+- [ ] `c3ro remove` leaves `c3ro.json`, the lock file and `project.json` as before the add
+- [ ] A failed fetch leaves `c3ro.json` and the lock file unchanged
+
+### Dependencies
+
+- REQ-DEP-001 to REQ-DEP-008
