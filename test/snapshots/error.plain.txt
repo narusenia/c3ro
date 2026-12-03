@@ -1,5 +1,5 @@
 
-  C3RO v0.2.0  build • O0
+  C3RO v0.3.0  build • O0
 
   ➜  Resolving   1 dep
   ✓  util        ../util
