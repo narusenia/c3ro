@@ -35,7 +35,7 @@ assert(c3ro.fs.exists("csrc/triple.c"), "relative paths start at the source dire
 assert(#c3ro.fs.glob(c3ro.source_dir .. "/c3/*.c3") == 1)
 assert(c3ro.target.os == "macos" or c3ro.target.os == "linux")
 c3ro.fs.mkdir(out .. "/obj")
-c3ro.run("cc", { "-c", "csrc/triple.c", "-o", out .. "/obj/triple.o" })
+c3ro.run(c3ro.cc, { "-c", "csrc/triple.c", "-o", out .. "/obj/triple.o" })
 c3ro.run("ar", { "rcs", out .. "/libcmath.a", out .. "/obj/triple.o" })
 return { provides = "cmath", sources = { "c3/**" }, linked_libs = { out .. "/libcmath.a" }, link = { "cmath" } }
 EOF
@@ -67,6 +67,16 @@ old=$(grep -o '"recipe": "[0-9a-f]*"' c3ro.lock)
 [ "$(runs)" = 2 ] || fail "edited recipe did not run again"
 [ "$(grep -o '"recipe": "[0-9a-f]*"' c3ro.lock)" != "$old" ] || fail "lock kept the old recipe sha256"
 [ "$("$c3ro" -q run)" = "15 2" ] || fail "run after the recipe ran again"
+
+# cross build (macOS hosts: the other architecture): recipes get c3ro.target and c3ro.cc, output goes to build/<target>
+if [ "$(uname)" = Darwin ]; then
+	[ "$(uname -m)" = arm64 ] && other=x64 || other=aarch64
+	"$c3ro" -q build --target "macos-$other" || fail "cross build"
+	[ "$other" = x64 ] && want=x86_64 || want=arm64
+	file "build/macos-$other/app" | grep -q "$want" || fail "cross output: $(file "build/macos-$other/app")"
+	ls -d "$C3RO_CACHE"/built/*-"macos-$other" >/dev/null || fail "no library built for macos-$other"
+	[ "$("$c3ro" -q run)" = "15 2" ] || fail "native run after a cross build"
+fi
 
 # "build" wins over recipes/<name>.lua, and is kept when it is not the default
 mkdir -p other
