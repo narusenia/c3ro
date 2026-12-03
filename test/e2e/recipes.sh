@@ -28,10 +28,7 @@ return { provides = "owned", sources = { "c3/*.c3" }, c_sources = { "c/plus.c" }
 EOF
 (cd owned && git init -q -b main && git add -A && git commit -qm init)
 
-"$c3ro" -q new app --vcs none
-cd app
-mkdir recipes
-cat > recipes/cmath.lua <<'EOF'
+cat > cmath.lua <<'EOF'
 local out = c3ro.out_dir
 local log = io.open(c3ro.env.RUNLOG, "a"); log:write("cmath\n"); log:close()
 assert(c3ro.fs.exists("csrc/triple.c"), "relative paths start at the source directory")
@@ -42,6 +39,11 @@ c3ro.run("cc", { "-c", "csrc/triple.c", "-o", out .. "/obj/triple.o" })
 c3ro.run("ar", { "rcs", out .. "/libcmath.a", out .. "/obj/triple.o" })
 return { provides = "cmath", sources = { "c3/**" }, linked_libs = { out .. "/libcmath.a" }, link = { "cmath" } }
 EOF
+
+"$c3ro" -q new app --vcs none
+cd app
+mkdir recipes
+cp ../cmath.lua recipes/cmath.lua
 
 "$c3ro" -q add "file://$work/cmath" --build ./recipes/cmath.lua || fail "add with a consumer recipe"
 grep -q '"cmath": { "git": "file://.*cmath", "branch": "main" }' c3ro.json || fail "build at the default path written: $(cat c3ro.json)"
@@ -84,4 +86,21 @@ echo "$out" | grep -q 'no "provides"' || fail "missing provides: $out"
 printf 'return { provides = "cmath", extra = 1 }\n' > recipes/cmath.lua
 out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "unknown key accepted"
 echo "$out" | grep -q "unknown key 'extra'" || fail "unknown key: $out"
+
+# transitive: wrapper asks for cmath with its own "build" (relative to its c3ro.json) and for owned, which has c3ro.build.lua
+cd "$work"
+"$c3ro" -q new wrapper --kind source-lib --vcs none
+mkdir wrapper/build-recipes
+cp cmath.lua wrapper/build-recipes/cmath.lua
+printf '{\n  "dependencies": {\n    "cmath": { "git": "file://%s/cmath", "branch": "main", "build": "build-recipes/cmath.lua" },\n    "owned": { "git": "file://%s/owned", "branch": "main" }\n  }\n}\n' "$work" "$work" > wrapper/c3ro.json
+printf 'module wrapper;\nimport cmath, owned;\nfn int nine() => cmath::triple(3);\nfn int two() => owned::plus_one(1);\n' > wrapper/src/wrapper.c3
+"$c3ro" -q new app2 --vcs none
+cd app2
+"$c3ro" -q add ../wrapper || fail "add a dependency whose dependencies use recipes"
+grep -q '"name": "cmath", .*"recipe": "[0-9a-f]\{64\}", "requested-by": \[ "wrapper" \]' c3ro.lock || fail "transitive cmath: $(cat c3ro.lock)"
+grep -q '"name": "owned", .*"recipe": "[0-9a-f]\{64\}", "requested-by": \[ "wrapper" \]' c3ro.lock || fail "transitive owned: $(cat c3ro.lock)"
+printf 'module app2;\nimport std::io, wrapper;\nfn void main() => io::printfn("%%d %%d", wrapper::nine(), wrapper::two());\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "9 2" ] || fail "run with transitive recipe-built libraries"
+rm -rf .c3ro
+"$c3ro" -q build || fail "build transitive recipes from the lock"
 echo "recipes e2e ok"
