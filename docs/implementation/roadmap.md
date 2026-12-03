@@ -19,7 +19,7 @@ Each stage leaves c3ro usable.
 - M2 done on 2026-12-03. Not yet covered by automated tests: `rev` requests end to end, a path dependency that is an unpacked `.c3l`, a missing `git`, sharing the cache between two projects, and the spinner in a real TTY.
 - M3 done on 2026-12-03, with `c3ro search` and `c3ro info`. Registry tests use a `file://` registry. Not yet covered: the real registry in CI, `update <name>` for a transitive-only dependency (only direct names are accepted), registry libraries' own dependencies (left to c3c), and a dependency renamed by its library's `provides` while also requested elsewhere.
 - M4 done on 2026-12-03. Sibling dependencies are fetched in parallel, one progress line each; recipes run one at a time. raylib 5.5 builds from a CMake recipe on macOS and Linux (`examples/raylib`, in its own workflow `raylib.yml`, since it needs the network and CMake). Not yet covered: parallel fetches across levels of the tree (children wait for all their siblings).
-- M5 on 2026-12-03: prompts and the interactive `new`, boxes with wide-character widths, output snapshots, `c3ro build --target` (added to M5), and the release workflow are done; the v0.1.0 tag and the `mise use` check remain.
+- M5 done on 2026-12-03: prompts and the interactive `new`, boxes with wide-character widths, output snapshots, `c3ro build --target` (added to M5) and the release workflow. v0.1.0 is released; `mise use github:NaruseNia/c3ro` was checked on macOS arm64 and in a Linux arm64 container.
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.

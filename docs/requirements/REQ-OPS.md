@@ -87,8 +87,8 @@ CI: GitHub Actions on macOS and Linux.
 
 ### Acceptance criteria
 
-- [ ] `mise use github:NaruseNia/c3ro` installs a working binary on macOS and Linux
-- [ ] The binary needs nothing at run time except `c3c` and `git`
+- [x] `mise use github:NaruseNia/c3ro` installs a working binary on macOS and Linux
+- [x] The binary needs nothing at run time except `c3c` and `git`
 
 ### Dependencies
 
