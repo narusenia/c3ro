@@ -6,12 +6,12 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 - Dependencies from the c3c registry, git and local paths, pinned in `c3ro.lock`
 - Lua recipes for libraries that need a special build
 - Cross builds: `c3ro build --target linux-x64`
-- Workspaces: several packages in one repository with one `c3ro.lock` (on `main`, not released yet)
+- Workspaces: several packages in one repository with one `c3ro.lock`, built in parallel
 - Ships **cubiq**, a terminal styling library for C3
 
 <img src="docs/images/add-run.png" alt="c3ro add ../mathx, then c3ro run" width="520">
 
-Status: v0.1.0, the first release ([release notes](https://github.com/NaruseNia/c3ro/releases/tag/v0.1.0)); macOS and Linux. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+Status: v0.2.0, with workspaces ([release notes](https://github.com/NaruseNia/c3ro/releases/tag/v0.2.0)); macOS and Linux. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
 
 ## Output
 
