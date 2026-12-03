@@ -129,6 +129,14 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	m.deps.push(d);
 	// the library's own name wins unless --name was given
 	if (!sync_deps(app, &p, &m, SYNC, "", opts.name.len ? "" : added)) return 1;
+	// REQ-LUA-002: `recipes/<name>.lua` is found without "build"
+	Dep* last = &m.deps[^1];
+	String build = last.build.starts_with("./") ? last.build[2..] : last.build;
+	if (build == string::tformat("recipes/%s.lua", last.name))
+	{
+		last.build.free(mem);
+		last.build = {};
+	}
 	if (catch m.save(p.root))
 	{
 		app.ui.error("cannot write c3ro.json");

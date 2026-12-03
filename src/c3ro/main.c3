@@ -33,7 +33,7 @@ const String HELP = `
   add
     --name <name>     Name in c3ro.json (default: the library's own name)
     --tag, --rev, --branch <ref>   Which commit of a git dependency
-    --build <file>    Lua recipe for the dependency (used from M4)
+    --build <file>    Lua recipe for the dependency
 `;
 
 fn int main(String[] args)
