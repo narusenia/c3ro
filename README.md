@@ -43,6 +43,8 @@ mise use github:NaruseNia/c3ro
 
 Or take an archive from [Releases](https://github.com/NaruseNia/c3ro/releases). c3ro needs `c3c` (0.8.x) and `git` at run time.
 
+Windows x64 is supported on `main` and comes with the next release. Projects with C sources (and recipes that call `cl`) need the Visual Studio Build Tools there, as c3c does; see [REQ-OPS-002](docs/requirements/REQ-OPS.md).
+
 ## Try it
 
 ```sh

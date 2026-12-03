@@ -37,6 +37,8 @@ On Windows:
 
 - c3c compiles C sources (the vendored Lua, `c-sources` of projects) with MSVC's `cl.exe`, so the Visual Studio Build Tools are needed for those; plain C3 projects need only c3c
 - Links in `.c3ro/deps` are symlinks when Windows allows them (developer mode or administrator), else junctions for directories and hard links for files, else copies
+- Commands are looked up in `PATH` with `PATHEXT`, so `.cmd` shims (such as mise's) work; `.cmd` and `.bat` run through `cmd /c`
+- Recipes get MSVC's `cl` as `c3ro.cc` on the host; recipes that call `cl` or `lib` need a Visual Studio developer environment
 - The cache is `%LOCALAPPDATA%\c3ro` (`C3RO_CACHE` still wins). Paths are handled with `/` inside c3ro; paths Windows gives with `\` are converted when read
 - The C compiler wrapper of a cross build is a `.cmd` file; there is no default cross compiler, so `--target` needs `"cc"` in c3ro.json
 - Recipes see `c3ro.target.os == "windows"`; `examples/raylib` builds on Windows too
@@ -46,9 +48,9 @@ On Windows:
 ### Acceptance criteria
 
 - [x] CI passes on macOS and Linux
-- [ ] CI passes on Windows x64: unit tests and the end-to-end tests in Git Bash, except the pseudo-terminal tests (tty, prompts)
-- [ ] `examples/raylib` builds on Windows in its workflow
-- [ ] The release has a Windows zip, checked by running it on a Windows runner, and `mise use github:NaruseNia/c3ro` installs it
+- [x] CI passes on Windows x64: unit tests and the end-to-end tests in Git Bash, except the pseudo-terminal tests (tty, prompts)
+- [x] `examples/raylib` builds on Windows in its workflow
+- [ ] The release has a Windows zip, checked by running it on a Windows runner, and `mise use github:NaruseNia/c3ro` installs it (the zip and its check pass in the release workflow; `mise use` is checked when the next release is published)
 
 ### Dependencies
 
@@ -93,8 +95,8 @@ CI: GitHub Actions on macOS and Linux.
 
 ### Description
 
-- A tag push (`v<version>`, matching `c3ro --version`) builds release binaries in CI and attaches them to a GitHub Release: macOS arm64 and x86_64, Linux x86_64 and arm64 (`.github/workflows/release.yml`). c3ro builds them itself with `--target` (REQ-CLI-005, ADR-0011) from the optimized `c3ro-release` target, two per runner (macOS arm64, Linux x86_64); each archive is run on a native runner before publishing
-- Release asset names follow what mise's `github:` backend detects (`c3ro-v<version>-<macos|linux>-<aarch64|x86_64>.tar.gz`, holding `c3ro-v<version>-<os>-<arch>/c3ro`, the README and the licenses), so `mise use github:NaruseNia/c3ro` installs c3ro the same way as c3c
+- A tag push (`v<version>`, matching `c3ro --version`) builds release binaries in CI and attaches them to a GitHub Release: macOS arm64 and x86_64, Linux x86_64 and arm64, Windows x64 (`.github/workflows/release.yml`). c3ro builds them itself with `--target` (REQ-CLI-005, ADR-0011) from the optimized `c3ro-release` target, two per runner (macOS arm64, Linux x86_64) and the Windows one on a Windows runner (ADR-0014); each archive is run on a native runner before publishing, and after publishing `mise use` installs it on each OS
+- Release asset names follow what mise's `github:` backend detects (`c3ro-v<version>-<macos|linux>-<aarch64|x86_64>.tar.gz`, holding `c3ro-v<version>-<os>-<arch>/c3ro`, the README and the licenses; `c3ro-v<version>-windows-x86_64.zip` with `c3ro.exe`), so `mise use github:NaruseNia/c3ro` installs c3ro the same way as c3c
 - From source: `mise run install` (default `~/.local/bin`, overridable)
 - Homebrew tap and an install script are planned only
 
