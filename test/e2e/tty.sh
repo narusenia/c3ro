@@ -55,7 +55,10 @@ while i < len(data):
         line.extend(" " * (col - len(line)))
         line[col:col + 1] = [c]
         col += 1
-print("\n".join("".join(l).rstrip() for l in lines).strip("\n"))
+# util-linux script writes these into the file even with -q
+text = ["".join(l).rstrip() for l in lines]
+text = [t for t in text if not t.startswith(("Script started on", "Script done on"))]
+print("\n".join(text).strip("\n"))
 EOF
 }
 normalize() { sed 's/[[:space:]]*$//' | sed '/./,$!d'; }
