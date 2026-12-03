@@ -2,6 +2,6 @@
   "version": 1,
   "c3c": "0.8.6",
   "packages": [
-    { "name": "raylib", "source": "git", "location": "https://github.com/raysan5/raylib.git", "request": "tag:5.5", "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8", "recipe": "70deadfaa4cdef7d27c572e7ffb6e3f77bc891238d0b64ec9a82078aad31cf48", "requested-by": [ "(root)" ] }
+    { "name": "raylib", "source": "git", "location": "https://github.com/raysan5/raylib.git", "request": "tag:5.5", "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8", "recipe": "40e2c52fa7c98f9868cc4234dc1e5364dc7b6a3224dc384aec74d502568638bd", "requested-by": [ "(root)" ] }
   ]
 }
