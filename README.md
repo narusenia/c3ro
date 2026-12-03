@@ -6,6 +6,7 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 - Dependencies from the c3c registry, git and local paths, pinned in `c3ro.lock`
 - Lua recipes for libraries that need a special build
 - Cross builds: `c3ro build --target linux-x64`
+- Workspaces: several packages in one repository with one `c3ro.lock` (on `main`, not released yet)
 - Ships **cubiq**, a terminal styling library for C3
 
 <img src="docs/images/add-run.png" alt="c3ro add ../mathx, then c3ro run" width="520">
@@ -21,6 +22,18 @@ Compile errors come with the source line:
 Two different requests for one library fail with the dependency tree:
 
 <img src="docs/images/conflict.png" alt="c3ro add failing with a conflict tree for leaf" width="600">
+
+## Workspaces
+
+```sh
+c3ro new repo --kind workspace && cd repo
+c3ro new libs/core --kind source-lib
+c3ro new apps/cli
+cd apps/cli && c3ro add ../../libs/core && cd ../..
+c3ro build            # every member, libraries first; -p <member> for one
+```
+
+The root's `c3ro.json` lists the members (`"workspace": { "members": ["libs/*", "apps/cli"] }`) and holds the only `c3ro.lock` and `.c3ro/`. Inside a member, commands work on that member. See [REQ-WS](docs/requirements/REQ-WS.md).
 
 ## Install
 

@@ -29,9 +29,9 @@ A `c3ro.json` with a `workspace` key makes its directory a workspace root:
 
 ### Acceptance criteria
 
-- [ ] Globs and plain paths find the members; a plain path without `project.json` fails with its path
-- [ ] A package inside the root but outside `members` builds on its own, with its own lock
-- [ ] A root that is also a package builds as one of the members
+- [x] Globs and plain paths find the members; a plain path without `project.json` fails with its path
+- [x] A package inside the root but outside `members` builds on its own, with its own lock
+- [x] A root that is also a package builds as one of the members
 
 ### Dependencies
 
@@ -51,16 +51,16 @@ A `c3ro.json` with a `workspace` key makes its directory a workspace root:
 - `c3ro.lock` and `.c3ro/` exist only at the root. `requested-by` names the member that asked
 - Each member's `project.json` gets the root's `.c3ro/deps` as a relative path (for example `../../.c3ro/deps`) in `dependency-search-paths`, replacing its own `.c3ro/deps`, and only its own dependencies (direct and transitive) in `dependencies`
 - Members depend on each other with ordinary path dependencies (`c3ro add ../../libs/core`); there is no special syntax. Path dependencies inside the root are recorded in the lock relative to the root
-- `overrides`, `c3c`, `fetch-url` and `cc` are read from the root's `c3ro.json` only. In a member they are ignored with a warning
+- `overrides`, `c3c`, `fetch-url` and `cc` are read from the root's `c3ro.json` only. In a member they are ignored with a warning (for `c3c`, only when it differs from the root's). Members created by `new` get no `c3c`
 - Recipes in `recipes/<name>.lua` are looked up at the root only; a `recipes/` directory in a member gets a warning. The `build` key and a dependency's own `c3ro.build.lua` work as before
 - A member's own `c3ro.lock` and `.c3ro/` are left alone and unused, with a warning that they can be deleted
 
 ### Acceptance criteria
 
-- [ ] Two members that need the same git library get it once, in the root's lock, with both names in `requested-by`
-- [ ] Two members that ask for different tags of one library fail with the dependency tree
-- [ ] A member that was a standalone package has its `project.json` pointed at the root's `.c3ro/deps`
-- [ ] `overrides` in a member is ignored with a warning
+- [x] Two members that need the same git library get it once, in the root's lock, with both names in `requested-by`
+- [x] Two members that ask for different tags of one library fail with the dependency tree
+- [x] A member that was a standalone package has its `project.json` pointed at the root's `.c3ro/deps`
+- [x] `overrides` in a member is ignored with a warning
 
 ### Dependencies
 
@@ -88,10 +88,10 @@ Several members are built one after another, dependencies first (by the path dep
 
 ### Acceptance criteria
 
-- [ ] `c3ro build` at the root builds every member, libraries before the programs that use them
-- [ ] `c3ro build` in a member builds only it; `-p` and `--workspace` override that
-- [ ] `c3ro add` at a virtual root without `-p` fails with a hint
-- [ ] `c3ro test` stops at the first member whose tests fail, with its exit code
+- [x] `c3ro build` at the root builds every member, libraries before the programs that use them
+- [x] `c3ro build` in a member builds only it; `-p` and `--workspace` override that
+- [x] `c3ro add` at a virtual root without `-p` fails with a hint
+- [x] `c3ro test` stops at the first member whose tests fail, with its exit code
 
 ### Dependencies
 
@@ -114,9 +114,9 @@ Several members are built one after another, dependencies first (by the path dep
 
 ### Acceptance criteria
 
-- [ ] `c3ro new repo --kind workspace`, then `c3ro new libs/core --kind source-lib` and `c3ro new apps/cli` in it, gives a workspace that builds from the root
-- [ ] `c3ro workspace add` of a standalone package makes it a member and points its `project.json` at the root's `.c3ro/deps`
-- [ ] `c3ro workspace init` keeps the dependencies of an existing `c3ro.json`
+- [x] `c3ro new repo --kind workspace`, then `c3ro new libs/core --kind source-lib` and `c3ro new apps/cli` in it, gives a workspace that builds from the root
+- [x] `c3ro workspace add` of a standalone package makes it a member and points its `project.json` at the root's `.c3ro/deps`
+- [x] `c3ro workspace init` keeps the dependencies of an existing `c3ro.json`
 
 ### Dependencies
 
