@@ -63,6 +63,19 @@ echo "$out" | grep -q 'Compiling   util' || fail "--workspace skipped util: $out
 out=$("$c3ro" build -p nope 2>&1) && fail "-p of an unknown member"
 echo "$out" | grep -q 'members: cli, core, util' || fail "unknown member hint: $out"
 
+# a failure stops the members after it (-j 1: one at a time), unless --keep-going; paths start at the root
+cp apps/cli/src/main.c3 "$work/main.c3"
+printf 'module cli;\nfn int main(String[] args)\n{\n\tint x = "text";\n\treturn 0;\n}\n' > apps/cli/src/main.c3
+out=$("$c3ro" build -j 1 2>&1) && fail "a broken member built"
+echo "$out" | grep -q 'apps/cli/src/main.c3:4' || fail "diagnostic path not from the root: $out"
+echo "$out" | grep -q 'Compiling   util' && fail "went on after a failure: $out"
+echo "$out" | grep -q 'failed: cli' || fail "no list of failures: $out"
+out=$("$c3ro" build -j 1 --keep-going 2>&1) && fail "a broken member built with --keep-going"
+echo "$out" | grep -q 'Compiling   util' || fail "--keep-going stopped: $out"
+out=$("$c3ro" build 2>&1) && fail "a broken member built in parallel"
+echo "$out" | grep -q 'apps/cli/src/main.c3:4' || fail "parallel build lost the diagnostic: $out"
+cp "$work/main.c3" apps/cli/src/main.c3
+
 # add needs a package; a different request across members is a conflict
 out=$("$c3ro" add "file://$work/leaf@v2" 2>&1) && fail "add at a virtual root"
 echo "$out" | grep -q 'choose a member with -p' || fail "virtual root hint: $out"
