@@ -46,6 +46,30 @@ fn String? tsha256(String file)
 	return hex::tencode(digest[..]);
 }
 
+<* Hex sha256 over the paths and contents of the files in `dir`, without `.git/` and `.c3ro/`. Temp memory. *>
+fn String? tsha256_dir(String dir)
+{
+	Sha256 h;
+	h.init();
+	List{String} files;
+	files.tinit();
+	foreach (f : path::ls(tmem, path::tnew(dir)!, true, false, "", true)!)
+	{
+		String rel = (String)f;
+		if (!rel.starts_with(".git/") && !rel.starts_with(".c3ro/")) files.push(rel);
+	}
+	quicksort(files.array_view(), fn int(String a, String b) => a.compare_to(b));
+	foreach (rel : files)
+	{
+		h.update(rel);
+		h.update("\0");
+		h.update(file::load_temp(string::tformat("%s/%s", dir, rel))!);
+		h.update("\0");
+	}
+	char[32] digest = h.final();
+	return hex::tencode(digest[..]);
+}
+
 <* c3c's name of the host target: "macos-aarch64", "linux-x64". *>
 fn String target_os() => env::DARWIN ? "macos" : env::LINUX ? "linux" : "unknown";
 fn String target_arch() => env::AARCH64 ? "aarch64" : env::X86_64 ? "x64" : "unknown";

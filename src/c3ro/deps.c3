@@ -212,8 +212,9 @@ fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String b
 	}
 	else
 	{
-		// shortcut: a path dependency is rebuilt only when its recipe changes, not its files; key on file times when that bites
-		built = string::tformat("%s/.c3ro/built/%s-%s", p.root, tsanitize(d.name), (*sha)[:12]);
+		// a path dependency has no commit: its files take the commit's place in the key
+		String files = recipe::tsha256_dir(dir) ?? fail_dep(string::tformat("cannot read %s", dir))~!;
+		built = string::tformat("%s/.c3ro/built/%s-%s-%s", p.root, tsanitize(d.name), files[:12], (*sha)[:12]);
 	}
 	if (try lib = recipe::tcached(built)) return lib;
 	if (from_dep)
