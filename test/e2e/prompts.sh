@@ -5,6 +5,8 @@
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 cd "$work"

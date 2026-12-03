@@ -5,6 +5,8 @@
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com

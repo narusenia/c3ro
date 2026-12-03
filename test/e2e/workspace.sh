@@ -4,6 +4,8 @@
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 export C3RO_CACHE="$work/cache"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -28,7 +30,7 @@ cd repo
 grep -q '"members": \[ "libs/core" \]' c3ro.json || fail "member not listed: $(cat c3ro.json)"
 [ ! -d libs/core/.git ] || fail "git init inside a workspace"
 printf 'module core;\nimport leaf;\nfn int version() => leaf::version() * 10;\nfn int add(int a, int b) => a + b;\n' > libs/core/src/core.c3
-(cd libs/core && "$c3ro" -q add "file://$work/leaf@v1") || fail "add leaf to core"
+(cd libs/core && "$c3ro" -q add "file:///${work#/}/leaf@v1") || fail "add leaf to core"
 [ -f c3ro.lock ] && [ -d .c3ro/deps ] || fail "lock and .c3ro/ not at the root"
 [ ! -e libs/core/c3ro.lock ] && [ ! -e libs/core/.c3ro ] || fail "lock or .c3ro/ in the member"
 grep -q '"dependency-search-paths": \[ "../../.c3ro/deps" \]' libs/core/project.json || fail "core search path: $(cat libs/core/project.json)"
@@ -41,7 +43,7 @@ grep -q '"members": \[ "libs/\*" \]' c3ro.json || fail "a glob member was listed
 # REQ-WS-002: a member uses another through a path dependency; one leaf for both
 "$c3ro" -q new apps/cli || fail "new apps/cli"
 printf 'module cli;\nimport std::io, core, leaf;\nfn int add(int a, int b) => a + b;\nfn int main(String[] args)\n{\n\tio::printfn("%%d", core::version() + leaf::version());\n\treturn 0;\n}\n' > apps/cli/src/main.c3
-(cd apps/cli && "$c3ro" -q add ../../libs/core && "$c3ro" -q add "file://$work/leaf@v1") || fail "add to cli"
+(cd apps/cli && "$c3ro" -q add ../../libs/core && "$c3ro" -q add "file:///${work#/}/leaf@v1") || fail "add to cli"
 grep -q '"core": { "path": "../../libs/core" }' apps/cli/c3ro.json || fail "member path: $(cat apps/cli/c3ro.json)"
 grep -q '"name": "leaf".*"requested-by": \[ "cli", "core" \]' c3ro.lock || fail "lock leaf: $(cat c3ro.lock)"
 grep -q '"name": "core", "source": "path", "location": "libs/core"' c3ro.lock || fail "lock core: $(cat c3ro.lock)"
@@ -90,15 +92,15 @@ echo "$out" | grep -q 'apps/cli/src/main.c3:4' || fail "parallel build lost the 
 cp "$work/main.c3" apps/cli/src/main.c3
 
 # add needs a package; a different request across members is a conflict
-out=$("$c3ro" add "file://$work/leaf@v2" 2>&1) && fail "add at a virtual root"
+out=$("$c3ro" add "file:///${work#/}/leaf@v2" 2>&1) && fail "add at a virtual root"
 echo "$out" | grep -q 'choose a member with -p' || fail "virtual root hint: $out"
 before=$(cat c3ro.lock libs/util/c3ro.json | cksum)
-out=$(cd libs/util && "$c3ro" add "file://$work/leaf@v2" 2>&1) && fail "conflict between members accepted"
+out=$(cd libs/util && "$c3ro" add "file:///${work#/}/leaf@v2" 2>&1) && fail "conflict between members accepted"
 echo "$out" | grep -q 'different requests for leaf' || fail "no conflict tree: $out"
 [ "$(cat c3ro.lock libs/util/c3ro.json | cksum)" = "$before" ] || fail "a conflict changed files"
 
 # settings in a member are ignored with a warning
-sed -i.bak "s|^}\$|,\"overrides\": { \"leaf\": { \"git\": \"file://$work/leaf\", \"tag\": \"v2\" } }, \"c3c\": \"0.0.1\" }|" libs/util/c3ro.json && rm libs/util/c3ro.json.bak
+sed -i.bak "s|^}\$|,\"overrides\": { \"leaf\": { \"git\": \"file:///${work#/}/leaf\", \"tag\": \"v2\" } }, \"c3c\": \"0.0.1\" }|" libs/util/c3ro.json && rm libs/util/c3ro.json.bak
 out=$("$c3ro" build -p util 2>&1) || fail "build with member settings: $out"
 echo "$out" | grep -q 'libs/util/c3ro.json: overrides, c3c ignored' || fail "no warning for member settings: $out"
 
@@ -114,7 +116,7 @@ rm apps/cli/test/cli_test.c3
 grep -q 'examples-demo' c3ro.json && fail "standalone package was listed"
 
 # REQ-WS-004: workspace add of a standalone package with its own lock
-(cd "$work" && "$c3ro" -q new old --vcs none && cd old && "$c3ro" -q add "file://$work/leaf@v1") || fail "setup old"
+(cd "$work" && "$c3ro" -q new old --vcs none && cd old && "$c3ro" -q add "file:///${work#/}/leaf@v1") || fail "setup old"
 mv "$work/old" apps/old
 out=$("$c3ro" workspace add apps/old 2>&1) || fail "workspace add: $out"
 grep -q '"apps/old"' c3ro.json || fail "apps/old not listed: $(cat c3ro.json)"
@@ -126,7 +128,7 @@ echo "$out" | grep -q 'cli/cli, old/old' || fail "run candidates: $out"
 # workspace init keeps the dependencies of an existing c3ro.json
 cd "$work"
 "$c3ro" -q new top --vcs none
-(cd top && "$c3ro" -q add "file://$work/leaf@v1" && "$c3ro" -q workspace init) || fail "workspace init"
+(cd top && "$c3ro" -q add "file:///${work#/}/leaf@v1" && "$c3ro" -q workspace init) || fail "workspace init"
 grep -q '"workspace"' top/c3ro.json && grep -q '"leaf"' top/c3ro.json || fail "init lost something: $(cat top/c3ro.json)"
 (cd top && "$c3ro" -q build) || fail "root package build after init"
 # the root package builds as one of the members; a listed path without project.json fails

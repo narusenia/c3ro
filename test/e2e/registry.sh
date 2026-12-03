@@ -4,6 +4,8 @@
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 export C3RO_CACHE="$work/cache"
 fail() { echo "FAIL: $*"; exit 1; }
@@ -27,7 +29,7 @@ first=$(sha reg/download/t/twice@1.0.0)
 
 "$c3ro" -q new app --vcs none
 cd app
-sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"file://$work/reg\",|" c3ro.json && rm c3ro.json.bak
+sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"file:///${work#/}/reg\",|" c3ro.json && rm c3ro.json.bak
 
 "$c3ro" -q search twi | grep -q '^t/twice' || fail "search"
 "$c3ro" -q info t/twice | grep -q "sha256:$first" || fail "info"

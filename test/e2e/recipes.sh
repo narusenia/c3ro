@@ -4,6 +4,8 @@
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 export C3RO_CACHE="$work/cache"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -45,12 +47,12 @@ cd app
 mkdir recipes
 cp ../cmath.lua recipes/cmath.lua
 
-"$c3ro" -q add "file://$work/cmath" --build ./recipes/cmath.lua || fail "add with a consumer recipe"
+"$c3ro" -q add "file:///${work#/}/cmath" --build ./recipes/cmath.lua || fail "add with a consumer recipe"
 grep -q '"cmath": { "git": "file://.*cmath", "branch": "main" }' c3ro.json || fail "build at the default path written: $(cat c3ro.json)"
 grep -q '"recipe": "[0-9a-f]\{64\}"' c3ro.lock || fail "lock recipe sha256: $(cat c3ro.lock)"
 [ "$(runs)" = 1 ] || fail "recipe ran $(runs) times on add"
 
-out=$("$c3ro" add "file://$work/owned" 2>&1) || fail "add with the dependency's own recipe: $out"
+out=$("$c3ro" add "file:///${work#/}/owned" 2>&1) || fail "add with the dependency's own recipe: $out"
 echo "$out" | grep -q 'running .*/c3ro.build.lua from owned' || fail "the dependency's recipe was not announced: $out"
 
 printf 'module app;\nimport std::io, cmath, owned;\nfn int main(String[] args)\n{\n\tio::printfn("%%d %%d", cmath::triple(5), owned::plus_one(1));\n\treturn 0;\n}\n' > src/main.c3
@@ -82,19 +84,19 @@ fi
 mkdir -p other
 printf 'error("from other")\n' > other/broken.lua
 "$c3ro" -q remove cmath
-out=$("$c3ro" add "file://$work/cmath" --build other/broken.lua 2>&1) && fail "build path not used"
+out=$("$c3ro" add "file:///${work#/}/cmath" --build other/broken.lua 2>&1) && fail "build path not used"
 echo "$out" | grep -q 'other/broken.lua:1: from other' || fail "build path not used: $out"
 
 # failures name the recipe and show the command's output
 printf 'c3ro.run("cc", { "-c", "missing.c" })\nreturn { provides = "cmath" }\n' > recipes/cmath.lua
-out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "failing command accepted"
+out=$("$c3ro" add "file:///${work#/}/cmath" 2>&1) && fail "failing command accepted"
 echo "$out" | grep -q 'recipes/cmath.lua:1:' || fail "error without the recipe path: $out"
 echo "$out" | grep -q 'missing.c' || fail "error without the command output: $out"
 printf 'return { sources = { "c3/**" } }\n' > recipes/cmath.lua
-out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "missing provides accepted"
+out=$("$c3ro" add "file:///${work#/}/cmath" 2>&1) && fail "missing provides accepted"
 echo "$out" | grep -q 'no "provides"' || fail "missing provides: $out"
 printf 'return { provides = "cmath", extra = 1 }\n' > recipes/cmath.lua
-out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "unknown key accepted"
+out=$("$c3ro" add "file:///${work#/}/cmath" 2>&1) && fail "unknown key accepted"
 echo "$out" | grep -q "unknown key 'extra'" || fail "unknown key: $out"
 
 # transitive: wrapper asks for cmath with its own "build" (relative to its c3ro.json) and for owned, which has c3ro.build.lua

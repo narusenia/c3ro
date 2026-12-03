@@ -4,6 +4,8 @@
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 export C3RO_CACHE="$work/cache"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -34,8 +36,8 @@ cd app
 sed -i.bak 's/^{$/{\n  \/\/ keep this comment/' project.json && rm project.json.bak
 grep -q 'keep this comment' project.json || fail "setup: comment"
 
-"$c3ro" -q add "file://$work/strutil@v1" || fail "add git tag"
-"$c3ro" -q add "file://$work/twice-lib" || fail "add unpacked c3l"
+"$c3ro" -q add "file:///${work#/}/strutil@v1" || fail "add git tag"
+"$c3ro" -q add "file:///${work#/}/twice-lib" || fail "add unpacked c3l"
 "$c3ro" -q add ../util || fail "add path"
 grep -q '"strutil": { "git": "file://.*strutil", "tag": "v1" }' c3ro.json || fail "c3ro.json strutil: $(cat c3ro.json)"
 grep -q '"twice": { "git": ".*twice-lib", "branch": "main" }' c3ro.json || fail "library name adopted: $(cat c3ro.json)"
@@ -68,8 +70,8 @@ if "$c3ro" -q build 2>/dev/null; then fail "build with a stale lock should fail"
 
 # failures leave files unchanged
 before=$(sum c3ro.json c3ro.lock project.json)
-if "$c3ro" -q add "file://$work/strutil@nope" --name other 2>/dev/null; then fail "bad tag accepted"; fi
-if "$c3ro" -q add "file://$work/twice-lib" 2>/dev/null; then fail "duplicate accepted"; fi
+if "$c3ro" -q add "file:///${work#/}/strutil@nope" --name other 2>/dev/null; then fail "bad tag accepted"; fi
+if "$c3ro" -q add "file:///${work#/}/twice-lib" 2>/dev/null; then fail "duplicate accepted"; fi
 [ "$(sum c3ro.json c3ro.lock project.json)" = "$before" ] || fail "failed add changed files"
 
 "$c3ro" -q remove twice || fail "remove"

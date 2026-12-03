@@ -6,6 +6,8 @@ set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 snapshots="$(cd "$(dirname "$0")/../snapshots" && pwd)"
 work="$(mktemp -d)"
+# Windows: a C:/ path that native programs (c3ro, c3c, git) understand too
+[ "${OS:-}" != Windows_NT ] || work="$(cygpath -m "$work")"
 trap 'rm -rf "$work"' EXIT
 export COLUMNS=80 C3RO_CACHE="$work/cache"
 unset FORCE_COLOR NO_COLOR
