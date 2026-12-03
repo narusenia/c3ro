@@ -17,7 +17,9 @@ extern char lua_ident @local; // first byte of "$LuaVersion: Lua 5.4.9  Copyrigh
 extern fn State* new_state() @cname("luaL_newstate");
 extern fn void open_libs(State* l) @cname("luaL_openlibs");
 extern fn void close(State* l) @cname("lua_close");
-extern fn CInt load_file(State* l, ZString file, ZString mode = null) @cname("luaL_loadfilex");
+extern fn CInt load_buffer(State* l, char* buff, usz size, ZString name, ZString mode = null) @cname("luaL_loadbufferx");
+extern fn void where(State* l, CInt level) @cname("luaL_where");
+extern fn void concat(State* l, CInt n) @cname("lua_concat");
 extern fn CInt pcall(State* l, CInt nargs, CInt nresults, CInt msgh, iptr ctx = 0, void* k = null) @cname("lua_pcallk");
 extern fn CInt error(State* l) @cname("lua_error");
 extern fn CInt get_top(State* l) @cname("lua_gettop");
@@ -59,6 +61,15 @@ fn String check_string(State* l, CInt arg)
 	usz len;
 	char* p = check_lstring(l, arg, &len);
 	return (String)p[:len];
+}
+
+<* Raise a Lua error "<chunk>:<line>: <msg>". Never returns: it longjmps out of the C function, so call it with no `defer` or `@pool` open. *>
+fn CInt raise(State* l, String msg)
+{
+	where(l, 1);
+	push_string(l, msg);
+	concat(l, 2);
+	return error(l);
 }
 
 <* "Lua 5.4.9" *>
