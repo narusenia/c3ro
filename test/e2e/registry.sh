@@ -25,11 +25,21 @@ publish() {
 	printf '{ "libraries": [ { "library": "t/twice", "description": "doubles", "latest": "1.0.0", "updated": "x", "versions": [ "1.0.0" ] } ] }' > reg/index.json
 }
 publish 'x * 2'
+regurl="file:///${work#/}/reg"
+if [ "${OS:-}" = Windows_NT ]; then
+	# c3c on Windows takes no file:// registry: serve the directory over HTTP instead
+	port=$((20000 + RANDOM % 20000))
+	python -m http.server "$port" --bind 127.0.0.1 --directory "$work" >/dev/null 2>&1 &
+	server=$!
+	trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
+	sleep 3
+	regurl="http://127.0.0.1:$port/reg"
+fi
 first=$(sha reg/download/t/twice@1.0.0)
 
 "$c3ro" -q new app --vcs none
 cd app
-sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"file:///${work#/}/reg\",|" c3ro.json && rm c3ro.json.bak
+sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"$regurl\",|" c3ro.json && rm c3ro.json.bak
 
 "$c3ro" -q search twi | grep -q '^t/twice' || fail "search"
 "$c3ro" -q info t/twice | grep -q "sha256:$first" || fail "info"
@@ -37,7 +47,7 @@ sed -i.bak "s|^{\$|{\n  \"fetch-url\": \"file:///${work#/}/reg\",|" c3ro.json &&
 if "$c3ro" -q add t/twice 2>/dev/null; then fail "registry spec without a version accepted"; fi
 "$c3ro" -q add t/twice@1.0.0 || fail "add registry"
 grep -q '"twice": { "registry": "t/twice@1.0.0" }' c3ro.json || fail "c3ro.json: $(cat c3ro.json)"
-grep -q '"fetch-url": "file://' c3ro.json || fail "fetch-url lost: $(cat c3ro.json)"
+grep -q '"fetch-url": "' c3ro.json || fail "fetch-url lost: $(cat c3ro.json)"
 grep -q "\"sha256\": \"$first\"" c3ro.lock || fail "lock sha256: $(cat c3ro.lock)"
 
 printf 'module app;\nimport std::io, twice;\nfn int main(String[] args)\n{\n\tio::printfn("%%d", twice::twice(4));\n\treturn 0;\n}\n' > src/main.c3
