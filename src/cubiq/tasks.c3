@@ -64,7 +64,6 @@ fn int redraw(void* arg) @private
 
 fn void Tasks.draw(&self, String frame) => @pool()
 {
-	// shortcut: truncates by bytes, so a line of mostly non-ASCII text may be cut short; fine for c3ro's ASCII labels
 	sz room = (sz)self.term.width() - self.indent.len - 3;
 	self.clear();
 	foreach (i, l : self.lines)
@@ -80,13 +79,13 @@ fn void Tasks.draw(&self, String frame) => @pool()
 			self.term.print(frame, self.style);
 		}
 		self.term.print(" ");
-		String text = room > 0 && l.text.len > room ? l.text[:room] : l.text;
+		String text = room > 0 ? truncate(l.text, (int)room) : l.text;
 		self.term.print(text);
-		sz left = room - text.len - 2;
+		sz left = room - display_width(text) - 2;
 		if (l.detail.len && left > 0)
 		{
 			self.term.print("  ");
-			self.term.print(l.detail.len > left ? l.detail[:left] : l.detail, style().dim());
+			self.term.print(truncate(l.detail, (int)left), style().dim());
 		}
 	}
 	self.drawn = (int)self.lines.len();
