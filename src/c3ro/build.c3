@@ -211,7 +211,8 @@ fn int build_target(App* app, Project* p, String target, bool show_output)
 	if (p.cross.len)
 	{
 		args.push_all({ "--target", p.cross, "--output-dir", string::tformat("%s/%s/%s", p.root, p.output, p.cross) });
-		if (p.cross_cc.len) args.push_all({ "--cc", p.cross_cc });
+		// the wrapper also links, so it finds the C runtime of the target
+		if (p.cross_cc.len) args.push_all({ "--cc", p.cross_cc, "--linker=cc" });
 	}
 	int code = run_c3c(app, p, args.array_view());
 	double secs = c.mark().to_sec();
