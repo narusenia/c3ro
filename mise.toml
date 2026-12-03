@@ -3,15 +3,12 @@
 [tools]
 "github:c3lang/c3c" = "0.8.6"
 
-[settings]
-# tasks are bash scripts; on Windows they run in Git Bash (ADR-0014)
-windows_default_inline_shell_args = "bash -c"
-
 [env]
 # c3c links for macOS 12.0; build the vendored Lua C sources for the same version (ignored on Linux)
 MACOSX_DEPLOYMENT_TARGET = "12.0"
 
 [tasks."skill:sources"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Shallow-clone the C3 sources the skill is based on into build/sources (c3c at the pinned tag, c3-web, c3-spec)"
 run = '''
 set -eu
@@ -22,14 +19,17 @@ mkdir -p build/sources && cd build/sources
 '''
 
 [tasks."skill:check"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Compile (and run) every example of the C3 skill with the pinned c3c"
 run = "bash .agents/skills/c3/examples/check.sh"
 
 [tasks."skill:grade"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Grade C3 skill eval solutions: mise run skill:grade <results-dir>"
 run = "bash .agents/skills/c3/evals/grade.sh"
 
 [tasks.bootstrap]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Build c3ro/build/c3ro with c3c alone, for a fresh checkout (the workspace is then managed by c3ro itself)"
 run = '''
 set -eu
@@ -40,6 +40,7 @@ c3c build c3ro --path c3ro
 '''
 
 [tasks.build]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Build c3ro/build/c3ro with c3ro itself (bootstrapping with c3c on a fresh checkout)"
 run = '''
 set -eu
@@ -51,6 +52,7 @@ cp c3ro/build/c3ro .c3ro/stage/c3ro
 '''
 
 [tasks.test]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Run all offline test layers: unit (c3ro test over the workspace), the cubiq boundary check, end to end, then the examples"
 depends = ["build"]
 run = '''
@@ -62,6 +64,7 @@ mise run test:examples
 '''
 
 [tasks."test:e2e"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path, git and registry dependencies, transitive resolution, workspaces, Lua recipes, progress and prompts in a terminal, output snapshots)"
 depends = ["build"]
 run = """
@@ -81,6 +84,7 @@ bash test/e2e/snapshots.sh c3ro/build/c3ro
 """
 
 [tasks."test:examples"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Every example behaves as its README says: hello, geometry and workspace build and test, broken fails to build"
 depends = ["build"]
 run = '''
@@ -98,6 +102,7 @@ echo "examples ok"
 '''
 
 [tasks."check:cubiq"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "cubiq must compile on its own and never import c3ro (REQ-UI-001)"
 run = '''
 set -eu
@@ -107,6 +112,7 @@ echo "cubiq boundary ok"
 '''
 
 [tasks.install]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Build c3ro and copy it to $C3RO_INSTALL_DIR (default ~/.local/bin)"
 depends = ["build"]
 run = '''
