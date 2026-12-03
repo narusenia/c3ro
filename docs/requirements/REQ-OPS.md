@@ -50,7 +50,7 @@ On Windows:
 - [x] CI passes on macOS and Linux
 - [x] CI passes on Windows x64: unit tests and the end-to-end tests in Git Bash, except the pseudo-terminal tests (tty, prompts)
 - [x] `examples/raylib` builds on Windows in its workflow
-- [ ] The release has a Windows zip, checked by running it on a Windows runner, and `mise use github:NaruseNia/c3ro` installs it (the zip and its check pass in the release workflow; `mise use` is checked when the next release is published)
+- [x] The release has a Windows zip, checked by running it on a Windows runner, and `mise use github:NaruseNia/c3ro` installs it (checked by the release workflow's install job for v0.3.0)
 
 ### Dependencies
 
