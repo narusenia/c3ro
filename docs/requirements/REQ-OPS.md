@@ -53,7 +53,7 @@ v0.1 supports macOS and Linux (arm64 and x86_64). Code that depends on the OS (p
 
 | Layer | Content | Task |
 |---|---|---|
-| Unit | `c3c test`: manifest and lock parsing, `project.json` partial edits, c3c output parsing | `mise run test` |
+| Unit | `c3ro test` over the workspace (ADR-0013): manifest and lock parsing, `project.json` partial edits, c3c output parsing | `mise run test` |
 | cubiq snapshots | Render to a string and compare with expected files, in color and `NO_COLOR` modes; animations compare the final frame | `mise run test` |
 | End to end | `new → add → build → run` in a temporary directory; git dependencies from local bare repositories (`file://`), no network | `mise run test` |
 | Recipes | A fixture recipe compiling one C file with `cc` | `mise run test` |

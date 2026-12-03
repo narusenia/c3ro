@@ -9,7 +9,7 @@ c3ro wants modern, attractive terminal output. No such library exists for C3. Fo
 
 ## Decision
 
-- Build cubiq in this repository (`src/cubiq/`, module `cubiq`), depending only on the standard library and never on c3ro
+- Build cubiq in this repository (`cubiq/`, a workspace member since ADR-0013, module `cubiq`), depending only on the standard library and never on c3ro
 - v0.1 builds only what c3ro uses: styles and color detection, spinners, multi-line progress, badges and boxes, prompts
 - Look: Vite-like minimal (REQ-UI-006); badges only for errors and warnings
 - Respect `NO_COLOR`, `FORCE_COLOR` and non-TTY output

@@ -10,12 +10,12 @@
 
 ### Description
 
-cubiq lives in `src/cubiq/` under the `cubiq` module namespace. It depends only on the C3 standard library and imports nothing from c3ro, so it can become its own `.c3l` later (ADR-0008). Only the parts c3ro uses are built in v0.1.
+cubiq lives in `cubiq/` (a workspace member, ADR-0013) under the `cubiq` module namespace. It depends only on the C3 standard library and imports nothing from c3ro, so it can become its own `.c3l` later (ADR-0008). Only the parts c3ro uses are built in v0.1.
 
 ### Acceptance criteria
 
-- [x] `src/cubiq/` compiles on its own with its tests
-- [x] No `import c3ro` in `src/cubiq/` (checked in CI)
+- [x] `cubiq/` compiles on its own with its tests
+- [x] No `import c3ro` in `cubiq/` (checked in CI)
 
 ### Dependencies
 

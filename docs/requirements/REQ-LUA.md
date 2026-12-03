@@ -10,7 +10,7 @@
 
 ### Description
 
-The Lua 5.4 C sources (MIT; 5.4.9, see `vendor/lua/README.md`) are vendored in `vendor/lua/` and compiled into c3ro through `c-sources` (ADR-0005). C3 calls the Lua C API with `extern fn`. Users need no Lua installation. The standard Lua libraries `io` and `os` are available; `c3ro.*` is preferred for portability.
+The Lua 5.4 C sources (MIT; 5.4.9, see `c3ro/vendor/lua/README.md`) are vendored in `c3ro/vendor/lua/` and compiled into c3ro through `c-sources` (ADR-0005). C3 calls the Lua C API with `extern fn`. Users need no Lua installation. The standard Lua libraries `io` and `os` are available; `c3ro.*` is preferred for portability.
 
 ### Acceptance criteria
 

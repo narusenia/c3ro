@@ -1,6 +1,6 @@
 # ADR-0010: Source layout and platforms
 
-- Status: Accepted
+- Status: Accepted; the source layout is superseded by ADR-0013
 - Date: 2026-12-03
 
 ## Context
@@ -9,7 +9,7 @@ c3ro, cubiq and the vendored Lua sources share one repository. c3c supports Wind
 
 ## Decision
 
-- `src/c3ro/` (CLI), `src/cubiq/` (styling library), `vendor/lua/` (Lua C sources)
+- `src/c3ro/` (CLI), `src/cubiq/` (styling library), `vendor/lua/` (Lua C sources); since ADR-0013 the members `c3ro/` (with `vendor/lua/`) and `cubiq/`
 - v0.1 targets macOS and Linux; OS-dependent code (processes, terminal mode, paths, symlinks) sits in one module per program
 - Windows is planned (REQ-FUT-003)
 - Repository conventions follow ccu-lsp: mise, `docs/requirements` with REQ IDs, ADRs, English, `.agents/` as the source for agent files

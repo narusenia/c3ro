@@ -22,6 +22,7 @@ Each stage leaves c3ro usable.
 - M4 done on 2026-12-03. Sibling dependencies are fetched in parallel, one progress line each; recipes run one at a time. raylib 5.5 builds from a CMake recipe on macOS and Linux (`examples/raylib`, in its own workflow `raylib.yml`, since it needs the network and CMake). Not yet covered: parallel fetches across levels of the tree (children wait for all their siblings).
 - M5 done on 2026-12-03: prompts and the interactive `new`, boxes with wide-character widths, output snapshots, `c3ro build --target` (added to M5) and the release workflow. v0.1.0 is released; `mise use github:NaruseNia/c3ro` was checked on macOS arm64 and in a Linux arm64 container.
 - M6 done on 2026-12-04 (not released yet): workspaces with one lock at the root, commands by place with `-p` and `--workspace`, `new` and `workspace init` / `add` for members. Afterwards: parallel member builds by dependency level (`-j`), `--keep-going`, diagnostics paths from the workspace root, and a workspace cross build in CI on macOS and Linux.
+- After M6 (2026-12-04): the repository became a c3ro workspace with the members `c3ro/` and `cubiq/`, built by c3ro itself (ADR-0013).
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.
