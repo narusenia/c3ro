@@ -57,6 +57,19 @@ fn String tsanitize(String s)
 	return out.str_view();
 }
 
+<* A directory with its parents; also fine when another job made it first (they run in parallel). *>
+fn void? mkdir_all(String dir) @local
+{
+	if (file::is_dir(dir)) return;
+	String parent = dir.path_tdirname()!;
+	if (parent.len && parent != dir) mkdir_all(parent)!;
+	// one level at a time: path::mkdir with parents fails when another job creates a parent meanwhile
+	if (catch err = path::mkdir(path::tnew(dir)!))
+	{
+		if (!file::is_dir(dir)) return err~;
+	}
+}
+
 <* Clone the mirror, or fetch into it. *>
 fn void? git_fetch(String url, String mirror) @local
 {
@@ -65,7 +78,7 @@ fn void? git_fetch(String url, String mirror) @local
 		git({ "--git-dir", mirror, "fetch", "--quiet", "--prune", "--force", "--tags", "origin" })!;
 		return;
 	}
-	path::mkdir(path::tnew(mirror).parent()!, true)!;
+	mkdir_all(mirror.path_tdirname()!) ?? fail_dep(string::tformat("cannot create the parent of %s", mirror))~!;
 	git({ "clone", "--quiet", "--mirror", url, mirror })!;
 }
 
@@ -153,7 +166,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	}
 	String tmp = string::tformat("%s/registry/tmp-%s", cache, tsanitize(spec));
 	if (file::is_dir(tmp)) path::rmtree(path::tnew(tmp)!)!;
-	path::mkdir(path::tnew(tmp)!, true) ?? fail_dep(string::tformat("cannot create %s", tmp))~!;
+	mkdir_all(tmp) ?? fail_dep(string::tformat("cannot create %s", tmp))~!;
 	defer (void)path::rmtree(path::tnew(tmp)!!);
 	List{String} argv;
 	argv.tinit();
@@ -178,7 +191,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	char[32] digest = sha256::hash(file::load_temp(file_path)!);
 	*sha = hex::tencode(digest[..]);
 	String dir = string::tformat("%s/registry/%s", cache, *sha);
-	path::mkdir(path::tnew(dir)!, true) ?? fail_dep(string::tformat("cannot create %s", dir))~!;
+	mkdir_all(dir) ?? fail_dep(string::tformat("cannot create %s", dir))~!;
 	String lib = string::tformat("%s/%s.c3l", dir, name);
 	sys::rename(file_path, lib) ?? fail_dep(string::tformat("cannot move %s into place", file_path))~!;
 	return lib;
