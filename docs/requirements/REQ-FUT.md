@@ -47,7 +47,6 @@ ccu-lsp already sees dependencies through `project.json` (REQ-DEP-006). Further 
 
 - Windows support (ADR-0010)
 - `c3ro publish` to the c3c library registry
-- Workspaces (several packages in one repository)
 - A task runner (`c3ro x <task>`)
 - `--json` machine-readable output
 - External templates (`c3ro new --template github:user/tpl`)

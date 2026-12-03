@@ -10,6 +10,7 @@ Each stage leaves c3ro usable.
 | M3 | Registry through `c3c fetch`, transitive dependencies, conflicts and overrides (REQ-DEP-004, REQ-DEP-007) | Registry libraries work, conflicts are explained |
 | M4 | Embedded Lua and recipes (REQ-LUA), multi-line progress | A C library such as raylib builds from a recipe |
 | M5 | Prompts and interactive `new` (REQ-UI-005), badges and boxes polish (REQ-UI-004, REQ-UI-006), cross builds (REQ-CLI-005), REQ-OPS-004 | **v0.1.0 released**; `mise use github:NaruseNia/c3ro` works |
+| M6 | Workspaces (REQ-WS-001 to 004, ADR-0012) | A repository with libraries and programs builds from its root with one lock |
 | Later | REQ-FUT-001 semver, REQ-FUT-002 ccu-lsp integration, REQ-FUT-003 | — |
 
 ## Notes

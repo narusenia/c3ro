@@ -22,10 +22,11 @@ Decisions and their reasons are recorded in `docs/adr/`.
 - c3c version check, tests, distribution (`REQ-OPS`)
 - C3 language version: c3c 0.8.x only
 - Platforms: macOS and Linux
+- Workspaces: several packages in one repository with one lock (`REQ-WS`, after v0.1)
 
 ### Out of scope (v0.1)
 
-Planned for later and tracked in `REQ-FUT` and `docs/implementation/roadmap.md`: Windows, semver ranges, ccu-lsp integration, `publish`, workspaces, a task runner, `--json` output, external templates, a shared recipe repository, installing c3c, splitting cubiq out.
+Planned for later and tracked in `REQ-FUT` and `docs/implementation/roadmap.md`: Windows, semver ranges, ccu-lsp integration, `publish`, a task runner, `--json` output, external templates, a shared recipe repository, installing c3c, splitting cubiq out.
 
 Not planned:
 
@@ -52,6 +53,10 @@ Not planned:
 | REQ-DEP-007 | Transitive dependencies, conflicts and overrides | Must | Draft |
 | REQ-DEP-008 | Cache and project layout | Must | Draft |
 | REQ-DEP-009 | `add`, `remove`, `fetch`, `update` | Must | Draft |
+| REQ-WS-001 | Workspace root and members | Should | Draft |
+| REQ-WS-002 | Shared dependencies | Should | Draft |
+| REQ-WS-003 | Commands in a workspace | Should | Draft |
+| REQ-WS-004 | Creating workspaces and members | Should | Draft |
 | REQ-LUA-001 | Embedded Lua 5.4 | Must | Draft |
 | REQ-LUA-002 | Recipe discovery | Must | Draft |
 | REQ-LUA-003 | Recipe API and result | Must | Draft |

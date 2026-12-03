@@ -1,0 +1,123 @@
+# Workspace requirements
+
+A workspace is several packages in one repository that share one dependency resolution (ADR-0012).
+
+## REQ-WS-001: Workspace root and members
+
+| Item | Value |
+|------|-------|
+| ID | REQ-WS-001 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+A `c3ro.json` with a `workspace` key makes its directory a workspace root:
+
+```json
+{
+  "workspace": { "members": ["libs/*", "apps/cli"] },
+  "dependencies": {}
+}
+```
+
+- `members` holds paths and globs relative to the root (`*` and `?` within a path segment, `**` for any depth). A glob matches directories that contain a `project.json`; a plain path without a `project.json` is an error. There is no `exclude`
+- The root may also be a package itself (a `project.json` next to the workspace `c3ro.json`), or only hold the workspace (a virtual root)
+- A member's name is its directory's name; two members with the same name are an error
+- c3ro finds the workspace by walking up from the current directory to the first `c3ro.json` with a `workspace` key. A package below it that `members` does not list is a standalone package, as before; `-v` says so
+- Workspaces do not nest: `workspace` in a member's `c3ro.json` is an error
+
+### Acceptance criteria
+
+- [ ] Globs and plain paths find the members; a plain path without `project.json` fails with its path
+- [ ] A package inside the root but outside `members` builds on its own, with its own lock
+- [ ] A root that is also a package builds as one of the members
+
+### Dependencies
+
+- REQ-DEP-001
+
+## REQ-WS-002: Shared dependencies
+
+| Item | Value |
+|------|-------|
+| ID | REQ-WS-002 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+- The dependencies of all members (and of the root package) are resolved as one tree, wherever the command runs. A library has one version in the whole workspace; different requests are a conflict (REQ-DEP-007)
+- `c3ro.lock` and `.c3ro/` exist only at the root. `requested-by` names the member that asked
+- Each member's `project.json` gets the root's `.c3ro/deps` as a relative path (for example `../../.c3ro/deps`) in `dependency-search-paths`, replacing its own `.c3ro/deps`, and only its own dependencies (direct and transitive) in `dependencies`
+- Members depend on each other with ordinary path dependencies (`c3ro add ../../libs/core`); there is no special syntax. Path dependencies inside the root are recorded in the lock relative to the root
+- `overrides`, `c3c`, `fetch-url` and `cc` are read from the root's `c3ro.json` only. In a member they are ignored with a warning
+- Recipes in `recipes/<name>.lua` are looked up at the root only; a `recipes/` directory in a member gets a warning. The `build` key and a dependency's own `c3ro.build.lua` work as before
+- A member's own `c3ro.lock` and `.c3ro/` are left alone and unused, with a warning that they can be deleted
+
+### Acceptance criteria
+
+- [ ] Two members that need the same git library get it once, in the root's lock, with both names in `requested-by`
+- [ ] Two members that ask for different tags of one library fail with the dependency tree
+- [ ] A member that was a standalone package has its `project.json` pointed at the root's `.c3ro/deps`
+- [ ] `overrides` in a member is ignored with a warning
+
+### Dependencies
+
+- REQ-WS-001, REQ-DEP-005, REQ-DEP-006, REQ-DEP-007, REQ-LUA-002
+
+## REQ-WS-003: Commands in a workspace
+
+| Item | Value |
+|------|-------|
+| ID | REQ-WS-003 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+`build`, `run`, `test` and `clean` choose their members by where they run:
+
+- At the root: every member (and the root package)
+- Inside a member: that member only
+- `-p <name>` picks one member anywhere in the workspace; `--workspace` picks all of them
+
+Several members are built one after another, dependencies first (by the path dependencies between members), then by name; the first failure stops the command. `run` needs one executable target: if the chosen members have several, c3ro lists them as `<member>/<target>` and asks for `-p` (or the target name when it is unique). `clean --deps` removes the root's `.c3ro/`. `--target` (REQ-CLI-005) applies to every chosen member, with the root's `cc`.
+
+`add` and `remove` edit the `c3ro.json` of the package the command runs in (a member, or the root package), or of `-p <name>`. At a virtual root they need `-p`. `fetch` and `update` always resolve the whole workspace and write the root's lock.
+
+### Acceptance criteria
+
+- [ ] `c3ro build` at the root builds every member, libraries before the programs that use them
+- [ ] `c3ro build` in a member builds only it; `-p` and `--workspace` override that
+- [ ] `c3ro add` at a virtual root without `-p` fails with a hint
+- [ ] `c3ro test` stops at the first member whose tests fail, with its exit code
+
+### Dependencies
+
+- REQ-WS-002, REQ-CLI-002, REQ-DEP-009
+
+## REQ-WS-004: Creating workspaces and members
+
+| Item | Value |
+|------|-------|
+| ID | REQ-WS-004 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+- `c3ro new <dir> --kind workspace` creates a virtual root: `c3ro.json` with an empty `members` list, `.gitignore` and `README.md`, and runs `git init` (`--vcs none` skips it). The interactive `new` offers the kind too
+- `c3ro new <path>` and `c3ro init` inside a workspace create a member: the name is the last part of the path, the path is added to `members` unless a member glob already matches it, and no git repository is created
+- `c3ro workspace init` turns the current directory into a workspace root: it adds `workspace` to an existing `c3ro.json` (the root package keeps its dependencies) or writes a new one
+- `c3ro workspace add <dir>` adds an existing package to `members` (unless a glob matches it) and resolves the workspace
+
+### Acceptance criteria
+
+- [ ] `c3ro new repo --kind workspace`, then `c3ro new libs/core --kind source-lib` and `c3ro new apps/cli` in it, gives a workspace that builds from the root
+- [ ] `c3ro workspace add` of a standalone package makes it a member and points its `project.json` at the root's `.c3ro/deps`
+- [ ] `c3ro workspace init` keeps the dependencies of an existing `c3ro.json`
+
+### Dependencies
+
+- REQ-WS-001, REQ-CLI-001
