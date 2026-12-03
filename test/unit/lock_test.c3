@@ -24,6 +24,8 @@ fn void satisfies_only_matching_requests()
 	pinned.parse(`{ "dependencies": { "a": { "git": "u", "tag": "v2" } }, "overrides": { "a": { "git": "u", "tag": "v1" } } }`)!!;
 	assert(l.satisfies(&pinned), "an override replaces the request");
 	test::eq(l.tformat().contains(`"requested-by": [ "(root)" ]`), true);
+	l.set(&m.deps[1], "", "(root)", "f00d");
+	test::eq(l.tformat().contains(`"location": "../b", "recipe": "f00d"`), true);
 }
 
 fn void retain_drops_removed_names()
