@@ -7,6 +7,7 @@ Small projects to try c3ro with. Build c3ro first (`mise run build`, or `mise ru
 | [hello](hello/) | `c3ro run` with program arguments, `c3ro test` |
 | [geometry](geometry/) | a static library, unit tests and test failures |
 | [broken](broken/) | compile error output, `NO_COLOR`, `-v`, the c3c version check and `--strict` |
+| [raylib](raylib/) | a C library built from git with a Lua recipe (needs CMake and network) |
 
 ```sh
 mise run build

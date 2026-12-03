@@ -1,0 +1,6 @@
+{
+  "c3c": "0.8.6",
+  "dependencies": {
+    "raylib": { "git": "https://github.com/raysan5/raylib.git", "tag": "5.5" }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "dependencies": [ "raylib" ],
+  "dependency-search-paths": [ ".c3ro/deps" ],
+  "langrev": "1",
+  "version": "0.1.0",
+  "sources": [ "src/**" ],
+  "output": "build",
+  "targets": {
+    "window": { "type": "executable" }
+  },
+  "opt": "O0"
+}
