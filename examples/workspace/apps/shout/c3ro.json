@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "greeting": { "path": "../../libs/greeting" }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "c3c": "0.8.6",
+  "packages": [
+    { "name": "greeting", "source": "path", "location": "libs/greeting", "requested-by": [ "hello", "shout" ] }
+  ]
+}

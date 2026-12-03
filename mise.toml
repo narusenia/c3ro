@@ -56,7 +56,7 @@ bash test/e2e/snapshots.sh build/c3ro
 """
 
 [tasks."test:examples"]
-description = "Every example behaves as its README says: hello and geometry build and test, broken fails to build"
+description = "Every example behaves as its README says: hello, geometry and workspace build and test, broken fails to build"
 depends = ["build"]
 run = '''
 set -eu
@@ -64,7 +64,11 @@ c3ro="$PWD/build/c3ro"
 for ex in hello geometry; do (cd "examples/$ex" && "$c3ro" -q build && "$c3ro" -q test >/dev/null); done
 [ "$(cd examples/hello && "$c3ro" -q run -- Alice)" = "Hello, Alice!" ]
 if (cd examples/broken && "$c3ro" -q build 2>/dev/null); then echo "examples/broken should not build"; exit 1; fi
-for ex in hello geometry broken; do rm -rf "examples/$ex/build"; done
+(cd examples/workspace && "$c3ro" -q build && "$c3ro" -q test >/dev/null)
+[ "$(cd examples/workspace && "$c3ro" -q run -p shout -- Ada)" = "HELLO, ADA!" ]
+[ "$(cd examples/workspace/apps/hello && "$c3ro" -q run -- Ada)" = "Hello, Ada!" ]
+for ex in hello geometry broken workspace/apps/hello workspace/apps/shout workspace/libs/greeting; do rm -rf "examples/$ex/build"; done
+rm -rf examples/workspace/.c3ro
 echo "examples ok"
 '''
 
