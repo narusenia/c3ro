@@ -11,7 +11,7 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 
 <img src="docs/images/add-run.png" alt="c3ro add ../mathx, then c3ro run" width="520">
 
-Status: v0.2.0, with workspaces ([release notes](https://github.com/NaruseNia/c3ro/releases/tag/v0.2.0)); macOS and Linux. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+Status: v0.3.0, with Windows support ([release notes](https://github.com/NaruseNia/c3ro/releases/tag/v0.3.0)); macOS, Linux and Windows x64. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
 
 ## Output
 
@@ -43,7 +43,7 @@ mise use github:NaruseNia/c3ro
 
 Or take an archive from [Releases](https://github.com/NaruseNia/c3ro/releases). c3ro needs `c3c` (0.8.x) and `git` at run time.
 
-Windows x64 is supported on `main` and comes with the next release. Projects with C sources (and recipes that call `cl`) need the Visual Studio Build Tools there, as c3c does; see [REQ-OPS-002](docs/requirements/REQ-OPS.md).
+Windows x64 is supported since v0.3.0. Projects with C sources (and recipes that call `cl`) need the Visual Studio Build Tools there, as c3c does; see [REQ-OPS-002](docs/requirements/REQ-OPS.md).
 
 ## Try it
 

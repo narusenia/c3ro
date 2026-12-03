@@ -11,7 +11,7 @@ Each stage leaves c3ro usable.
 | M4 | Embedded Lua and recipes (REQ-LUA), multi-line progress | A C library such as raylib builds from a recipe |
 | M5 | Prompts and interactive `new` (REQ-UI-005), badges and boxes polish (REQ-UI-004, REQ-UI-006), cross builds (REQ-CLI-005), REQ-OPS-004 | **v0.1.0 released**; `mise use github:NaruseNia/c3ro` works |
 | M6 | Workspaces (REQ-WS-001 to 004, ADR-0012) | A repository with libraries and programs builds from its root with one lock; **v0.2.0 released** |
-| M7 | Windows x64 (REQ-OPS-002, ADR-0014) | CI, the raylib example and the release work on Windows |
+| M7 | Windows x64 (REQ-OPS-002, ADR-0014) | CI, the raylib example and the release work on Windows; **v0.3.0 released** |
 | Later | REQ-FUT-001 semver, REQ-FUT-002 ccu-lsp integration, REQ-FUT-003 | — |
 
 ## Notes
@@ -24,7 +24,7 @@ Each stage leaves c3ro usable.
 - M5 done on 2026-12-03: prompts and the interactive `new`, boxes with wide-character widths, output snapshots, `c3ro build --target` (added to M5) and the release workflow. v0.1.0 is released; `mise use github:NaruseNia/c3ro` was checked on macOS arm64 and in a Linux arm64 container.
 - M6 done on 2026-12-04, released as v0.2.0: workspaces with one lock at the root, commands by place with `-p` and `--workspace`, `new` and `workspace init` / `add` for members. Afterwards: parallel member builds by dependency level (`-j`), `--keep-going`, diagnostics paths from the workspace root, and a workspace cross build in CI on macOS and Linux.
 - After M6 (2026-12-04): the repository became a c3ro workspace with the members `c3ro/` and `cubiq/`, built by c3ro itself (ADR-0013).
-- M7 done on 2026-12-04 (not released yet): Windows x64. CI runs the unit and end-to-end tests in Git Bash (without the pseudo-terminal tests), the raylib example builds on Windows, and the release workflow builds and checks a Windows zip. Not covered by CI: the prompts in a Windows console (raw console mode is written but only type-checked and built), cross builds from Windows, and `.c3ro/deps` without developer mode on a real machine (CI runners may allow symlinks).
+- M7 done on 2026-12-04, released as v0.3.0: Windows x64. CI runs the unit and end-to-end tests in Git Bash (without the pseudo-terminal tests), the raylib example builds on Windows, and the release workflow builds and checks a Windows zip. The prompts in a Windows console were checked by hand on a real machine (console input is read with `ReadFile`, since the C runtime's text mode held Enter back). Not covered by CI: the prompts in a Windows console, cross builds from Windows, and `.c3ro/deps` without developer mode on a real machine (CI runners may allow symlinks).
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.
