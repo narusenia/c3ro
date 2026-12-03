@@ -3,6 +3,10 @@
 [tools]
 "github:c3lang/c3c" = "0.8.6"
 
+[env]
+# c3c links for macOS 12.0; build the vendored Lua C sources for the same version (ignored on Linux)
+MACOSX_DEPLOYMENT_TARGET = "12.0"
+
 [tasks."skill:sources"]
 description = "Shallow-clone the C3 sources the skill is based on into build/sources (c3c at the pinned tag, c3-web, c3-spec)"
 run = '''

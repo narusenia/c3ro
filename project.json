@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "sources": [ "src/**" ],
   "test-sources": [ "test/unit/**" ],
+  "c-sources": [ "vendor/lua/**" ],
+  "cflags": "-DLUA_USE_POSIX -w",
   "output": "build",
   "targets": {
     "c3ro": { "type": "executable" }
