@@ -37,6 +37,8 @@ struct Manifest
 	List{Dep} deps;
 	List{Dep} overrides; // REQ-DEP-007: replace every request of the name in the tree; read from the root only
 	List{String[2]} cc;  // REQ-CLI-005: { target, C compiler command } for cross builds; heap
+	bool workspace;      // REQ-WS-001: this c3ro.json is a workspace root
+	List{String} members; // paths and globs of the members; heap
 	String error;     // why parsing failed (heap), for the message
 }
 
@@ -79,6 +81,8 @@ fn void Manifest.free(&self)
 		c[1].free(mem);
 	}
 	self.cc.free();
+	foreach (s : self.members) s.free(mem);
+	self.members.free();
 	self.c3c.free(mem);
 	self.fetch_url.free(mem);
 	self.error.free(mem);
@@ -110,6 +114,7 @@ fn void? Manifest.load(&self, String root)
 	self.deps.init(mem);
 	self.overrides.init(mem);
 	self.cc.init(mem);
+	self.members.init(mem);
 	String p = root.tconcat("/c3ro.json");
 	if (!file::is_file(p)) return;
 	return self.parse((String)file::load_temp(p)!);
@@ -120,6 +125,7 @@ fn void? Manifest.parse(&self, String text)
 	if (!self.deps.allocator) self.deps.init(mem);
 	if (!self.overrides.allocator) self.overrides.init(mem);
 	if (!self.cc.allocator) self.cc.init(mem);
+	if (!self.members.allocator) self.members.init(mem);
 	@pool()
 	{
 		Object*? root = json::tparse(text);
@@ -155,6 +161,33 @@ fn void? Manifest.parse(&self, String text)
 						else
 						{
 							self.cc.push({ target.copy(mem), command.s.copy(mem) });
+						}
+					};
+				case "workspace":
+					self.workspace = true;
+					if (!value.is_map())
+					{
+						bad = "\"workspace\" must be an object";
+						break;
+					}
+					value.@each_entry(; String k, Object* list)
+					{
+						if (k != "members")
+						{
+							bad = string::tformat("unknown key \"%s\" in \"workspace\"", k);
+						}
+						else if (!list.is_array())
+						{
+							bad = "\"members\" must be an array of paths";
+						}
+						else
+						{
+							for (sz i = 0; i < list.get_len(); i++)
+							{
+								String? m = list.get_string_at(i);
+								if (try m && m.len) self.members.push(m.copy(mem));
+								if (catch m) bad = "\"members\" must be an array of paths";
+							}
 						}
 					};
 				default:
@@ -273,6 +306,7 @@ fn String Manifest.tformat(&self)
 		foreach (i, c : self.cc) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(c[0]), jsonw::tquote(c[1]));
 		out.append(" },\n");
 	}
+	if (self.workspace) out.appendf("  \"workspace\": { \"members\": %s },\n", jsonw::tarray(self.members.array_view()));
 	append_deps(&out, "dependencies", self.deps.array_view(), self.overrides.len() > 0);
 	if (self.overrides.len()) append_deps(&out, "overrides", self.overrides.array_view(), false);
 	out.append("}\n");

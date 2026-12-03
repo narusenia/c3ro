@@ -78,3 +78,21 @@ fn void cc_per_target() => @pool()
 	defer bad.free();
 	assert(!@ok(bad.parse(`{ "cc": { "linux-x64": 1 } }`)));
 }
+
+fn void workspace_members() => @pool()
+{
+	String text = "{\n  \"workspace\": { \"members\": [ \"libs/*\", \"apps/cli\" ] },\n  \"dependencies\": {}\n}\n";
+	Manifest m;
+	defer m.free();
+	m.parse(text)!!;
+	assert(m.workspace);
+	test::eq(m.members.len(), 2);
+	test::eq(m.members[0], "libs/*");
+	test::eq(m.tformat(), text);
+	foreach (bad : (String[]){ `{ "workspace": [] }`, `{ "workspace": { "members": "x" } }`, `{ "workspace": { "exclude": [] } }`, `{ "workspace": { "members": [1] } }` })
+	{
+		Manifest b;
+		defer b.free();
+		assert(!@ok(b.parse(bad)), "accepted: %s", bad);
+	}
+}
