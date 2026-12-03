@@ -1,17 +1,50 @@
 <* Running c3c (REQ-CLI-002, REQ-OPS-001). *>
 module c3ro::toolchain;
-import std::io, std::os::process, std::os::env, std::collections::list;
+import std::io, std::io::file, std::os::process, std::os::env, std::collections::list;
 
 excuse C3C_NOT_FOUND, COMMAND_FAILED;
 
 <* The c3c command: $C3C, else `c3c` from PATH. Temp memory. *>
 fn String tc3c() => env::tget_var("C3C") ?? "c3c";
 
+<*
+ `argv` ready to start. On Windows a bare command is looked up in PATH with PATHEXT, as a shell would:
+ CreateProcess finds only `.exe`, while tools such as mise's shims are `.cmd` scripts, which run through
+ `cmd /c` (ADR-0014). Elsewhere `argv` as is. Temp memory.
+*>
+fn String[] targv(String[] argv)
+{
+	$if env::WIN32:
+		if (!argv.len) return argv;
+		String cmd = argv[0];
+		if (cmd.contains("/") || cmd.contains("\\") || cmd.contains(".")) return argv;
+		String exts = env::tget_var("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD";
+		foreach (dir : (env::tget_var("PATH") ?? "").tsplit(";"))
+		{
+			if (!dir.len) continue;
+			foreach (ext : exts.tsplit(";"))
+			{
+				String found = string::tformat("%s\\%s%s", dir, cmd, ext.to_lower_tcopy());
+				if (!file::is_file(found)) continue;
+				List{String} out;
+				out.tinit();
+				if (ext.to_lower_tcopy() == ".cmd" || ext.to_lower_tcopy() == ".bat") out.push_all({ "cmd", "/c" });
+				out.push(found);
+				out.push_all(argv[1..]);
+				return out.array_view();
+			}
+		}
+		return argv;
+	$else
+		return argv;
+	$endif
+}
+
 <* Version from `c3c --version` ("C3 Compiler Version:       0.8.6"). Heap result. *>
 fn String? version()
 {
 	char[4096] buf;
-	String out = process::run_capture_stdout(&buf, { tc3c(), "--version" }, INHERIT_ENV) ?? C3C_NOT_FOUND~!;
+	String out = process::run_capture_stdout(&buf, targv({ tc3c(), "--version" }), INHERIT_ENV) ?? C3C_NOT_FOUND~!;
 	foreach (line : out.tsplit("\n"))
 	{
 		if (line.starts_with("C3 Compiler Version:")) return line["C3 Compiler Version:".len ..].trim().copy(mem);
@@ -24,7 +57,7 @@ alias LineFn = fn void(void* ctx, String line);
 <* Run `argv` with stderr merged into stdout and call `on_line` for each line. Returns the exit code. *>
 fn int? run_lines(String[] argv, LineFn on_line, void* ctx)
 {
-	Process proc = process::spawn(argv, INHERIT_ENV | STDERR_TO_STDOUT) ?? C3C_NOT_FOUND~!;
+	Process proc = process::spawn(targv(argv), INHERIT_ENV | STDERR_TO_STDOUT) ?? C3C_NOT_FOUND~!;
 	defer proc.destroy();
 	File out = proc.stdout();
 	while (true)
@@ -50,7 +83,7 @@ fn int? run_lines(String[] argv, LineFn on_line, void* ctx)
 <* Run `argv` with the terminal (stdin, stdout, stderr) passed through. Returns the exit code. *>
 fn int? run_inherit(String[] argv)
 {
-	Process proc = process::spawn(argv, INHERIT_ENV | INHERIT_STDIO)!;
+	Process proc = process::spawn(targv(argv), INHERIT_ENV | INHERIT_STDIO)!;
 	defer proc.destroy();
 	return proc.join()!;
 }
@@ -65,7 +98,7 @@ fn void append_line(void* ctx, String line) @local
 <* Run `argv` (stderr merged) and collect its output. Returns the exit code; COMMAND_FAILED when it cannot start. *>
 fn int? run_capture(String[] argv, DString* out)
 {
-	Process proc = process::spawn(argv, INHERIT_ENV | STDERR_TO_STDOUT) ?? COMMAND_FAILED~!;
+	Process proc = process::spawn(targv(argv), INHERIT_ENV | STDERR_TO_STDOUT) ?? COMMAND_FAILED~!;
 	defer proc.destroy();
 	File f = proc.stdout();
 	while (true)
