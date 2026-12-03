@@ -22,7 +22,7 @@ check() {
 	else
 		out=$(NO_COLOR=1 "$@" 2>&1 || true)
 	fi
-	out=$(printf '%s\n' "$out" | sed -E 's/[0-9]+\.[0-9]{2}s/0.00s/g; s/\.exe$//')
+	out=$(printf '%s\n' "$out" | sed -E 's/[0-9]+\.[0-9]{2}s/0.00s/g; s/\.exe//g')
 	file="$snapshots/$name.$mode.txt"
 	if [ "${UPDATE_SNAPSHOTS:-}" = 1 ]; then
 		printf '%s\n' "$out" > "$file"
