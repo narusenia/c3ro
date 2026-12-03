@@ -9,7 +9,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 has_esc() { case "$1" in *"$esc"*) return 0;; esac; return 1; }
 
 cd "$work"
-"$c3ro" --version | grep -q '^c3ro ' || fail "--version"
+"$c3ro" --version | grep -q '^c3ro .*(Lua 5\.4\.' || fail "--version"
 "$c3ro" --help | grep -q 'Commands' || fail "--help"
 if "$c3ro" frob 2>/dev/null; then fail "unknown command should fail"; fi
 

@@ -1,5 +1,5 @@
 module c3ro;
-import std::io, std::collections::list, cubiq, c3ro::ui;
+import std::io, std::collections::list, cubiq, c3ro::ui, c3ro::lua;
 
 const String HELP = `
   Usage: c3ro <command> [options]
@@ -63,7 +63,7 @@ fn int main(String[] args)
 				app.strict = true;
 			case "-V":
 			case "--version":
-				io::printfn("c3ro %s", ui::VERSION);
+				io::printfn("c3ro %s (%s)", ui::VERSION, lua::version());
 				return 0;
 			case "-h":
 			case "--help":
