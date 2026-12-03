@@ -1,6 +1,6 @@
 <* The project around the current directory: project.json (c3c) and c3ro.json (c3ro). *>
 module c3ro::project;
-import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list;
+import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, c3ro::recipe;
 
 excuse NO_PROJECT, BAD_PROJECT_JSON, BAD_C3RO_JSON;
 
@@ -13,6 +13,8 @@ struct Project
 	List{String} targets;     // all target names
 	String c3c_version;       // from c3ro.json; empty when not set
 	String fetch_url;         // "fetch-url" of c3ro.json, else of project.json; empty for c3c's default
+	String cross;             // REQ-CLI-005: target of a cross build (`--target`); empty for the host
+	String cross_cc;          // the C compiler for `cross` (a wrapper script), or empty
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -64,11 +66,16 @@ fn Project? load(String root)
 }
 
 <* Path of an executable target's binary, relative to the root. Temp memory. *>
-fn String Project.tbinary(&self, String target) => string::tformat("%s/%s", self.output, target);
+fn String Project.tbinary(&self, String target) => self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, target) : string::tformat("%s/%s", self.output, target);
+
+<* The target libraries are built for: `cross`, else the host. Temp memory. *>
+fn String Project.ttarget(&self) => self.cross.len ? self.cross : recipe::ttarget();
 
 fn void Project.free(&self)
 {
 	self.root.free(mem);
+	self.cross.free(mem);
+	self.cross_cc.free(mem);
 	self.output.free(mem);
 	self.opt.free(mem);
 	foreach (s : self.executables) s.free(mem);

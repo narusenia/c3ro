@@ -1,12 +1,13 @@
 <* `build`, `run`, `test`, `clean` (REQ-CLI-002). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::time::clock, std::collections::list;
-import c3ro::ui, c3ro::diag, c3ro::project, c3ro::toolchain;
+import c3ro::ui, c3ro::diag, c3ro::project, c3ro::toolchain, c3ro::manifest;
 
 struct App
 {
 	Ui ui;
 	bool strict;
+	String target; // `--target`: a cross build; empty for the host
 }
 
 struct LineCtx @local
@@ -192,8 +193,9 @@ fn int cmd_build(App* app, String target)
 	Project? p = open_project(app);
 	if (catch p) return 1;
 	defer p.free();
-	app.ui.header("build", p.opt);
+	app.ui.header("build", app.target.len ? string::tformat("%s • %s", p.opt, app.target) : p.opt);
 	if (!check_c3c(app, &p)) return 1;
+	if (app.target.len && !set_cross(app, &p)) return 1;
 	if (!ensure_deps(app, &p)) return 1;
 	return build_target(app, &p, target, true);
 }
@@ -202,8 +204,16 @@ fn int build_target(App* app, Project* p, String target, bool show_output)
 {
 	Clock c = clock::now();
 	app.ui.step("Compiling", tdisplay_name(p, target), string::tformat("(%s)", p.opt));
-	String[] args = target.len ? (String[]){ "build", target } : (String[]){ "build" };
-	int code = run_c3c(app, p, args);
+	List{String} args;
+	args.tinit();
+	args.push("build");
+	if (target.len) args.push(target);
+	if (p.cross.len)
+	{
+		args.push_all({ "--target", p.cross, "--output-dir", string::tformat("%s/%s/%s", p.root, p.output, p.cross) });
+		if (p.cross_cc.len) args.push_all({ "--cc", p.cross_cc });
+	}
+	int code = run_c3c(app, p, args.array_view());
 	double secs = c.mark().to_sec();
 	if (code != 0)
 	{
@@ -217,6 +227,23 @@ fn int build_target(App* app, Project* p, String target, bool show_output)
 		app.ui.output("output", exe.len ? p.tbinary(exe) : p.output);
 	}
 	return 0;
+}
+
+<* Make `p` a cross build for `app.target`. *>
+fn bool set_cross(App* app, Project* p) @local
+{
+	Manifest m;
+	defer m.free();
+	(void)m.load(p.root); // ensure_deps reports a bad c3ro.json
+	String? cc = tcross_cc(p, &m, app.target);
+	if (catch cc)
+	{
+		app.ui.error(string::tformat("cannot write the C compiler wrapper for %s", app.target));
+		return false;
+	}
+	p.cross = app.target.copy(mem);
+	p.cross_cc = cc.copy(mem);
+	return true;
 }
 
 fn int cmd_run(App* app, String target, String[] program_args)

@@ -102,9 +102,10 @@ fn void destroy() => running.destroy();
  `source_dir`, then assemble the library it describes into `<built>/<provides>.c3l`. The recipe's
  scratch directory is `<built>/out`. Relative paths in the recipe start at `source_dir`. Returns the
  library's path; on failure `last_error` says why. `tasks` (may be null) shows the commands' output on
- line `task`. Recipes wait for each other. Temp memory.
+ line `task`. Recipes wait for each other. `target` (`os-arch`) is what the library is for, `cc` its C
+ compiler ("" for the host's `cc`). Temp memory.
 *>
-fn String? run(String file, String shown, String source_dir, String built, Tasks* tasks, sz task)
+fn String? run(String file, String shown, String source_dir, String built, Tasks* tasks, sz task, String target, String cc)
 {
 	running.lock();
 	defer running.unlock();
@@ -116,7 +117,7 @@ fn String? run(String file, String shown, String source_dir, String built, Tasks
 	if (!l) return fail("cannot create a Lua state")~;
 	defer lua::close(l);
 	lua::open_libs(l);
-	set_api(l, source_dir, out_dir);
+	set_api(l, source_dir, out_dir, target, cc);
 	progress = tasks;
 	progress_task = task;
 	output.init(mem);
@@ -136,7 +137,7 @@ fn String? run(String file, String shown, String source_dir, String built, Tasks
 	}
 	Result r;
 	read_result(l, shown, &r)!;
-	return assemble(&r, built);
+	return assemble(&r, built, target);
 }
 
 fn fault fail(String why) @local
@@ -146,19 +147,22 @@ fn fault fail(String why) @local
 }
 
 <* The `c3ro` global table of a recipe. *>
-fn void set_api(lua::State* l, String source_dir, String out_dir) @local
+fn void set_api(lua::State* l, String source_dir, String out_dir, String target, String cc) @local
 {
+	sz dash = target.index_of("-") ?? target.len;
 	lua::create_table(l);
 	lua::push_string(l, source_dir);
 	lua::set_field(l, -2, "source_dir");
 	lua::push_string(l, out_dir);
 	lua::set_field(l, -2, "out_dir");
 	lua::create_table(l);
-	lua::push_string(l, target_os());
+	lua::push_string(l, target[:dash]);
 	lua::set_field(l, -2, "os");
-	lua::push_string(l, target_arch());
+	lua::push_string(l, dash < target.len ? target[dash + 1..] : "");
 	lua::set_field(l, -2, "arch");
 	lua::set_field(l, -2, "target");
+	lua::push_string(l, cc.len ? cc : "cc");
+	lua::set_field(l, -2, "cc");
 	lua::push_cclosure(l, &l_run);
 	lua::set_field(l, -2, "run");
 	lua::create_table(l);
@@ -409,7 +413,7 @@ fn void? list_value(lua::State* l, String shown, String key, List{String}* to) @
 }
 
 <* `<built>/<provides>.c3l` from `r`: sources in src/, C sources in csrc/, binaries in linked-libs/<target>/. *>
-fn String? assemble(Result* r, String built) @local
+fn String? assemble(Result* r, String built, String target) @local
 {
 	String lib = string::tformat("%s/%s.c3l", built, r.provides);
 	String tmp = lib.tconcat(".tmp");
@@ -417,7 +421,6 @@ fn String? assemble(Result* r, String built) @local
 	path::mkdir(path::tnew(tmp)!, true) ?? fail(string::tformat("cannot create %s", tmp))~!;
 	copy_matches(r.sources.array_view(), "sources", tmp.tconcat("/src"))!;
 	copy_matches(r.c_sources.array_view(), "c_sources", tmp.tconcat("/csrc"))!;
-	String target = ttarget();
 	foreach (pat : r.linked_libs)
 	{
 		Match[] found = tglob(pat) ?? fail(string::tformat("cannot list %s", pat))~!;

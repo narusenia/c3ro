@@ -221,13 +221,13 @@ fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String b
 	if (d.source == GIT)
 	{
 		String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
-		built = string::tformat("%s/built/%s-%s-%s", cache, tsanitize(d.location), commit[:12], (*sha)[:12]);
+		built = string::tformat("%s/built/%s-%s-%s-%s", cache, tsanitize(d.location), commit[:12], (*sha)[:12], p.ttarget());
 	}
 	else
 	{
 		// a path dependency has no commit: its files take the commit's place in the key
 		String files = recipe::tsha256_dir(dir) ?? fail_dep(string::tformat("cannot read %s", dir))~!;
-		built = string::tformat("%s/.c3ro/built/%s-%s-%s", p.root, tsanitize(d.name), files[:12], (*sha)[:12]);
+		built = string::tformat("%s/.c3ro/built/%s-%s-%s-%s", p.root, tsanitize(d.name), files[:12], (*sha)[:12], p.ttarget());
 	}
 	if (try lib = recipe::tcached(built)) return lib;
 	if (from_dep)
@@ -235,7 +235,7 @@ fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String b
 		String notice = string::tformat("  !  running %s from %s (recipes are not sandboxed)\n", shown, d.name);
 		if (tasks) tasks.print(notice, ui::yellow());
 	}
-	return recipe::run(file, shown, dir, built, tasks, task) ?? fail_dep(string::tformat("recipe %s failed:\n%s", shown, recipe::last_error))~!;
+	return recipe::run(file, shown, dir, built, tasks, task, p.ttarget(), p.cross_cc) ?? fail_dep(string::tformat("recipe %s failed:\n%s", shown, recipe::last_error))~!;
 }
 
 <*

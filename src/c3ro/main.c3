@@ -5,7 +5,7 @@ const String HELP = `
   Usage: c3ro <command> [options]
 
   Commands
-    new <name>        Create a project in a new directory
+    new [name]        Create a project in a new directory (asks when the name is left out)
     init              Create a project in the current directory
     build [target]    Build the project
     run [target]      Build and run an executable target (program args after --)
@@ -29,6 +29,9 @@ const String HELP = `
     --kind <kind>     exe (default), static-lib, dynamic-lib, source-lib
     --vcs <git|none>  Initialize a git repository (default git)
     --mise            Also write mise.toml pinning the current c3c
+
+  build
+    --target <os-arch>  Cross-build, such as linux-x64 or macos-x64 (output in <output>/<os-arch>)
 
   add
     --name <name>     Name in c3ro.json (default: the library's own name)
@@ -92,6 +95,13 @@ fn int main(String[] args)
 					case "--branch": add_opts.branch = v;
 					default: add_opts.build = v;
 				}
+			case "--target":
+				if (i + 1 >= args.len)
+				{
+					app.ui.error("--target needs a value, such as linux-x64");
+					return 2;
+				}
+				app.target = args[++i];
 			case "--kind":
 			case "--vcs":
 				if (i + 1 >= args.len)
@@ -130,6 +140,12 @@ fn int main(String[] args)
 	}
 	String cmd = words[0];
 	String arg = words.len() > 1 ? words[1] : "";
+	if (app.target.len && cmd != "build")
+	{
+		app.ui.error(string::tformat("--target works with build only, not %s", cmd));
+		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
+		return 2;
+	}
 	switch (cmd)
 	{
 		case "new":
