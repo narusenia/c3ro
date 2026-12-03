@@ -5,10 +5,10 @@ on:
   push:
     paths:
       - "examples/raylib/**"
-      - "src/c3ro/deps.c3"
-      - "src/c3ro/recipe.c3"
-      - "src/c3ro/lua.c3"
-      - "vendor/lua/**"
+      - "c3ro/src/deps.c3"
+      - "c3ro/src/recipe.c3"
+      - "c3ro/src/lua.c3"
+      - "c3ro/vendor/lua/**"
       - ".github/workflows/raylib.yml"
   workflow_dispatch:
 
@@ -27,6 +27,6 @@ jobs:
       - run: mise run build
       - working-directory: examples/raylib
         run: |
-          ../../build/c3ro fetch
-          ../../build/c3ro build
+          ../../c3ro/build/c3ro fetch
+          ../../c3ro/build/c3ro build
           test -x build/window

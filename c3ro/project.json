@@ -1,8 +1,10 @@
 {
+  "dependencies": [ "cubiq" ],
+  "dependency-search-paths": [ "../.c3ro/deps" ],
   "langrev": "1",
   "version": "0.1.0",
   "sources": [ "src/**" ],
-  "test-sources": [ "test/unit/**" ],
+  "test-sources": [ "test/**" ],
   "c-sources": [ "vendor/lua/**" ],
   "cflags": "-DLUA_USE_POSIX -w",
   "output": "build",

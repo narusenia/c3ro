@@ -1,0 +1,5 @@
+{
+  "c3c": "0.8.6",
+  "workspace": { "members": [ "c3ro", "cubiq" ] },
+  "dependencies": {}
+}

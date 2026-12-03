@@ -1,6 +1,6 @@
 name: release
 
-# REQ-OPS-004: c3ro cross-builds itself (`c3ro build --target`) for four targets. A tag `v*` publishes a
+# REQ-OPS-004: c3ro cross-builds itself (`c3ro build -p c3ro --target`, in the repository's workspace) for four targets. A tag `v*` publishes a
 # GitHub Release; a push that changes this file only builds and checks the archives (no release).
 on:
   push:
@@ -28,18 +28,18 @@ jobs:
       - name: Cross-build and pack
         run: |
           set -eu
-          version=$(build/c3ro --version | awk '{print $2}')
+          version=$(c3ro/build/c3ro --version | awk '{print $2}')
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
             echo "tag ${GITHUB_REF_NAME} does not match c3ro $version"; exit 1
           fi
           mkdir -p dist
           for target in ${{ matrix.targets }}; do
-            build/c3ro build c3ro-release --target "$target"
+            c3ro/build/c3ro build -p c3ro c3ro-release --target "$target"
             os=${target%%-*}; arch=${target#*-}
             [ "$arch" = x64 ] && arch=x86_64
             dir="c3ro-v$version-$os-$arch"
             mkdir -p "dist/$dir"
-            cp "build/$target/c3ro-release" "dist/$dir/c3ro"
+            cp "c3ro/build/$target/c3ro-release" "dist/$dir/c3ro"
             cp README.md LICENSE* "dist/$dir/" 2>/dev/null || true
             tar -C dist -czf "dist/$dir.tar.gz" "$dir"
           done

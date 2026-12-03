@@ -47,11 +47,11 @@ Or take an archive from [Releases](https://github.com/NaruseNia/c3ro/releases). 
 
 ```sh
 mise install          # c3c 0.8.6
-mise run build        # build/c3ro
-cd examples/hello && ../../build/c3ro run -- Alice
+mise run build        # c3ro/build/c3ro, built by c3ro itself
+cd examples/hello && ../../c3ro/build/c3ro run -- Alice
 ```
 
-More in [examples/](examples/README.md). `mise run install` copies c3ro to `~/.local/bin`.
+More in [examples/](examples/README.md). `mise run install` copies c3ro to `~/.local/bin`. The repository is itself a c3ro workspace: `c3ro/` (the CLI) and `cubiq/` (the styling library), see [ADR-0013](docs/adr/0013-repository-workspace.md).
 
 ## License
 

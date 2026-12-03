@@ -25,15 +25,33 @@ run = "bash .agents/skills/c3/examples/check.sh"
 description = "Grade C3 skill eval solutions: mise run skill:grade <results-dir>"
 run = "bash .agents/skills/c3/evals/grade.sh"
 
-[tasks.build]
-description = "Build the c3ro binary into build/"
-run = "c3c build c3ro"
-
-[tasks.test]
-description = "Run all offline test layers: unit (c3c test), the cubiq boundary check, end to end, then the examples"
+[tasks.bootstrap]
+description = "Build c3ro/build/c3ro with c3c alone, for a fresh checkout (the workspace is then managed by c3ro itself)"
 run = '''
 set -eu
-c3c test
+c3c build cubiq --path cubiq
+mkdir -p .c3ro/deps
+ln -sfn ../../cubiq/build/cubiq.c3l .c3ro/deps/cubiq.c3l
+c3c build c3ro --path c3ro
+'''
+
+[tasks.build]
+description = "Build c3ro/build/c3ro with c3ro itself (bootstrapping with c3c on a fresh checkout)"
+run = '''
+set -eu
+[ -x c3ro/build/c3ro ] || mise run bootstrap
+# a copy builds the new binary, so the running one is never overwritten
+mkdir -p .c3ro/stage
+cp c3ro/build/c3ro .c3ro/stage/c3ro
+.c3ro/stage/c3ro -q build -p c3ro c3ro
+'''
+
+[tasks.test]
+description = "Run all offline test layers: unit (c3ro test over the workspace), the cubiq boundary check, end to end, then the examples"
+depends = ["build"]
+run = '''
+set -eu
+c3ro/build/c3ro -q test
 mise run check:cubiq
 mise run test:e2e
 mise run test:examples
@@ -44,15 +62,15 @@ description = "Build c3ro and drive it end to end in temporary directories (comm
 depends = ["build"]
 run = """
 set -eu
-bash test/e2e/cli.sh build/c3ro
-bash test/e2e/deps.sh build/c3ro
-bash test/e2e/registry.sh build/c3ro
-bash test/e2e/transitive.sh build/c3ro
-bash test/e2e/workspace.sh build/c3ro
-bash test/e2e/recipes.sh build/c3ro
-bash test/e2e/tty.sh build/c3ro
-bash test/e2e/prompts.sh build/c3ro
-bash test/e2e/snapshots.sh build/c3ro
+bash test/e2e/cli.sh c3ro/build/c3ro
+bash test/e2e/deps.sh c3ro/build/c3ro
+bash test/e2e/registry.sh c3ro/build/c3ro
+bash test/e2e/transitive.sh c3ro/build/c3ro
+bash test/e2e/workspace.sh c3ro/build/c3ro
+bash test/e2e/recipes.sh c3ro/build/c3ro
+bash test/e2e/tty.sh c3ro/build/c3ro
+bash test/e2e/prompts.sh c3ro/build/c3ro
+bash test/e2e/snapshots.sh c3ro/build/c3ro
 """
 
 [tasks."test:examples"]
@@ -60,7 +78,7 @@ description = "Every example behaves as its README says: hello, geometry and wor
 depends = ["build"]
 run = '''
 set -eu
-c3ro="$PWD/build/c3ro"
+c3ro="$PWD/c3ro/build/c3ro"
 for ex in hello geometry; do (cd "examples/$ex" && "$c3ro" -q build && "$c3ro" -q test >/dev/null); done
 [ "$(cd examples/hello && "$c3ro" -q run -- Alice)" = "Hello, Alice!" ]
 if (cd examples/broken && "$c3ro" -q build 2>/dev/null); then echo "examples/broken should not build"; exit 1; fi
@@ -76,8 +94,8 @@ echo "examples ok"
 description = "cubiq must compile on its own and never import c3ro (REQ-UI-001)"
 run = '''
 set -eu
-if grep -rnE '^\s*import[^;]*\bc3ro\b' src/cubiq; then echo "cubiq imports c3ro"; exit 1; fi
-c3c compile -C $(find src/cubiq -name '*.c3')
+if grep -rnE '^\s*import[^;]*\bc3ro\b' cubiq/src cubiq/test; then echo "cubiq imports c3ro"; exit 1; fi
+c3c compile -C $(find cubiq/src -name '*.c3')
 echo "cubiq boundary ok"
 '''
 
@@ -88,6 +106,6 @@ run = '''
 set -eu
 dir="${C3RO_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$dir"
-install -m 755 build/c3ro "$dir/c3ro"
+install -m 755 c3ro/build/c3ro "$dir/c3ro"
 echo "installed $dir/c3ro"
 '''

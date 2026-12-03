@@ -13,7 +13,7 @@ Small projects to try c3ro with. Build c3ro first (`mise run build`, or `mise ru
 ```sh
 mise run build
 cd examples/hello
-../../build/c3ro run -- Alice
+../../c3ro/build/c3ro run -- Alice
 ```
 
 Or start your own: `c3ro new myapp && cd myapp && c3ro run`.

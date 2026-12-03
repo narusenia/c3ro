@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "c3c": "0.8.6",
+  "packages": [
+    { "name": "cubiq", "source": "path", "location": "cubiq", "requested-by": [ "c3ro" ] }
+  ]
+}
