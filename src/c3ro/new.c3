@@ -1,7 +1,7 @@
 <* `new` and `init` (REQ-CLI-001). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::os::process, std::collections::list;
-import cubiq, c3ro::ui, c3ro::toolchain;
+import cubiq, c3ro::ui, c3ro::toolchain, c3ro::manifest, c3ro::workspace;
 
 struct NewOptions
 {
@@ -34,7 +34,7 @@ fn String tfill(String tpl, String name, String kind)
 	return tpl.treplace("{{name}}", name).treplace("{{type}}", target_type(kind)).treplace("{{test_target}}", test_target);
 }
 
-const String[*] KINDS = { "exe", "static-lib", "dynamic-lib", "source-lib" };
+const String[*] KINDS = { "exe", "static-lib", "dynamic-lib", "source-lib", "workspace" };
 
 <* `c3ro new` without a name: ask for the name, the kind and git (REQ-UI-005). *>
 fn int cmd_new_interactive(App* app, NewOptions opts)
@@ -73,20 +73,81 @@ fn int cmd_new_interactive(App* app, NewOptions opts)
 	return cmd_new(app, name, opts, false);
 }
 
-<* `c3ro new <name>`: a new directory. *>
-fn int cmd_new(App* app, String name, NewOptions opts, bool header = true)
+<* `c3ro new <dir>`: a new directory, named after its last part. *>
+fn int cmd_new(App* app, String dir, NewOptions opts, bool header = true)
 {
+	dir = workspace::tclean(dir);
+	String name = dir.file_tbasename() ?? dir;
 	if (!check_new_args(app, name, opts)) return 1;
-	if (file::exists(name))
+	if (file::exists(dir))
 	{
-		bool empty = file::is_dir(name) && (path::ls(tmem, path::tnew(name)!!).len() ?? 1) == 0;
+		bool empty = file::is_dir(dir) && (path::ls(tmem, path::tnew(dir)!!).len() ?? 1) == 0;
 		if (!empty)
 		{
-			app.ui.error(string::tformat("'%s' already exists and is not empty", name));
+			app.ui.error(string::tformat("'%s' already exists and is not empty", dir));
 			return 1;
 		}
 	}
-	return create(app, name, name, opts, true, header);
+	return create_in_place(app, dir, name, opts, true, header);
+}
+
+<* REQ-WS-004: inside a workspace a new package is a member, without its own git repository. *>
+fn int create_in_place(App* app, String dir, String name, NewOptions opts, bool fresh, bool header = true) @local
+{
+	String? cwd = current_dir(app);
+	if (catch cwd) return 1;
+	String abs = dir == "." ? cwd : (String)path::tnew(string::tformat("%s/%s", cwd, dir))!!;
+	String root = tworkspace_around(cwd);
+	if (root.len && !workspace::inside(abs, root)) root = "";
+	if (root.len) root = root.tcopy();
+	if (opts.kind == "workspace")
+	{
+		if (root.len)
+		{
+			app.ui.error(string::tformat("this is inside the workspace at %s; workspaces do not nest", root));
+			return 1;
+		}
+		return create_workspace(app, dir, name, opts, header);
+	}
+	if (root.len)
+	{
+		if (abs == root)
+		{
+			app.ui.error("this is a workspace root; use `c3ro workspace init` only for a new one");
+			return 1;
+		}
+		opts.git = false;
+	}
+	int rc = create(app, dir, name, opts, fresh, header);
+	if (rc != 0 || !root.len) return rc;
+	return register_member(app, root, abs) ? 0 : 1;
+}
+
+fn int create_workspace(App* app, String dir, String name, NewOptions opts, bool header) @local
+{
+	if (header) app.ui.header("new", "workspace");
+	Manifest m;
+	defer m.free();
+	m.workspace = true;
+	m.c3c = toolchain::version() ?? {};
+	String readme = string::tformat("# %s\n\nA c3ro workspace. Members are listed in `c3ro.json`; create one with `c3ro new libs/<name> --kind source-lib` or `c3ro new apps/<name>`, and build them all with `c3ro build` here.\n", name);
+	foreach (f : (String[2][]){ { "c3ro.json", m.tformat() }, { ".gitignore", "/.c3ro/\n" }, { "README.md", readme } })
+	{
+		String target = string::tformat("%s/%s", dir, f[0]);
+		if (catch err = write_file(target, f[1]))
+		{
+			app.ui.error(string::tformat("cannot write %s (%s)", target, err));
+			return 1;
+		}
+	}
+	app.ui.ok(string::tformat("Created %s (workspace)", name));
+	if (opts.git && !file::exists(string::tformat("%s/.git", dir))) git_init(app, dir);
+	if (app.ui.normal())
+	{
+		app.ui.term.print("\n");
+		app.ui.term.box("Next steps", { string::tformat("cd %s", dir), "c3ro new apps/hello", "c3ro run" }, ui::dim());
+	}
+	return 0;
 }
 
 <* `c3ro init`: the current directory, named after it. *>
@@ -102,12 +163,13 @@ fn int cmd_init(App* app, NewOptions opts)
 		return 1;
 	}
 	if (!check_new_args(app, name, opts)) return 1;
+	if (opts.kind == "workspace") return cmd_workspace_init(app);
 	if (file::exists("project.json"))
 	{
 		app.ui.error("project.json already exists here");
 		return 1;
 	}
-	return create(app, ".", name, opts, false);
+	return create_in_place(app, ".", name, opts, false);
 }
 
 fn bool check_new_args(App* app, String name, NewOptions opts) @local
@@ -124,10 +186,11 @@ fn bool check_new_args(App* app, String name, NewOptions opts) @local
 		case "static-lib":
 		case "dynamic-lib":
 		case "source-lib":
+		case "workspace":
 			return true;
 		default:
 			app.ui.error(string::tformat("unknown kind '%s'", opts.kind));
-			app.ui.hint("use exe, static-lib, dynamic-lib or source-lib");
+			app.ui.hint("use exe, static-lib, dynamic-lib, source-lib or workspace");
 			return false;
 	}
 }
@@ -172,25 +235,27 @@ fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bo
 		}
 	}
 	app.ui.ok(string::tformat("Created %s (%s)", name, opts.kind));
-	if (opts.git && !file::exists(string::tformat("%s/.git", dir)))
-	{
-		int? rc = process::run({ "git", "init", "-q", dir }, INHERIT_ENV);
-		if (try rc && rc == 0)
-		{
-			app.ui.ok("Initialized a git repository");
-		}
-		else
-		{
-			app.ui.warn("git init failed; continuing without a repository");
-		}
-	}
+	if (opts.git && !file::exists(string::tformat("%s/.git", dir))) git_init(app, dir);
 	if (app.ui.normal())
 	{
 		app.ui.term.print("\n");
 		String run = exe ? "c3ro run" : "c3ro test";
-		app.ui.term.box("Next steps", fresh ? { string::tformat("cd %s", name), run } : { run }, ui::dim());
+		app.ui.term.box("Next steps", fresh ? { string::tformat("cd %s", dir), run } : { run }, ui::dim());
 	}
 	return 0;
+}
+
+fn void git_init(App* app, String dir) @local
+{
+	int? rc = process::run({ "git", "init", "-q", dir }, INHERIT_ENV);
+	if (try rc && rc == 0)
+	{
+		app.ui.ok("Initialized a git repository");
+	}
+	else
+	{
+		app.ui.warn("git init failed; continuing without a repository");
+	}
 }
 
 fn void? write_file(String target, String data) @local

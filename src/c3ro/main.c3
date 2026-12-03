@@ -17,16 +17,20 @@ const String HELP = `
     update [name]     Resolve dependencies again and rewrite c3ro.lock
     search [query]    List registry libraries (query: part of ns/name, or tag:<tag>)
     info <ns/name>    Show a registry library's versions and checksums
+    workspace init    Make the current directory a workspace root
+    workspace add <dir>  Add a package to the workspace's members
 
   Options
     -q, --quiet       Only print errors
     -v, --verbose     Also print every command and c3c's raw output
     --strict          Fail when c3c differs from c3ro.json
+    -p <member>       In a workspace: work on this member
+    --workspace       In a workspace: work on every member
     -V, --version     Print the version
     -h, --help        Print this help
 
   new / init
-    --kind <kind>     exe (default), static-lib, dynamic-lib, source-lib
+    --kind <kind>     exe (default), static-lib, dynamic-lib, source-lib, workspace
     --vcs <git|none>  Initialize a git repository (default git)
     --mise            Also write mise.toml pinning the current c3c
 
@@ -64,6 +68,16 @@ fn int main(String[] args)
 				app.ui.verbosity = VERBOSE;
 			case "--strict":
 				app.strict = true;
+			case "--workspace":
+				app.all = true;
+			case "-p":
+			case "--package":
+				if (i + 1 >= args.len)
+				{
+					app.ui.error("-p needs a member name");
+					return 2;
+				}
+				app.member = args[++i];
 			case "-V":
 			case "--version":
 				io::printfn("c3ro %s (%s)", ui::VERSION, lua::version());
@@ -173,6 +187,22 @@ fn int main(String[] args)
 		case "fetch": return cmd_fetch(&app, SYNC, "");
 		case "update": return cmd_fetch(&app, UPDATE, arg);
 		case "search": return cmd_registry(&app, cmd, arg);
+		case "workspace":
+			switch (arg)
+			{
+				case "init": return cmd_workspace_init(&app);
+				case "add":
+					if (words.len() < 3)
+					{
+						app.ui.error("missing directory: c3ro workspace add <dir>");
+						return 2;
+					}
+					return cmd_workspace_add(&app, words[2]);
+				default:
+					app.ui.error(arg.len ? string::tformat("unknown workspace command '%s'", arg) : "missing workspace command");
+					app.ui.hint("use `c3ro workspace init` or `c3ro workspace add <dir>`");
+					return 2;
+			}
 		case "info":
 			if (!arg.len)
 			{
