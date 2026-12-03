@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# End-to-end checks of Lua recipes (REQ-LUA): a C library built with cc, recipe locations, re-runs, failures.
+# Usage: test/e2e/recipes.sh <path to c3ro>
+set -eu
+c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export C3RO_CACHE="$work/cache"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+export RUNLOG="$work/runs"
+fail() { echo "FAIL: $*"; exit 1; }
+runs() { [ -f "$RUNLOG" ] && wc -l < "$RUNLOG" | tr -d ' ' || echo 0; }
+cd "$work"
+
+# cmath: a C library that knows nothing about c3ro, plus C3 bindings
+mkdir -p cmath/csrc cmath/c3
+printf 'int triple(int x) { return x * 3; }\n' > cmath/csrc/triple.c
+printf 'module cmath;\nextern fn CInt triple(CInt x) @cname("triple");\n' > cmath/c3/cmath.c3
+(cd cmath && git init -q -b main && git add -A && git commit -qm init)
+
+# owned: a library that brings its own c3ro.build.lua and ships C sources for c3c to compile
+mkdir -p owned/c owned/c3
+printf 'int plus_one(int x) { return x + 1; }\n' > owned/c/plus.c
+printf 'module owned;\nextern fn CInt plus_one(CInt x) @cname("plus_one");\n' > owned/c3/owned.c3
+cat > owned/c3ro.build.lua <<'EOF'
+return { provides = "owned", sources = { "c3/*.c3" }, c_sources = { "c/plus.c" }, version = "1.0.0" }
+EOF
+(cd owned && git init -q -b main && git add -A && git commit -qm init)
+
+"$c3ro" -q new app --vcs none
+cd app
+mkdir recipes
+cat > recipes/cmath.lua <<'EOF'
+local out = c3ro.out_dir
+local log = io.open(c3ro.env.RUNLOG, "a"); log:write("cmath\n"); log:close()
+assert(c3ro.fs.exists("csrc/triple.c"), "relative paths start at the source directory")
+assert(#c3ro.fs.glob(c3ro.source_dir .. "/c3/*.c3") == 1)
+assert(c3ro.target.os == "macos" or c3ro.target.os == "linux")
+c3ro.fs.mkdir(out .. "/obj")
+c3ro.run("cc", { "-c", "csrc/triple.c", "-o", out .. "/obj/triple.o" })
+c3ro.run("ar", { "rcs", out .. "/libcmath.a", out .. "/obj/triple.o" })
+return { provides = "cmath", sources = { "c3/**" }, linked_libs = { out .. "/libcmath.a" }, link = { "cmath" } }
+EOF
+
+"$c3ro" -q add "file://$work/cmath" --build ./recipes/cmath.lua || fail "add with a consumer recipe"
+grep -q '"cmath": { "git": "file://.*cmath", "branch": "main" }' c3ro.json || fail "build at the default path written: $(cat c3ro.json)"
+grep -q '"recipe": "[0-9a-f]\{64\}"' c3ro.lock || fail "lock recipe sha256: $(cat c3ro.lock)"
+[ "$(runs)" = 1 ] || fail "recipe ran $(runs) times on add"
+
+out=$("$c3ro" add "file://$work/owned" 2>&1) || fail "add with the dependency's own recipe: $out"
+echo "$out" | grep -q 'running .*/c3ro.build.lua from owned' || fail "the dependency's recipe was not announced: $out"
+
+printf 'module app;\nimport std::io, cmath, owned;\nfn int main(String[] args)\n{\n\tio::printfn("%%d %%d", cmath::triple(5), owned::plus_one(1));\n\treturn 0;\n}\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "15 2" ] || fail "run with recipe-built libraries"
+rm -rf .c3ro
+"$c3ro" -q build || fail "build from the cache"
+[ "$(runs)" = 1 ] || fail "build ran the recipe again"
+
+# an edited recipe needs fetch, which runs it again
+echo "-- edited" >> recipes/cmath.lua
+if "$c3ro" -q build 2>/dev/null; then fail "build with an edited recipe should fail"; fi
+old=$(grep -o '"recipe": "[0-9a-f]*"' c3ro.lock)
+"$c3ro" -q fetch || fail "fetch after editing the recipe"
+[ "$(runs)" = 2 ] || fail "edited recipe did not run again"
+[ "$(grep -o '"recipe": "[0-9a-f]*"' c3ro.lock)" != "$old" ] || fail "lock kept the old recipe sha256"
+[ "$("$c3ro" -q run)" = "15 2" ] || fail "run after the recipe ran again"
+
+# "build" wins over recipes/<name>.lua, and is kept when it is not the default
+mkdir -p other
+printf 'error("from other")\n' > other/broken.lua
+"$c3ro" -q remove cmath
+out=$("$c3ro" add "file://$work/cmath" --build other/broken.lua 2>&1) && fail "build path not used"
+echo "$out" | grep -q 'other/broken.lua:1: from other' || fail "build path not used: $out"
+
+# failures name the recipe and show the command's output
+printf 'c3ro.run("cc", { "-c", "missing.c" })\nreturn { provides = "cmath" }\n' > recipes/cmath.lua
+out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "failing command accepted"
+echo "$out" | grep -q 'recipes/cmath.lua:1:' || fail "error without the recipe path: $out"
+echo "$out" | grep -q 'missing.c' || fail "error without the command output: $out"
+printf 'return { sources = { "c3/**" } }\n' > recipes/cmath.lua
+out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "missing provides accepted"
+echo "$out" | grep -q 'no "provides"' || fail "missing provides: $out"
+printf 'return { provides = "cmath", extra = 1 }\n' > recipes/cmath.lua
+out=$("$c3ro" add "file://$work/cmath" 2>&1) && fail "unknown key accepted"
+echo "$out" | grep -q "unknown key 'extra'" || fail "unknown key: $out"
+echo "recipes e2e ok"
