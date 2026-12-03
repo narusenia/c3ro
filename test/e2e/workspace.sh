@@ -103,4 +103,11 @@ cd "$work"
 (cd top && "$c3ro" -q add "file://$work/leaf@v1" && "$c3ro" -q workspace init) || fail "workspace init"
 grep -q '"workspace"' top/c3ro.json && grep -q '"leaf"' top/c3ro.json || fail "init lost something: $(cat top/c3ro.json)"
 (cd top && "$c3ro" -q build) || fail "root package build after init"
+# the root package builds as one of the members; a listed path without project.json fails
+(cd top && "$c3ro" -q new libs/x --kind source-lib) || fail "member of a root package"
+out=$(cd top && "$c3ro" build 2>&1) || fail "build root package and member: $out"
+echo "$out" | grep -q '2 members' && echo "$out" | grep -q 'Compiling   top' && echo "$out" | grep -q 'Compiling   x' || fail "root package not built with its member: $out"
+sed -i.bak 's|"libs/x"|"libs/x", "nope"|' top/c3ro.json && rm top/c3ro.json.bak
+out=$(cd top && "$c3ro" build 2>&1) && fail "a member without project.json was accepted"
+echo "$out" | grep -q 'member "nope" has no project.json' || fail "missing member message: $out"
 echo "workspace e2e ok"
