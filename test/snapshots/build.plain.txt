@@ -1,0 +1,7 @@
+
+  C3RO v0.1.0  build • O0
+
+  ➜  Compiling   demo (O0)
+
+  ready in 0.00s
+  ➜  output: build/demo

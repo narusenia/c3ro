@@ -40,7 +40,7 @@ mise run test:examples
 '''
 
 [tasks."test:e2e"]
-description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path, git and registry dependencies, transitive resolution, Lua recipes, progress and prompts in a terminal)"
+description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path, git and registry dependencies, transitive resolution, Lua recipes, progress and prompts in a terminal, output snapshots)"
 depends = ["build"]
 run = """
 set -eu
@@ -51,6 +51,7 @@ bash test/e2e/transitive.sh build/c3ro
 bash test/e2e/recipes.sh build/c3ro
 bash test/e2e/tty.sh build/c3ro
 bash test/e2e/prompts.sh build/c3ro
+bash test/e2e/snapshots.sh build/c3ro
 """
 
 [tasks."test:examples"]

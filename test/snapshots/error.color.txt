@@ -1,0 +1,17 @@
+
+  [1;32mC3RO[0m v0.1.0  [2mbuild • O0[0m
+
+[32m  ➜  [0mResolving   [1m1 dep[0m
+[32m  ✓  [0mutil        [2m../util[0m
+[32m  ➜  [0mCompiling   [1mdemo[0m[2m (O0)[0m
+
+  [1;30;41m ERROR [0m [36msrc/main.c3:4:10[0m
+  You cannot cast 'String' to 'int'.
+
+[2m    3 │ [0m{
+[2m    4 │ [0m    int x = "text";
+[2m      │ [0m            [31m^^^^^^
+[0m[2m    5 │ [0m}
+[31m
+  ➜  [0m[31mfailed in 0.00s
+[0m

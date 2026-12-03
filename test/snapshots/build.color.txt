@@ -1,0 +1,7 @@
+
+  [1;32mC3RO[0m v0.1.0  [2mbuild • O0[0m
+
+[32m  ➜  [0mCompiling   [1mdemo[0m[2m (O0)[0m
+[32m
+  ready in [0m[1;32m0.00s
+[0m[2m  ➜  output: [0m[36mbuild/demo[0m

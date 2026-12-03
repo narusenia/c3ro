@@ -1,0 +1,9 @@
+
+  C3RO v0.1.0  new • exe
+
+  ✓  Created demo (exe)
+
+  ╭─ Next steps ─╮
+  │ cd demo      │
+  │ c3ro run     │
+  ╰──────────────╯

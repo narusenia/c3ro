@@ -1,0 +1,7 @@
+
+  C3RO v0.1.0  add • ../util
+
+  ➜  Resolving   1 dep
+  ✓  util        ../util
+  ✓  project.json updated
+  ✓  c3ro.json updated

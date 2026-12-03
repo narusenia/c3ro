@@ -1,0 +1,10 @@
+
+  [1;32mC3RO[0m v0.1.0  [2mnew • exe[0m
+
+[32m  ✓  [0mCreated demo (exe)
+
+  [2m╭─ Next steps ─╮
+[0m  [2m│ [0mcd demo     [2m │
+[0m  [2m│ [0mc3ro run    [2m │
+[0m  [2m╰──────────────╯
+[0m

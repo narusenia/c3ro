@@ -1,0 +1,16 @@
+
+  C3RO v0.1.0  build • O0
+
+  ➜  Resolving   1 dep
+  ✓  util        ../util
+  ➜  Compiling   demo (O0)
+
+  [ERROR] src/main.c3:4:10
+  You cannot cast 'String' to 'int'.
+
+    3 │ {
+    4 │     int x = "text";
+      │             ^^^^^^
+    5 │ }
+
+  ➜  failed in 0.00s

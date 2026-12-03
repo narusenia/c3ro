@@ -1,0 +1,7 @@
+
+  [1;32mC3RO[0m v0.1.0  [2madd • ../util[0m
+
+[32m  ➜  [0mResolving   [1m1 dep[0m
+[32m  ✓  [0mutil        [2m../util[0m
+[32m  ✓  [0mproject.json updated
+[32m  ✓  [0mc3ro.json updated
