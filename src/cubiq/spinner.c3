@@ -70,7 +70,7 @@ fn void Spinner.draw(&self, String frame) @private => @pool()
 }
 
 <* Erase what the spinner drew; the cursor ends at the start of its first line. *>
-fn void Spinner.clear(&self) @private
+fn void Spinner.clear(&self)
 {
 	for (int i = 1; i < self.lines; i++) self.term.print("\r\e[2K\e[1A");
 	self.term.print("\r\e[2K");
