@@ -37,12 +37,11 @@ fn String? tcross_cc(Project* p, Manifest* m, String target)
 	}
 	String wrapper = string::tformat("%s/.c3ro/cc/%s%s", p.root, target, env::WIN32 ? ".cmd" : "");
 	path::mkdir(path::tnew(wrapper.path_tdirname()!)!, true)!;
-	if (env::WIN32)
-	{
+	$if env::WIN32:
 		file::save(wrapper, string::tformat("@echo off\r\n%s %%*\r\n", command))!;
-		return wrapper;
-	}
-	file::save(wrapper, string::tformat("#!/bin/sh\nexec %s \"$@\"\n", command))!;
-	file::chmod(wrapper, (FilePermission)0o755)!;
+	$else
+		file::save(wrapper, string::tformat("#!/bin/sh\nexec %s \"$@\"\n", command))!;
+		file::chmod(wrapper, (FilePermission)0o755)!;
+	$endif
 	return wrapper;
 }

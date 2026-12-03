@@ -33,12 +33,11 @@ fn void? rename(String from, String to) => @pool()
 fn String? tcache_dir()
 {
 	if (try d = env::tget_var("C3RO_CACHE")) if (d.len) return tslashes(d);
-	if (env::WIN32)
-	{
-		String local = env::tget_var("LOCALAPPDATA")!;
-		return tslashes(local).tconcat("/c3ro");
-	}
+	$if env::WIN32:
+		return tslashes(env::tget_var("LOCALAPPDATA")!).tconcat("/c3ro");
+	$else
 	if (try x = env::tget_var("XDG_CACHE_HOME")) if (x.len) return x.tconcat("/c3ro");
 	String home = env::tget_var("HOME")!;
 	return home.tconcat("/.cache/c3ro");
+	$endif
 }

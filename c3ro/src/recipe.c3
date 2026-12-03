@@ -303,7 +303,7 @@ fn Match[]? tglob(String pattern)
 	if (!file::is_dir(dir)) return out.array_view();
 	foreach (f : path::ls(tmem, path::tnew(dir)!, true, false, "", true)!)
 	{
-		String rel = (String)f;
+		String rel = sys::tslashes((String)f);
 		if (match_segments(segs[first..], rel.tsplit("/"))) out.push({ base.len ? string::tformat("%s/%s", base, rel) : rel, rel });
 	}
 	quicksort(out.array_view(), fn int(Match a, Match b) => a.path.compare_to(b.path));
