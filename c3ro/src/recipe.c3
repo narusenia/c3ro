@@ -161,7 +161,7 @@ fn void set_api(lua::State* l, String source_dir, String out_dir, String target,
 	lua::push_string(l, dash < target.len ? target[dash + 1..] : "");
 	lua::set_field(l, -2, "arch");
 	lua::set_field(l, -2, "target");
-	lua::push_string(l, cc.len ? cc : "cc");
+	lua::push_string(l, cc.len ? cc : env::WIN32 ? "cl" : "cc"); // MSVC on Windows, as c3c uses (ADR-0014)
 	lua::set_field(l, -2, "cc");
 	lua::push_cclosure(l, &l_run);
 	lua::set_field(l, -2, "run");

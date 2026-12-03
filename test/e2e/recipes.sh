@@ -35,11 +35,20 @@ local out = c3ro.out_dir
 local log = io.open(c3ro.env.RUNLOG, "a"); log:write("cmath\n"); log:close()
 assert(c3ro.fs.exists("csrc/triple.c"), "relative paths start at the source directory")
 assert(#c3ro.fs.glob(c3ro.source_dir .. "/c3/*.c3") == 1)
-assert(c3ro.target.os == "macos" or c3ro.target.os == "linux")
+assert(c3ro.target.os == "macos" or c3ro.target.os == "linux" or c3ro.target.os == "windows")
 c3ro.fs.mkdir(out .. "/obj")
-c3ro.run(c3ro.cc, { "-c", "csrc/triple.c", "-o", out .. "/obj/triple.o" })
-c3ro.run("ar", { "rcs", out .. "/libcmath.a", out .. "/obj/triple.o" })
-return { provides = "cmath", sources = { "c3/**" }, linked_libs = { out .. "/libcmath.a" }, link = { "cmath" } }
+local lib
+if c3ro.target.os == "windows" then
+  -- c3ro.cc is MSVC's cl there
+  c3ro.run(c3ro.cc, { "/nologo", "/c", "csrc/triple.c", "/Fo" .. out .. "/obj/triple.obj" })
+  lib = out .. "/cmath.lib"
+  c3ro.run("lib", { "/nologo", "/OUT:" .. lib, out .. "/obj/triple.obj" })
+else
+  c3ro.run(c3ro.cc, { "-c", "csrc/triple.c", "-o", out .. "/obj/triple.o" })
+  lib = out .. "/libcmath.a"
+  c3ro.run("ar", { "rcs", lib, out .. "/obj/triple.o" })
+end
+return { provides = "cmath", sources = { "c3/**" }, linked_libs = { lib }, link = { "cmath" } }
 EOF
 
 "$c3ro" -q new app --vcs none
@@ -88,7 +97,7 @@ out=$("$c3ro" add "file:///${work#/}/cmath" --build other/broken.lua 2>&1) && fa
 echo "$out" | grep -q 'other/broken.lua:1: from other' || fail "build path not used: $out"
 
 # failures name the recipe and show the command's output
-printf 'c3ro.run("cc", { "-c", "missing.c" })\nreturn { provides = "cmath" }\n' > recipes/cmath.lua
+printf 'c3ro.run(c3ro.cc, { "-c", "missing.c" })\nreturn { provides = "cmath" }\n' > recipes/cmath.lua
 out=$("$c3ro" add "file:///${work#/}/cmath" 2>&1) && fail "failing command accepted"
 echo "$out" | grep -q 'recipes/cmath.lua:1:' || fail "error without the recipe path: $out"
 echo "$out" | grep -q 'missing.c' || fail "error without the command output: $out"

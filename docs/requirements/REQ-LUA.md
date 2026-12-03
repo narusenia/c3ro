@@ -79,7 +79,7 @@ API:
 
 - `c3ro.run(cmd, args)`: run without a shell; stdout and stderr are captured and shown in the progress line; a non-zero exit stops the recipe with an error that names the recipe line and shows the output
 - `c3ro.fs.copy(from, to)` (a file, or a directory with its contents; into `to` when it is a directory), `c3ro.fs.mkdir` (with parents), `c3ro.fs.glob` (a sorted list of files), `c3ro.fs.exists`
-- `c3ro.source_dir` (the checkout), `c3ro.out_dir` (an empty scratch directory), `c3ro.target` (`os`: `macos` / `linux`, `arch`: `aarch64` / `x64`; the build's target, REQ-CLI-005), `c3ro.cc` (the C compiler for that target, `cc` on the host), `c3ro.env` (environment variables)
+- `c3ro.source_dir` (the checkout), `c3ro.out_dir` (an empty scratch directory), `c3ro.target` (`os`: `macos` / `linux` / `windows`, `arch`: `aarch64` / `x64`; the build's target, REQ-CLI-005), `c3ro.cc` (the C compiler for that target, `cc` on the host; MSVC's `cl` on Windows, which recipes call from a Visual Studio developer environment), `c3ro.env` (environment variables)
 - The recipe runs with `source_dir` as the current directory, so relative paths (in `c3ro.*`, `io`, `os` and the result) start there
 - Globs: `*` and `?` match within one path segment, a `**` segment matches any number of them; a path without wildcards names a file, or a directory meaning everything in it
 
