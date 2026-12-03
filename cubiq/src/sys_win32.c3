@@ -73,10 +73,14 @@ fn void restore(Saved* saved)
 	(void)win32::setConsoleCP((Win32_CODEPAGE)saved.input_cp);
 }
 
-<* One byte from stdin, or -1 at the end. *>
+<*
+ One byte from stdin, or -1 at the end. Read with ReadFile, not the C runtime: its text mode holds a
+ lone `\r` (Enter) back while it looks for a `\n`, so Enter seemed to need two presses.
+*>
 fn int read_byte()
 {
 	char c;
-	if (libc::_read(0, &c, 1) != 1) return -1;
+	Win32_DWORD n;
+	if (!win32::readFile(win32::getStdHandle(win32::STD_INPUT_HANDLE), &c, 1, &n, null) || n != 1) return -1;
 	return c;
 }
