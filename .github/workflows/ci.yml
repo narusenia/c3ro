@@ -15,4 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+      # cross builds to linux-aarch64 in the workspace test (REQ-CLI-005)
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
       - run: mise run test

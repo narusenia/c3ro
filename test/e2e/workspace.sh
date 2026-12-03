@@ -54,6 +54,19 @@ echo "$out" | grep -q '3 members' || fail "header: $out"
 [ "$(echo "$out" | grep -n 'Compiling   core' | cut -d: -f1)" -lt "$(echo "$out" | grep -n 'Compiling   cli' | cut -d: -f1)" ] || fail "order: $out"
 echo "$out" | grep -q 'apps/cli/build/cli' || fail "output path: $out"
 [ "$("$c3ro" -q run)" = "11" ] || fail "run at the root"
+# a cross build from the root: every member for the target, with the root's .c3ro/cc
+cross=""
+if [ "$(uname)" = Darwin ]; then
+	[ "$(uname -m)" = arm64 ] && cross=macos-x64 want=x86_64 || cross=macos-aarch64 want=arm64
+elif [ "$(uname -m)" = x86_64 ] && command -v aarch64-linux-gnu-gcc >/dev/null; then
+	cross=linux-aarch64 want=aarch64
+fi
+if [ -n "$cross" ]; then
+	"$c3ro" -q build --target "$cross" || fail "cross build of the workspace"
+	file "apps/cli/build/$cross/cli" | grep -q "$want" || fail "cross output: $(file "apps/cli/build/$cross/cli")"
+	[ -e ".c3ro/cc/$cross" ] || fail "no compiler wrapper at the root"
+	[ "$("$c3ro" -q run)" = "11" ] || fail "native run after a cross build"
+fi
 out=$(cd apps/cli && "$c3ro" build 2>&1) || fail "build in a member: $out"
 echo "$out" | grep -q 'Compiling   core' && fail "a member build built core: $out"
 out=$(cd apps/cli && "$c3ro" build -p core 2>&1) || fail "-p core: $out"
