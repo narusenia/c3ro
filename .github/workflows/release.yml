@@ -1,0 +1,90 @@
+name: release
+
+# REQ-OPS-004: c3ro cross-builds itself (`c3ro build --target`) for four targets. A tag `v*` publishes a
+# GitHub Release; a push that changes this file only builds and checks the archives.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths: [".github/workflows/release.yml"] # not evaluated for tags
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            targets: macos-aarch64 macos-x64
+          - runner: ubuntu-latest
+            targets: linux-x64 linux-aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+      - run: mise run build
+      - name: Cross-build and pack
+        run: |
+          set -eu
+          version=$(build/c3ro --version | awk '{print $2}')
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match c3ro $version"; exit 1
+          fi
+          mkdir -p dist
+          for target in ${{ matrix.targets }}; do
+            build/c3ro build c3ro-release --target "$target"
+            os=${target%%-*}; arch=${target#*-}
+            [ "$arch" = x64 ] && arch=x86_64
+            dir="c3ro-v$version-$os-$arch"
+            mkdir -p "dist/$dir"
+            cp "build/$target/c3ro-release" "dist/$dir/c3ro"
+            cp README.md LICENSE* "dist/$dir/" 2>/dev/null || true
+            tar -C dist -czf "dist/$dir.tar.gz" "$dir"
+          done
+          ls -l dist/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ runner.os }}
+          path: dist/*.tar.gz
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, asset: macos-aarch64 }
+          - { runner: macos-15-intel, asset: macos-x86_64 }
+          - { runner: ubuntu-latest, asset: linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, asset: linux-aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+      - name: Run the binary
+        run: |
+          set -eu
+          tar -xzf c3ro-v*-${{ matrix.asset }}.tar.gz
+          bin=$(ls -d c3ro-v*-${{ matrix.asset }})/c3ro
+          "$bin" --version
+          "$bin" new hello --vcs none
+          test -f hello/project.json
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" c3ro-v*.tar.gz --repo "${GITHUB_REPOSITORY}" --title "${GITHUB_REF_NAME}" --generate-notes
