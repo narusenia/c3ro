@@ -2,7 +2,8 @@
 local src, out = c3ro.source_dir, c3ro.out_dir
 c3ro.run("cmake", { "-S", src, "-B", out .. "/b", "-DCMAKE_BUILD_TYPE=Release",
   "-DBUILD_EXAMPLES=OFF", "-DCUSTOMIZE_BUILD=OFF", "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0" })
-c3ro.run("cmake", { "--build", out .. "/b", "--parallel" })
+-- Visual Studio generators build several configurations; --config picks Release (ignored by make)
+c3ro.run("cmake", { "--build", out .. "/b", "--parallel", "--config", "Release" })
 c3ro.run("curl", { "-fsSL", "-o", out .. "/raylib.c3i",
   "https://raw.githubusercontent.com/c3lang/vendor/main/libraries/raylib55.c3l/raylib.c3i" })
 
@@ -17,8 +18,12 @@ if not (c3ro.target.os == "macos" and c3ro.target.arch == "aarch64") then
 end
 
 local link = { "raylib" }
+local lib = out .. "/b/raylib/libraylib.a"
 if c3ro.target.os == "macos" then
   for _, f in ipairs({ "Cocoa", "OpenGL", "CoreVideo", "IOKit" }) do link[#link + 1] = f .. ".framework" end
+elseif c3ro.target.os == "windows" then
+  lib = out .. "/b/raylib/Release/raylib.lib"
+  for _, l in ipairs({ "opengl32", "gdi32", "winmm", "user32", "shell32" }) do link[#link + 1] = l end
 else
   link[#link + 1] = "m"
 end
@@ -26,6 +31,6 @@ return {
   provides = "raylib",
   version = "5.5",
   sources = { out .. "/raylib.c3i" },
-  linked_libs = { out .. "/b/raylib/libraylib.a" },
+  linked_libs = { lib },
   link = link,
 }
