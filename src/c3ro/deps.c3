@@ -1,7 +1,7 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
 import std::io, std::thread, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
-import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys;
+import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys, c3ro::workspace;
 
 excuse DEP_FAILED;
 
@@ -322,6 +322,7 @@ struct Node
 	String commit; // heap: what it resolved to
 	String recipe; // heap: sha256 of the recipe that built it, or ""
 	sz parent;     // index in Resolver.nodes; -1: asked for by c3ro.json
+	String owner;  // the package whose c3ro.json led here: "(root)" or a member's name; borrowed
 	int depth;
 	bool repeat;   // the name was requested before; not resolved again
 	bool conflict; // ... with a different request
@@ -336,6 +337,7 @@ struct Resolver
 	SyncMode mode;
 	String only;
 	String adopt;
+	String owner;  // the package being visited (REQ-WS-002); borrowed
 	List{Node} nodes;
 	bool conflict;
 }
@@ -497,15 +499,17 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 			d.free();
 			d = self.m.override(req.name)!!.copy();
 		}
-		else if (d.source == PATH && !d.location.starts_with("/") && depth > 0)
+		else if (d.source == PATH && !d.location.starts_with("/") && (depth > 0 || base != self.p.root))
 		{
+			// the same directory gets the same location wherever it was asked for: relative to the root inside it
 			String abs = (String)path::tnew(string::tformat("%s/%s", base, d.location))!!;
+			String loc = workspace::inside(abs, self.p.root) ? workspace::trelative(self.p.root, abs) : abs;
 			d.location.free(mem);
-			d.location = abs.copy(mem);
+			d.location = loc.copy(mem);
 		}
 		sz first = -1;
 		foreach (i, n : self.nodes) if (first < 0 && !n.repeat && n.dep.name == d.name) first = i;
-		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0 });
+		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0, .owner = self.owner });
 		sz me = self.nodes.len() - 1;
 		if (first >= 0)
 		{
@@ -547,9 +551,19 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		n.recipe = j.recipe.copy(mem);
 		if (depth == 0 && !j.overridden)
 		{
-			// the library's own name, the default branch: c3ro.json is saved with them
+			// the library's own name, the default branch: c3ro.json is saved with them, a path as it was written
+			String loc = j.req.location.copy(mem);
 			j.req.free();
 			*j.req = n.dep.copy();
+			if (j.req.source == PATH)
+			{
+				j.req.location.free(mem);
+				j.req.location = loc;
+			}
+			else
+			{
+				loc.free(mem);
+			}
 		}
 		ui.task_ok(labels[k], j.detail);
 	}
@@ -561,7 +575,7 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		{
 			foreach (i, n : self.nodes)
 			{
-				if (i != j.node && n.depth == 0 && n.dep.name == self.nodes[j.node].dep.name)
+				if (i != j.node && n.depth == 0 && n.owner == self.owner && n.dep.name == self.nodes[j.node].dep.name)
 				{
 					ui.error(string::tformat("'%s' is already a dependency; remove it first", n.dep.name));
 					return false;
@@ -634,11 +648,19 @@ fn String Resolver.tby(&self, String name)
 	foreach (n : self.nodes)
 	{
 		if (n.dep.name != name) continue;
-		String who = n.parent < 0 ? "(root)" : self.nodes[n.parent].dep.name;
+		String who = n.parent < 0 ? n.owner : self.nodes[n.parent].dep.name;
 		if (!by.contains(who)) by.push(who);
 	}
 	quicksort(by.array_view(), fn int(String a, String b) => a.compare_to(b));
 	return string::tjoin(by.array_view(), ",");
+}
+
+<* A package whose dependencies are resolved: the project, or a workspace member (REQ-WS-002). *>
+struct Pkg
+{
+	String name;  // "(root)" for the project or the workspace's root package, else the member's name
+	String dir;   // absolute
+	Manifest* m;
 }
 
 <*
@@ -646,7 +668,16 @@ fn String Resolver.tby(&self, String name)
  project.json are written only when every dependency succeeds. `adopt` names a dependency (just added)
  that takes its library's own name.
 *>
-fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only = "", String adopt = "") => @pool()
+fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only = "", String adopt = "")
+{
+	return sync_all(app, p, m, { { "(root)", p.root, m } }, mode, only, adopt, 0);
+}
+
+<*
+ `sync_deps` for several packages that share `p.root`'s c3ro.lock and .c3ro/: a workspace. `settings` is the
+ root's c3ro.json (overrides). `adopt` applies to the package at index `adopt_pkg`.
+*>
+fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode mode, String only, String adopt, sz adopt_pkg) => @pool()
 {
 	Lock l;
 	defer l.free();
@@ -656,20 +687,26 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 		return false;
 	}
 	String deps_dir = string::tformat("%s/%s", p.root, DEPS_DIR);
-	if (mode == FROZEN && m.deps.len() == 0 && !file::is_dir(deps_dir)) return true;
-	if (mode == FROZEN && !l.satisfies(m))
+	sz direct;
+	foreach (pkg : pkgs) direct += pkg.m.deps.len();
+	if (mode == FROZEN && direct == 0 && !file::is_dir(deps_dir)) return true;
+	if (mode == FROZEN)
 	{
-		app.ui.error("c3ro.lock does not match c3ro.json");
-		app.ui.hint("run `c3ro fetch`");
-		return false;
+		foreach (pkg : pkgs)
+		{
+			if (l.satisfies(pkg.m, settings)) continue;
+			app.ui.error("c3ro.lock does not match c3ro.json");
+			app.ui.hint("run `c3ro fetch`");
+			return false;
+		}
 	}
 	if (catch path::mkdir(path::tnew(deps_dir)!!, true))
 	{
 		app.ui.error(string::tformat("cannot create %s", deps_dir));
 		return false;
 	}
-	if (m.deps.len()) app.ui.step("Resolving", string::tformat("%d %s", m.deps.len(), m.deps.len() == 1 ? "dep" : "deps"));
-	Resolver r = { .app = app, .p = p, .m = m, .lock = &l, .mode = mode, .only = only, .adopt = adopt };
+	if (direct) app.ui.step("Resolving", string::tformat("%d %s", direct, direct == 1 ? "dep" : "deps"));
+	Resolver r = { .app = app, .p = p, .m = settings, .lock = &l, .mode = mode, .only = only };
 	r.nodes.init(mem);
 	defer r.free();
 	if (catch recipe::init())
@@ -678,10 +715,15 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 		return false;
 	}
 	defer recipe::destroy();
-	List{Dep*} roots;
-	roots.tinit();
-	foreach (&d : m.deps) roots.push(d);
-	if (!r.visit(roots.array_view(), -1, 0, p.root)) return false;
+	foreach (i, pkg : pkgs)
+	{
+		r.owner = pkg.name;
+		r.adopt = i == adopt_pkg ? adopt : "";
+		List{Dep*} roots;
+		roots.tinit();
+		foreach (&d : pkg.m.deps) roots.push(d);
+		if (!r.visit(roots.array_view(), -1, 0, pkg.dir)) return false;
+	}
 	if (r.conflict)
 	{
 		r.print_conflicts();
@@ -712,7 +754,28 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 			}
 		}
 	}
-	return update_project_json(app, p, names.array_view());
+	foreach (pkg : pkgs)
+	{
+		if (!file::is_file(pkg.dir.tconcat("/project.json"))) continue;
+		List{String} own;
+		own.tinit();
+		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name) r.reach(n.dep.name, &own);
+		quicksort(own.array_view(), fn int(String a, String b) => a.compare_to(b));
+		if (!update_project_json(app, pkg.dir, p.root, own.array_view())) return false;
+	}
+	return true;
+}
+
+<* `name` and every name it leads to, once each. *>
+fn void Resolver.reach(&self, String name, List{String}* out)
+{
+	if (out.contains(name)) return;
+	out.push(name);
+	foreach (i, n : self.nodes)
+	{
+		if (n.repeat || n.dep.name != name) continue;
+		foreach (c : self.nodes) if (c.parent == (sz)i) self.reach(c.dep.name, out);
+	}
 }
 
 <* Remove links in .c3ro/deps for libraries not in `names`. *>
@@ -731,9 +794,9 @@ fn void prune_links(String deps_dir, String[] names) @local
 }
 
 <* REQ-DEP-006: `.c3ro/deps` in dependency-search-paths, all names in dependencies. *>
-fn bool update_project_json(App* app, Project* p, String[] names) @local
+fn bool update_project_json(App* app, String dir, String root, String[] names) @local
 {
-	String file_path = p.root.tconcat("/project.json");
+	String file_path = dir.tconcat("/project.json");
 	String text = (String)(file::load_temp(file_path) ?? "");
 	Object*? o = json::tparse(text);
 	if (catch o)
@@ -747,7 +810,10 @@ fn bool update_project_json(App* app, Project* p, String[] names) @local
 	{
 		for (sz i = 0; i < paths.get_len(); i++) search.push(paths.get_string_at(i) ?? "");
 	}
-	if (!search.contains(DEPS_DIR)) search.push(DEPS_DIR);
+	// a workspace member uses the root's .c3ro/deps instead of its own (REQ-WS-002)
+	String deps = dir == root ? DEPS_DIR : string::tformat("%s/%s", workspace::trelative(dir, root), DEPS_DIR);
+	if (dir != root) while (try i = search.index_of(DEPS_DIR)) search.remove_at(i);
+	if (!search.contains(deps)) search.push(deps);
 	String? first = projedit::tset(text, "dependency-search-paths", jsonw::tarray(search.array_view()));
 	String? edited = projedit::tset(first ?? text, "dependencies", jsonw::tarray(names));
 	if (!@ok(first) || !@ok(edited))
@@ -762,6 +828,6 @@ fn bool update_project_json(App* app, Project* p, String[] names) @local
 		app.ui.error("cannot write project.json");
 		return false;
 	}
-	app.ui.ok("project.json updated");
+	app.ui.ok(dir == root ? "project.json updated" : string::tformat("%s/project.json updated", workspace::trelative(root, dir)));
 	return true;
 }

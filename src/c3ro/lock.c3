@@ -82,10 +82,14 @@ fn void Lock.retain(&self, String[] names)
 	}
 }
 
-<* True when every direct dependency of `m` (after overrides) has a matching entry. Transitive ones are checked while resolving. *>
-fn bool Lock.satisfies(&self, Manifest* m)
+<*
+ True when every direct dependency of `m` (after the overrides of `settings`, else of `m`) has a matching
+ entry. Transitive ones are checked while resolving.
+*>
+fn bool Lock.satisfies(&self, Manifest* m, Manifest* settings = null)
 {
-	foreach (&d : m.deps) if (!@ok(self.find(m.override(d.name) ?? d))) return false;
+	Manifest* o = settings ?: m;
+	foreach (&d : m.deps) if (!@ok(self.find(o.override(d.name) ?? d))) return false;
 	return true;
 }
 

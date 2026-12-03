@@ -119,7 +119,7 @@ fn void? fail(String why) @local
 	return BAD_WORKSPACE~;
 }
 
-fn void Workspace.add(&self, String dir) @local
+fn void Workspace.add(&self, String dir)
 {
 	foreach (mb : self.members) if (mb.dir == dir) return;
 	String rel = dir == self.root ? "" : dir[self.root.len + 1..];
