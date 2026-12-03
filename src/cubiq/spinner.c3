@@ -35,17 +35,22 @@ fn void Spinner.start(&self, Term* term, String text, String indent = "  ", Styl
 fn int spin(void* arg) @private
 {
 	Spinner* s = arg;
-	for (int frame = 0; ; frame++)
+	// only the main thread gets a temp allocator by itself; draw uses @pool
+	@pool_init(mem, 4096)
 	{
-		bool stop;
-		s.lock.@in_lock()
+		for (int frame = 0; ; frame++)
 		{
-			stop = s.stopping;
-			if (!stop) s.draw(FRAMES[frame % FRAMES.len]);
-		};
-		if (stop) return 0;
-		thread::sleep_ms(80);
-	}
+			bool stop;
+			s.lock.@in_lock()
+			{
+				stop = s.stopping;
+				if (!stop) s.draw(FRAMES[frame % FRAMES.len]);
+			};
+			if (stop) break;
+			thread::sleep_ms(80);
+		}
+	};
+	return 0;
 }
 
 fn void Spinner.draw(&self, String frame) @private => @pool()
