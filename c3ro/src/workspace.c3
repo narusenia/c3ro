@@ -162,7 +162,7 @@ fn void? find_members(Workspace* ws) @local
 		}
 		Match[]? found = recipe::tglob(string::tformat("%s/%s/project.json", ws.root, p));
 		if (catch found) return fail(string::tformat("cannot read the directories of member \"%s\"", pat));
-		foreach (f : found) ws.add(f.path.path_tdirname()!!);
+		foreach (f : found) ws.add(sys::tslashes(f.path.path_tdirname()!!));
 	}
 	quicksort(ws.members.array_view(), fn int(Member a, Member b) => a.rel.compare_to(b.rel));
 	foreach (i, a : ws.members)
