@@ -261,7 +261,7 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 			provides = registry_name(d.location);
 			*detail = string::tformat("%s  %s", commit[:7], pinned.len ? "cached" : manifest::registry_version(d.location));
 		case PATH:
-			dir = d.location.starts_with("/") ? d.location : string::tformat("%s/%s", p.root, d.location);
+			dir = sys::is_abs(d.location) ? d.location : string::tformat("%s/%s", p.root, d.location);
 			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is not a directory", dir))~;
 			*detail = d.location;
 		case GIT:
@@ -499,7 +499,7 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 			d.free();
 			d = self.m.override(req.name)!!.copy();
 		}
-		else if (d.source == PATH && !d.location.starts_with("/") && (depth > 0 || base != self.p.root))
+		else if (d.source == PATH && !sys::is_abs(d.location) && (depth > 0 || base != self.p.root))
 		{
 			String loc = tpath_location(base, d.location, self.p.root);
 			d.location.free(mem);
@@ -659,7 +659,7 @@ fn String Resolver.tby(&self, String name)
 *>
 fn String tpath_location(String base, String loc, String root)
 {
-	String abs = (String)path::tnew(string::tformat("%s/%s", base, loc))!!;
+	String abs = sys::tnormal(string::tformat("%s/%s", base, loc))!!;
 	return workspace::inside(abs, root) ? workspace::trelative(root, abs) : abs;
 }
 
@@ -710,7 +710,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 				foreach (&d : pkg.m.deps)
 				{
 					Dep req = *(settings.override(d.name) ?? d);
-					if (req.source == PATH && !req.location.starts_with("/") && !@ok(settings.override(d.name))) req.location = tpath_location(pkg.dir, req.location, p.root);
+					if (req.source == PATH && !sys::is_abs(req.location) && !@ok(settings.override(d.name))) req.location = tpath_location(pkg.dir, req.location, p.root);
 					if (!@ok(l.find(&req))) ok = false;
 				}
 			}

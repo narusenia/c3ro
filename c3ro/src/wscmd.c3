@@ -1,7 +1,7 @@
 <* `workspace init`, `workspace add`, and members made by `new` and `init` (REQ-WS-004). *>
 module c3ro;
 import std::io, std::io::file, std::io::path;
-import c3ro::ui, c3ro::manifest, c3ro::toolchain, c3ro::workspace;
+import c3ro::ui, c3ro::manifest, c3ro::toolchain, c3ro::workspace, c3ro::sys;
 
 <* List the package in `dir` (absolute) in the members of the workspace at `root`, unless a pattern names it already. *>
 fn bool register_member(App* app, String root, String dir)
@@ -76,7 +76,7 @@ fn int cmd_workspace_add(App* app, String dir)
 		app.ui.hint("make one with `c3ro workspace init` in the repository's top directory");
 		return 1;
 	}
-	String abs = (String)path::tnew(dir.starts_with("/") ? dir : string::tformat("%s/%s", cwd, dir))!!;
+	String abs = sys::tnormal(sys::is_abs(dir) ? dir : string::tformat("%s/%s", cwd, dir))!!;
 	if (!file::is_file(abs.tconcat("/project.json")))
 	{
 		app.ui.error(string::tformat("%s has no project.json", dir));

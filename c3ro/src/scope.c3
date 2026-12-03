@@ -1,7 +1,7 @@
 <* What a command works on: a standalone project, or the members of a workspace (REQ-WS-002, REQ-WS-003). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::sort, std::collections::list;
-import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::workspace;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::workspace, c3ro::sys;
 
 struct Scope
 {
@@ -213,8 +213,8 @@ fn bool Scope.depends_on(&self, sz i, sz k)
 	foreach (d : self.manifests[i].deps)
 	{
 		if (d.source != PATH) continue;
-		String dir = d.location.starts_with("/") ? d.location : string::tformat("%s/%s", self.projects[i].root, d.location);
-		if ((String)(path::tnew(dir) ?? dir) == self.projects[k].root) return true;
+		String dir = sys::is_abs(d.location) ? d.location : string::tformat("%s/%s", self.projects[i].root, d.location);
+		if ((sys::tnormal(dir) ?? dir) == self.projects[k].root) return true;
 	}
 	return false;
 }

@@ -5,9 +5,9 @@ import c3ro::project, c3ro::manifest, c3ro::recipe;
 
 <*
  The C compiler for building `target` on this host: the command c3ro.json's "cc" sets for it, else
- `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets. It is
- written into the wrapper script `.c3ro/cc/<target>`, whose path c3c (`--cc`) and recipes (`c3ro.cc`)
- take. "" for the host, or when no compiler is known: c3c then links on its own. Temp memory.
+ `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets (none on
+ Windows, ADR-0014). It is written into the wrapper script `.c3ro/cc/<target>` (`<target>.cmd` on Windows),
+ whose path c3c (`--cc`) and recipes (`c3ro.cc`) take. "" for the host, or when no compiler is known: c3c then links on its own. Temp memory.
 *>
 fn String? tcross_cc(Project* p, Manifest* m, String target)
 {
@@ -35,8 +35,13 @@ fn String? tcross_cc(Project* p, Manifest* m, String target)
 			return "";
 		}
 	}
-	String wrapper = string::tformat("%s/.c3ro/cc/%s", p.root, target);
+	String wrapper = string::tformat("%s/.c3ro/cc/%s%s", p.root, target, env::WIN32 ? ".cmd" : "");
 	path::mkdir(path::tnew(wrapper.path_tdirname()!)!, true)!;
+	if (env::WIN32)
+	{
+		file::save(wrapper, string::tformat("@echo off\r\n%s %%*\r\n", command))!;
+		return wrapper;
+	}
 	file::save(wrapper, string::tformat("#!/bin/sh\nexec %s \"$@\"\n", command))!;
 	file::chmod(wrapper, (FilePermission)0o755)!;
 	return wrapper;

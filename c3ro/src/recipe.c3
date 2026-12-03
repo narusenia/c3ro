@@ -20,7 +20,7 @@ fn String? tfind(String root, String base, String name, String build, String dep
 	*from_dep = false;
 	if (build.len)
 	{
-		String f = build.starts_with("/") ? build : string::tformat("%s/%s", base, build);
+		String f = sys::is_abs(build) ? build : string::tformat("%s/%s", base, build);
 		if (!file::is_file(f))
 		{
 			last_error = string::tformat("recipe %s not found", f);
@@ -70,8 +70,8 @@ fn String? tsha256_dir(String dir)
 	return hex::tencode(digest[..]);
 }
 
-<* c3c's name of the host target: "macos-aarch64", "linux-x64". *>
-fn String target_os() => env::DARWIN ? "macos" : env::LINUX ? "linux" : "unknown";
+<* c3c's name of the host target: "macos-aarch64", "linux-x64", "windows-x64". *>
+fn String target_os() => env::DARWIN ? "macos" : env::LINUX ? "linux" : env::WIN32 ? "windows" : "unknown";
 fn String target_arch() => env::AARCH64 ? "aarch64" : env::X86_64 ? "x64" : "unknown";
 fn String ttarget() => string::tformat("%s-%s", target_os(), target_arch());
 

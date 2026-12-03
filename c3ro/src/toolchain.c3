@@ -39,7 +39,7 @@ fn int? run_lines(String[] argv, LineFn on_line, void* ctx)
 			}
 			else
 			{
-				on_line(ctx, line);
+				on_line(ctx, line.trim_right("\r"));
 			}
 		};
 		if (done) break;

@@ -1,7 +1,7 @@
 <* Workspaces: one root, several member packages, one dependency resolution (REQ-WS-001, ADR-0012). *>
 module c3ro::workspace;
 import std::io, std::io::file, std::io::path, std::encoding::json, std::collections::object, std::collections::list;
-import std::sort, c3ro::manifest, c3ro::recipe;
+import std::sort, c3ro::manifest, c3ro::recipe, c3ro::sys;
 
 excuse BAD_WORKSPACE;
 
@@ -152,7 +152,7 @@ fn void? find_members(Workspace* ws) @local
 	foreach (pat : ws.m.members)
 	{
 		String p = tclean(pat);
-		if (p.starts_with("..") || pat.starts_with("/")) return fail(string::tformat("member \"%s\" is outside the workspace", pat));
+		if (p.starts_with("..") || sys::is_abs(pat)) return fail(string::tformat("member \"%s\" is outside the workspace", pat));
 		if (!has_wildcard(p))
 		{
 			String dir = p.len ? string::tformat("%s/%s", ws.root, p) : ws.root;

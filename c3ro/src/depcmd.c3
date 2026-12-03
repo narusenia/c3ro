@@ -2,7 +2,7 @@
 module c3ro;
 import std::io, std::io::file, std::io::path, std::math;
 import std::collections::list;
-import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain, c3ro::workspace;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain, c3ro::workspace, c3ro::sys;
 
 struct AddOptions
 {
@@ -23,7 +23,7 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 	Dep d;
 	String loc = spec;
 	bool is_git = spec.starts_with("github:") || spec.contains("://") || spec.starts_with("git@");
-	if (spec.starts_with("./") || spec.starts_with("../") || spec.starts_with("/") || spec == "." || spec == "..")
+	if (spec.starts_with("./") || spec.starts_with("../") || sys::is_abs(spec) || spec == "." || spec == "..")
 	{
 		d.source = PATH;
 	}
@@ -104,10 +104,10 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 		app.ui.hint("use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version (see `c3ro info ns/name`); at most one of --tag, --rev, --branch");
 		return 2;
 	}
-	if (d.source == PATH && !d.location.starts_with("/"))
+	if (d.source == PATH && !sys::is_abs(d.location))
 	{
 		// paths are relative to c3ro.json; the user typed one relative to the current directory
-		String abs = (String)path::tnew(string::tformat("%s/%s", path::tcwd()!!, d.location))!!;
+		String abs = sys::tnormal(string::tformat("%s/%s", sys::tcwd()!!, d.location))!!;
 		// a path typed relative stays relative, so the project (or workspace) can move
 		String loc = workspace::trelative(dir, abs);
 		d.location.free(mem);
@@ -203,7 +203,7 @@ fn int cmd_registry(App* app, String command, String arg) => @pool()
 	List{String} argv;
 	argv.tinit();
 	argv.push(toolchain::tc3c());
-	if (try cwd = path::tcwd())
+	if (try cwd = sys::tcwd())
 	{
 		// REQ-WS-002: in a workspace, the root's fetch-url
 		if (try ws_root = workspace::tfind_root(cwd))

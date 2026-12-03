@@ -1,7 +1,7 @@
 <* `build`, `run`, `test`, `clean` (REQ-CLI-002). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::time::clock, std::collections::list;
-import c3ro::ui, c3ro::diag, c3ro::project, c3ro::toolchain, c3ro::manifest;
+import c3ro::ui, c3ro::diag, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::sys;
 
 struct App
 {
@@ -137,7 +137,7 @@ fn void c3c_missing(App* app)
 <* The current directory, or an error message when it cannot be read (for example after it was deleted). *>
 fn String? current_dir(App* app)
 {
-	String? cwd = path::tcwd();
+	String? cwd = sys::tcwd();
 	if (catch err = cwd)
 	{
 		app.ui.error(string::tformat("cannot read the current directory (%s)", err));
@@ -411,6 +411,11 @@ fn int cmd_clean(App* app, bool deps)
 		String dot = s.root().root.tconcat("/.c3ro");
 		if (file::is_dir(dot))
 		{
+			// links first: on Windows a junction could lead rmtree into what it points to
+			if (try links = path::ls(tmem, path::tnew(dot.tconcat("/deps"))!!))
+			{
+				foreach (l : links) (void)sys::remove_link(string::tformat("%s/deps/%s", dot, (String)l));
+			}
 			if (catch err = path::rmtree(path::tnew(dot)!!))
 			{
 				app.ui.error(string::tformat("cannot remove .c3ro (%s)", err));
@@ -440,7 +445,7 @@ fn int cmd_clean(App* app, bool deps)
 
 fn bool safe_output_dir(String out)
 {
-	if (out.len == 0 || out.starts_with("/") || out.starts_with("~")) return false;
+	if (out.len == 0 || sys::is_abs(out) || out.starts_with("~")) return false;
 	foreach (part : out.tsplit("/"))
 	{
 		if (part == "" || part == "." || part == "..") return false;

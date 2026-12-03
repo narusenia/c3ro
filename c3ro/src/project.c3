@@ -1,6 +1,6 @@
 <* The project around the current directory: project.json (c3c) and c3ro.json (c3ro). *>
 module c3ro::project;
-import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, c3ro::recipe;
+import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, c3ro::recipe, c3ro::sys;
 
 excuse NO_PROJECT, BAD_PROJECT_JSON, BAD_C3RO_JSON;
 
@@ -74,7 +74,12 @@ fn Project? load(String root)
 }
 
 <* Path of an executable target's binary, relative to the root. Temp memory. *>
-fn String Project.tbinary(&self, String target) => self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, target) : string::tformat("%s/%s", self.output, target);
+fn String Project.tbinary(&self, String target)
+{
+	// ADR-0014: executables for Windows end in .exe
+	String file = sys::texe(target, self.ttarget().starts_with("windows") ? "windows" : "");
+	return self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, file) : string::tformat("%s/%s", self.output, file);
+}
 
 <* `file` (relative to the project) as shown to the user: relative to the workspace root in a workspace. Temp memory. *>
 fn String Project.tshown(&self, String file) => self.rel.len ? string::tformat("%s/%s", self.rel, file) : file;

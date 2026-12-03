@@ -1,7 +1,7 @@
 <* `new` and `init` (REQ-CLI-001). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::os::process, std::collections::list;
-import cubiq, c3ro::ui, c3ro::toolchain, c3ro::manifest, c3ro::workspace;
+import cubiq, c3ro::ui, c3ro::toolchain, c3ro::manifest, c3ro::workspace, c3ro::sys;
 
 struct NewOptions
 {
@@ -96,7 +96,7 @@ fn int create_in_place(App* app, String dir, String name, NewOptions opts, bool 
 {
 	String? cwd = current_dir(app);
 	if (catch cwd) return 1;
-	String abs = dir == "." ? cwd : (String)path::tnew(string::tformat("%s/%s", cwd, dir))!!;
+	String abs = dir == "." ? cwd : sys::tnormal(string::tformat("%s/%s", cwd, dir))!!;
 	String root = tworkspace_around(cwd);
 	if (root.len && !workspace::inside(abs, root)) root = "";
 	if (root.len) root = root.tcopy();
