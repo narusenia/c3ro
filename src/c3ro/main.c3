@@ -133,11 +133,7 @@ fn int main(String[] args)
 	switch (cmd)
 	{
 		case "new":
-			if (!arg.len)
-			{
-				app.ui.error("missing project name: c3ro new <name>");
-				return 2;
-			}
+			if (!arg.len) return cmd_new_interactive(&app, new_opts);
 			return cmd_new(&app, arg, new_opts);
 		case "init": return cmd_init(&app, new_opts);
 		case "build": return cmd_build(&app, arg);

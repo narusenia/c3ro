@@ -1,7 +1,7 @@
 <* `new` and `init` (REQ-CLI-001). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::os::process, std::collections::list;
-import c3ro::ui, c3ro::toolchain;
+import cubiq, c3ro::ui, c3ro::toolchain;
 
 struct NewOptions
 {
@@ -34,8 +34,47 @@ fn String tfill(String tpl, String name, String kind)
 	return tpl.treplace("{{name}}", name).treplace("{{type}}", target_type(kind)).treplace("{{test_target}}", test_target);
 }
 
+const String[*] KINDS = { "exe", "static-lib", "dynamic-lib", "source-lib" };
+
+<* `c3ro new` without a name: ask for the name, the kind and git (REQ-UI-005). *>
+fn int cmd_new_interactive(App* app, NewOptions opts)
+{
+	Term* t = &app.ui.term;
+	if (!t.tty || !io::stdin().isatty())
+	{
+		app.ui.error("missing project name: c3ro new <name>");
+		app.ui.hint("questions need a terminal; give the name instead: c3ro new <name> [--kind ...] [--vcs ...]");
+		return 2;
+	}
+	app.ui.header("new", "questions");
+	String name;
+	defer name.free(mem);
+	while (!name.len)
+	{
+		String? answer = t.text("Project name", "hello");
+		if (catch answer) return 130;
+		if (valid_name(answer))
+		{
+			name = answer;
+			break;
+		}
+		answer.free(mem);
+		app.ui.hint("use lower case letters, digits and '_', starting with a letter (at most 31)");
+	}
+	sz initial;
+	foreach (i, k : KINDS) if (k == opts.kind) initial = i;
+	sz kind = t.select("Kind", &KINDS, initial) ?? -1;
+	if (kind < 0) return 130;
+	opts.kind = KINDS[kind];
+	bool? git = t.confirm("Initialize a git repository?", opts.git);
+	if (catch git) return 130;
+	opts.git = git;
+	t.print("\n");
+	return cmd_new(app, name, opts, false);
+}
+
 <* `c3ro new <name>`: a new directory. *>
-fn int cmd_new(App* app, String name, NewOptions opts)
+fn int cmd_new(App* app, String name, NewOptions opts, bool header = true)
 {
 	if (!check_new_args(app, name, opts)) return 1;
 	if (file::exists(name))
@@ -47,7 +86,7 @@ fn int cmd_new(App* app, String name, NewOptions opts)
 			return 1;
 		}
 	}
-	return create(app, name, name, opts, true);
+	return create(app, name, name, opts, true, header);
 }
 
 <* `c3ro init`: the current directory, named after it. *>
@@ -93,9 +132,9 @@ fn bool check_new_args(App* app, String name, NewOptions opts) @local
 	}
 }
 
-fn int create(App* app, String dir, String name, NewOptions opts, bool fresh) @local
+fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bool header = true) @local
 {
-	app.ui.header("new", opts.kind);
+	if (header) app.ui.header("new", opts.kind);
 	String c3c_version = toolchain::version() ?? "";
 	defer if (c3c_version.len) c3c_version.free(mem);
 	if (!c3c_version.len)
@@ -148,7 +187,8 @@ fn int create(App* app, String dir, String name, NewOptions opts, bool fresh) @l
 	if (app.ui.normal())
 	{
 		app.ui.term.print("\n");
-		app.ui.output("next", fresh ? string::tformat("cd %s && c3ro %s", name, exe ? "run" : "test") : (exe ? "c3ro run" : "c3ro test"));
+		String run = exe ? "c3ro run" : "c3ro test";
+		app.ui.term.box("Next steps", fresh ? { string::tformat("cd %s", name), run } : { run }, ui::dim());
 	}
 	return 0;
 }
