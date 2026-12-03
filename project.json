@@ -7,7 +7,8 @@
   "cflags": "-DLUA_USE_POSIX -w",
   "output": "build",
   "targets": {
-    "c3ro": { "type": "executable" }
+    "c3ro": { "type": "executable" },
+    "c3ro-release": { "type": "executable", "opt": "O2" }
   },
   "opt": "O0"
 }
