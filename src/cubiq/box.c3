@@ -11,11 +11,11 @@ import std::math, std::collections::list;
 fn void Term.box(&self, String title, String[] paragraphs, Style border = {}, String indent = "  ") => @pool()
 {
 	int room = math::max(self.width() - display_width(indent) - 4, 10);
-	title = truncate(title, room - 1);
+	title = truncate(title, room - 2);
 	List{String} lines;
 	lines.tinit();
 	foreach (p : paragraphs) lines.push_all(twrap(p, room));
-	int inner = title.len ? display_width(title) + 1 : 0;
+	int inner = title.len ? display_width(title) + 2 : 0;
 	foreach (l : lines) inner = math::max(inner, display_width(l));
 	DString top = dstring::temp();
 	top.append("╭─");
