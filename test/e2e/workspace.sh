@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# End-to-end checks of workspaces (REQ-WS-001 to 004): members, one lock at the root, commands by place.
+# Usage: test/e2e/workspace.sh <path to c3ro>
+set -eu
+c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export C3RO_CACHE="$work/cache"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+unset NO_COLOR FORCE_COLOR
+fail() { echo "FAIL: $*"; exit 1; }
+cd "$work"
+
+# leaf: a git library; v1 returns 1, v2 returns 2
+"$c3ro" -q new leaf --kind source-lib --vcs none
+printf 'module leaf;\nfn int version() => 1;\n' > leaf/src/leaf.c3
+printf '.c3ro/\nbuild/\n' > leaf/.gitignore
+(cd leaf && git init -q -b main && git add -A && git commit -qm v1 && git tag v1)
+(cd leaf && sed -i.bak 's/=> 1/=> 2/' src/leaf.c3 && rm src/leaf.c3.bak && git commit -qam v2 && git tag v2)
+
+# REQ-WS-004: a virtual root, then members created inside it
+"$c3ro" -q new repo --kind workspace --vcs none || fail "new --kind workspace"
+grep -q '"workspace": { "members": \[ \] }' repo/c3ro.json || fail "root c3ro.json: $(cat repo/c3ro.json)"
+grep -qx '/.c3ro/' repo/.gitignore || fail "root .gitignore"
+cd repo
+"$c3ro" -q new libs/core --kind source-lib || fail "new libs/core"
+grep -q '"members": \[ "libs/core" \]' c3ro.json || fail "member not listed: $(cat c3ro.json)"
+[ ! -d libs/core/.git ] || fail "git init inside a workspace"
+printf 'module core;\nimport leaf;\nfn int version() => leaf::version() * 10;\nfn int add(int a, int b) => a + b;\n' > libs/core/src/core.c3
+(cd libs/core && "$c3ro" -q add "file://$work/leaf@v1") || fail "add leaf to core"
+[ -f c3ro.lock ] && [ -d .c3ro/deps ] || fail "lock and .c3ro/ not at the root"
+[ ! -e libs/core/c3ro.lock ] && [ ! -e libs/core/.c3ro ] || fail "lock or .c3ro/ in the member"
+grep -q '"dependency-search-paths": \[ "../../.c3ro/deps" \]' libs/core/project.json || fail "core search path: $(cat libs/core/project.json)"
+
+# a glob covers new members
+sed -i.bak 's|"libs/core"|"libs/*"|' c3ro.json && rm c3ro.json.bak
+"$c3ro" -q new libs/util --kind source-lib || fail "new libs/util"
+grep -q '"members": \[ "libs/\*" \]' c3ro.json || fail "a glob member was listed again: $(cat c3ro.json)"
+
+# REQ-WS-002: a member uses another through a path dependency; one leaf for both
+"$c3ro" -q new apps/cli || fail "new apps/cli"
+printf 'module cli;\nimport std::io, core, leaf;\nfn int add(int a, int b) => a + b;\nfn int main(String[] args)\n{\n\tio::printfn("%%d", core::version() + leaf::version());\n\treturn 0;\n}\n' > apps/cli/src/main.c3
+(cd apps/cli && "$c3ro" -q add ../../libs/core && "$c3ro" -q add "file://$work/leaf@v1") || fail "add to cli"
+grep -q '"core": { "path": "../../libs/core" }' apps/cli/c3ro.json || fail "member path: $(cat apps/cli/c3ro.json)"
+grep -q '"name": "leaf".*"requested-by": \[ "cli", "core" \]' c3ro.lock || fail "lock leaf: $(cat c3ro.lock)"
+grep -q '"name": "core", "source": "path", "location": "libs/core"' c3ro.lock || fail "lock core: $(cat c3ro.lock)"
+grep -q '"dependencies": \[ "core", "leaf" \]' apps/cli/project.json || fail "cli dependencies: $(cat apps/cli/project.json)"
+grep -q '"dependencies": \[ "leaf" \]' libs/core/project.json || fail "core dependencies: $(cat libs/core/project.json)"
+
+# REQ-WS-003: the root builds every member, dependencies first; a member builds itself
+out=$("$c3ro" build 2>&1) || fail "build at the root: $out"
+echo "$out" | grep -q '3 members' || fail "header: $out"
+[ "$(echo "$out" | grep -n 'Compiling   core' | cut -d: -f1)" -lt "$(echo "$out" | grep -n 'Compiling   cli' | cut -d: -f1)" ] || fail "order: $out"
+echo "$out" | grep -q 'apps/cli/build/cli' || fail "output path: $out"
+[ "$("$c3ro" -q run)" = "11" ] || fail "run at the root"
+out=$(cd apps/cli && "$c3ro" build 2>&1) || fail "build in a member: $out"
+echo "$out" | grep -q 'Compiling   core' && fail "a member build built core: $out"
+out=$(cd apps/cli && "$c3ro" build -p core 2>&1) || fail "-p core: $out"
+echo "$out" | grep -q 'Compiling   cli' && fail "-p core built cli: $out"
+out=$(cd apps/cli && "$c3ro" build --workspace 2>&1) || fail "--workspace: $out"
+echo "$out" | grep -q 'Compiling   util' || fail "--workspace skipped util: $out"
+out=$("$c3ro" build -p nope 2>&1) && fail "-p of an unknown member"
+echo "$out" | grep -q 'members: cli, core, util' || fail "unknown member hint: $out"
+
+# add needs a package; a different request across members is a conflict
+out=$("$c3ro" add "file://$work/leaf@v2" 2>&1) && fail "add at a virtual root"
+echo "$out" | grep -q 'choose a member with -p' || fail "virtual root hint: $out"
+before=$(cat c3ro.lock libs/util/c3ro.json | cksum)
+out=$(cd libs/util && "$c3ro" add "file://$work/leaf@v2" 2>&1) && fail "conflict between members accepted"
+echo "$out" | grep -q 'different requests for leaf' || fail "no conflict tree: $out"
+[ "$(cat c3ro.lock libs/util/c3ro.json | cksum)" = "$before" ] || fail "a conflict changed files"
+
+# settings in a member are ignored with a warning
+sed -i.bak "s|^}\$|,\"overrides\": { \"leaf\": { \"git\": \"file://$work/leaf\", \"tag\": \"v2\" } }, \"c3c\": \"0.0.1\" }|" libs/util/c3ro.json && rm libs/util/c3ro.json.bak
+out=$("$c3ro" build -p util 2>&1) || fail "build with member settings: $out"
+echo "$out" | grep -q 'libs/util/c3ro.json: overrides, c3c ignored' || fail "no warning for member settings: $out"
+
+# test stops at the first failing member
+printf 'module cli_test @test;\nfn void fails()\n{\n\tassert(false);\n}\n' > apps/cli/test/cli_test.c3
+out=$("$c3ro" test 2>&1) && fail "a failing member test passed"
+echo "$out" | grep -q 'Testing   util' && fail "test went on after a failure: $out"
+rm apps/cli/test/cli_test.c3
+
+# REQ-WS-001: a package inside the root but not a member stays standalone
+(cd "$work" && "$c3ro" -q new demo --vcs none) && mv "$work/demo" examples-demo
+(cd examples-demo && "$c3ro" -q build) || fail "standalone package inside the root"
+grep -q 'examples-demo' c3ro.json && fail "standalone package was listed"
+
+# REQ-WS-004: workspace add of a standalone package with its own lock
+(cd "$work" && "$c3ro" -q new old --vcs none && cd old && "$c3ro" -q add "file://$work/leaf@v1") || fail "setup old"
+mv "$work/old" apps/old
+out=$("$c3ro" workspace add apps/old 2>&1) || fail "workspace add: $out"
+grep -q '"apps/old"' c3ro.json || fail "apps/old not listed: $(cat c3ro.json)"
+grep -q '"dependency-search-paths": \[ "../../.c3ro/deps" \]' apps/old/project.json || fail "old search path: $(cat apps/old/project.json)"
+echo "$out" | grep -q 'can be deleted' || fail "no warning for the old lock: $out"
+out=$("$c3ro" run 2>&1) && fail "run with two executables"
+echo "$out" | grep -q 'cli/cli, old/old' || fail "run candidates: $out"
+
+# workspace init keeps the dependencies of an existing c3ro.json
+cd "$work"
+"$c3ro" -q new top --vcs none
+(cd top && "$c3ro" -q add "file://$work/leaf@v1" && "$c3ro" -q workspace init) || fail "workspace init"
+grep -q '"workspace"' top/c3ro.json && grep -q '"leaf"' top/c3ro.json || fail "init lost something: $(cat top/c3ro.json)"
+(cd top && "$c3ro" -q build) || fail "root package build after init"
+echo "workspace e2e ok"
