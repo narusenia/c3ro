@@ -54,7 +54,7 @@ Styles: bold, dim, italic, underline, inverse; foreground and background colors.
 ### Description
 
 - Spinner: one line with a message; on completion it is replaced by `✓` or `✗` and a final message
-- Multi-line progress: one line per task (parallel fetches, recipes), redrawn in place
+- Multi-line progress: one line per task (parallel fetches, recipes), redrawn in place. Done: a dim second line under the spinner with the latest output line of a running recipe command. Not yet: one line per task, since fetches still run one after another
 - Without a TTY each task prints one line when it ends, no redraw
 
 ### Acceptance criteria

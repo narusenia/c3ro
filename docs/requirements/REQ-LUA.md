@@ -10,12 +10,12 @@
 
 ### Description
 
-The Lua 5.4 C sources (MIT) are vendored in `vendor/lua/` and compiled into c3ro through `c-sources` (ADR-0005). C3 calls the Lua C API with `extern fn`. Users need no Lua installation. The standard Lua libraries `io` and `os` are available; `c3ro.*` is preferred for portability.
+The Lua 5.4 C sources (MIT; 5.4.9, see `vendor/lua/README.md`) are vendored in `vendor/lua/` and compiled into c3ro through `c-sources` (ADR-0005). C3 calls the Lua C API with `extern fn`. Users need no Lua installation. The standard Lua libraries `io` and `os` are available; `c3ro.*` is preferred for portability.
 
 ### Acceptance criteria
 
-- [ ] c3ro builds on macOS and Linux with no Lua on the system
-- [ ] `c3ro --version` shows the embedded Lua version
+- [x] c3ro builds on macOS and Linux with no Lua on the system
+- [x] `c3ro --version` shows the embedded Lua version
 
 ### Dependencies
 
@@ -33,7 +33,7 @@ The Lua 5.4 C sources (MIT) are vendored in `vendor/lua/` and compiled into c3ro
 
 For a git (or path) dependency, the recipe is chosen in this order (ADR-0006):
 
-1. `build` in the consumer's `c3ro.json` entry (any path)
+1. `build` in the consumer's `c3ro.json` entry (any path, relative to that `c3ro.json`)
 2. `recipes/<name>.lua` in the consumer's project
 3. `c3ro.build.lua` at the root of the dependency
 
@@ -41,8 +41,8 @@ No recipe means the dependency must already be a library (REQ-DEP-003). Registry
 
 ### Acceptance criteria
 
-- [ ] Each of the three locations is found, and a higher one wins over a lower one
-- [ ] `c3ro add --build recipes/x.lua` writes `build` only when the path differs from the default of step 2
+- [x] Each of the three locations is found, and a higher one wins over a lower one
+- [x] `c3ro add --build recipes/x.lua` writes `build` only when the path differs from the default of step 2
 
 ### Dependencies
 
@@ -61,33 +61,37 @@ No recipe means the dependency must already be a library (REQ-DEP-003). Registry
 A recipe builds the material and returns a table describing the library. c3ro assembles the `.c3l` (`manifest.json`, sources, `linked-libs/<target>/`) from that table.
 
 ```lua
--- recipes/raylib.lua
-local src = c3ro.source_dir
-local out = c3ro.out_dir
-c3ro.run("cmake", {"-S", src, "-B", out .. "/b", "-DCMAKE_BUILD_TYPE=Release"})
-c3ro.run("cmake", {"--build", out .. "/b"})
+-- recipes/raylib.lua (shortened from examples/raylib)
+local src, out = c3ro.source_dir, c3ro.out_dir
+c3ro.run("cmake", { "-S", src, "-B", out .. "/b", "-DCMAKE_BUILD_TYPE=Release" })
+c3ro.run("cmake", { "--build", out .. "/b" })
+c3ro.run("curl", { "-fsSL", "-o", out .. "/raylib.c3i", "https://raw.githubusercontent.com/c3lang/vendor/main/libraries/raylib55.c3l/raylib.c3i" })
 
 return {
   provides = "raylib",
-  sources = { src .. "/c3/**" },
+  sources = { out .. "/raylib.c3i" },
   linked_libs = { out .. "/b/raylib/libraylib.a" },
-  link = { "raylib" },
+  link = { "raylib", "Cocoa.framework", "OpenGL.framework", "CoreVideo.framework", "IOKit.framework" }, -- macOS
 }
 ```
 
 API:
 
-- `c3ro.run(cmd, args)`: run without a shell; stdout and stderr are captured and shown in the progress line; a non-zero exit stops the recipe with an error
-- `c3ro.fs.copy`, `c3ro.fs.mkdir`, `c3ro.fs.glob`, `c3ro.fs.exists`
-- `c3ro.source_dir`, `c3ro.out_dir`, `c3ro.target` (`os`, `arch`), `c3ro.env`
+- `c3ro.run(cmd, args)`: run without a shell; stdout and stderr are captured and shown in the progress line; a non-zero exit stops the recipe with an error that names the recipe line and shows the output
+- `c3ro.fs.copy(from, to)` (a file, or a directory with its contents; into `to` when it is a directory), `c3ro.fs.mkdir` (with parents), `c3ro.fs.glob` (a sorted list of files), `c3ro.fs.exists`
+- `c3ro.source_dir` (the checkout), `c3ro.out_dir` (an empty scratch directory), `c3ro.target` (`os`: `macos` / `linux`, `arch`: `aarch64` / `x64`), `c3ro.env` (environment variables)
+- The recipe runs with `source_dir` as the current directory, so relative paths (in `c3ro.*`, `io`, `os` and the result) start there
+- Globs: `*` and `?` match within one path segment, a `**` segment matches any number of them; a path without wildcards names a file, or a directory meaning everything in it
 
-Result keys: `provides` (required), `sources`, `c_sources`, `linked_libs`, `link`, `version`. Unknown keys are an error.
+Result keys: `provides` (required), `sources`, `c_sources`, `linked_libs`, `link`, `version`. Unknown keys are an error. Each pattern in `sources`, `c_sources` and `linked_libs` must match a file.
+
+The library is `<provides>.c3l/` with `src/` (sources, kept relative to the pattern's directory part), `csrc/` (C sources, compiled by c3c with `csrc` as include directory), `linked-libs/<os>-<arch>/` (binaries; `linklib-dir`), and a `manifest.json` whose `targets.<os>-<arch>.linked-libraries` is `link`. A `link` entry may be `Name.framework` on macOS.
 
 ### Acceptance criteria
 
-- [ ] A fixture recipe that compiles one C file with `cc` produces a usable `.c3l`
-- [ ] A failing command shows its output and the recipe path
-- [ ] A missing `provides` is rejected
+- [x] A fixture recipe that compiles one C file with `cc` produces a usable `.c3l`
+- [x] A failing command shows its output and the recipe path
+- [x] A missing `provides` is rejected
 
 ### Dependencies
 
@@ -106,11 +110,13 @@ Result keys: `provides` (required), `sources`, `c_sources`, `linked_libs`, `link
 - A recipe runs when its dependency is fetched, not on every build. It runs again only when the dependency's commit or the recipe's sha256 changes (both are in the lock file)
 - Recipes are not sandboxed (like cargo build scripts). Before the first run of a recipe from a dependency (location 3 of REQ-LUA-002), c3ro prints which script it runs
 - Each recipe runs in a fresh Lua state
+- The built library is kept in `<cache>/built/<url>-<commit>-<recipe sha256>/` (git) or `.c3ro/built/<name>-<recipe sha256>/` (path; rebuilt only when the recipe changes, not the dependency's files). The lock file records the sha256 as `recipe`
+- `build`, `run` and `test` fail when the recipe no longer matches the lock file and ask for `c3ro fetch`
 
 ### Acceptance criteria
 
-- [ ] A second `c3ro build` does not run the recipe
-- [ ] Editing the recipe makes the next fetch run it again
+- [x] A second `c3ro build` does not run the recipe
+- [x] Editing the recipe makes the next fetch run it again
 
 ### Dependencies
 

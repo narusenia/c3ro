@@ -126,7 +126,7 @@ c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with 
 
 ### Description
 
-A flat list, one entry per library (ADR-0004): name, source kind and location, the request (`tag:v1`, `branch:main`, ...), the resolved `commit` (git) or `sha256` (registry), and `requested-by` (`(root)` for `c3ro.json`, else the names of the dependencies that asked, sorted). The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small. Added later: the recipe's sha256 (M4). For git the commit is the integrity anchor, so the produced `.c3l` is not hashed.
+A flat list, one entry per library (ADR-0004): name, source kind and location, the request (`tag:v1`, `branch:main`, ...), the resolved `commit` (git) or `sha256` (registry), and `requested-by` (`(root)` for `c3ro.json`, else the names of the dependencies that asked, sorted). The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small. `recipe`: the sha256 of the Lua recipe that built the library, when one did (REQ-LUA-004). For git the commit is the integrity anchor, so the produced `.c3l` is not hashed.
 
 `build`, `run`, `test` and `fetch` use the lock file as is. Only `add`, `remove` and `update` change it. A lock file that does not match `c3ro.json` is updated by `fetch` and reported.
 
