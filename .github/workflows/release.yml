@@ -18,7 +18,13 @@ jobs:
             targets: macos-aarch64 macos-x64
           - runner: ubuntu-latest
             targets: linux-x64 linux-aarch64
+          # MSVC's libraries exist only on Windows, so its archive is built there (ADR-0014)
+          - runner: windows-latest
+            targets: windows-x64
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -39,15 +45,22 @@ jobs:
             [ "$arch" = x64 ] && arch=x86_64
             dir="c3ro-v$version-$os-$arch"
             mkdir -p "dist/$dir"
-            cp "c3ro/build/$target/c3ro-release" "dist/$dir/c3ro"
             cp README.md LICENSE* "dist/$dir/" 2>/dev/null || true
-            tar -C dist -czf "dist/$dir.tar.gz" "$dir"
+            if [ "$os" = windows ]; then
+              cp "c3ro/build/$target/c3ro-release.exe" "dist/$dir/c3ro.exe"
+              (cd dist && 7z a -bso0 "$dir.zip" "$dir")
+            else
+              cp "c3ro/build/$target/c3ro-release" "dist/$dir/c3ro"
+              tar -C dist -czf "dist/$dir.tar.gz" "$dir"
+            fi
           done
-          ls -l dist/*.tar.gz
+          ls -l dist/*.tar.gz dist/*.zip 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ runner.os }}
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
 
   check:
     needs: build
@@ -59,7 +72,11 @@ jobs:
           - { runner: macos-15-intel, asset: macos-x86_64 }
           - { runner: ubuntu-latest, asset: linux-x86_64 }
           - { runner: ubuntu-24.04-arm, asset: linux-aarch64 }
+          - { runner: windows-latest, asset: windows-x86_64 }
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -68,7 +85,7 @@ jobs:
       - name: Run the binary
         run: |
           set -eu
-          tar -xzf c3ro-v*-${{ matrix.asset }}.tar.gz
+          if [ -f c3ro-v*-${{ matrix.asset }}.zip ]; then unzip -q c3ro-v*-${{ matrix.asset }}.zip; else tar -xzf c3ro-v*-${{ matrix.asset }}.tar.gz; fi
           bin=$(ls -d c3ro-v*-${{ matrix.asset }})/c3ro
           "$bin" --version
           "$bin" new hello --vcs none
@@ -87,4 +104,24 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" c3ro-v*.tar.gz --repo "${GITHUB_REPOSITORY}" --title "${GITHUB_REF_NAME}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" c3ro-v*.tar.gz c3ro-v*.zip --repo "${GITHUB_REPOSITORY}" --title "${GITHUB_REF_NAME}" --generate-notes
+
+  # the published release installs through mise on every platform (REQ-OPS-004)
+  install:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: jdx/mise-action@v2
+        with:
+          install: false
+      - run: |
+          set -eu
+          mise use -g "github:NaruseNia/c3ro@${GITHUB_REF_NAME#v}"
+          mise exec -- c3ro --version
