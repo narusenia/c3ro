@@ -1,7 +1,7 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
 import std::io, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
-import cubiq, c3ro::ui, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys;
+import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys;
 
 excuse DEP_FAILED;
 
@@ -184,8 +184,52 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	return lib;
 }
 
-<* Bring one dependency into `.c3ro/deps`. Returns the commit (git), the sha256 (registry) or "". `adopt`: take the library's own name. *>
-fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String* detail, String* src) @local
+<* `file` relative to the project root when inside it. Temp memory. *>
+fn String tshown(Project* p, String file) @local => file.starts_with(p.root.tconcat("/")) ? file[p.root.len + 1..] : file;
+
+<*
+ REQ-LUA-002, REQ-LUA-004: the library a recipe builds from the checkout `dir`, or NOT_FOUND without a
+ recipe. It runs only when nothing was built for this commit and recipe sha256 yet. Sets `sha`.
+*>
+fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String base, String dir, String commit, Spinner* sp, String* sha) @local
+{
+	bool from_dep;
+	String? file = recipe::tfind(p.root, base, d.name, d.build, dir, &from_dep);
+	if (catch err = file)
+	{
+		if (err != NOT_FOUND) return fail_dep(recipe::last_error)~;
+		if (mode == FROZEN && locked && locked.recipe.len) return fail_dep("its recipe is gone since c3ro.lock was written; run `c3ro fetch`")~;
+		return NOT_FOUND~;
+	}
+	String shown = tshown(p, file);
+	*sha = recipe::tsha256(file) ?? fail_dep(string::tformat("cannot read %s", shown))~!;
+	if (mode == FROZEN && locked && locked.recipe != *sha) return fail_dep(string::tformat("%s changed since c3ro.lock was written; run `c3ro fetch`", shown))~;
+	String built;
+	if (d.source == GIT)
+	{
+		String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
+		built = string::tformat("%s/built/%s-%s-%s", cache, tsanitize(d.location), commit[:12], (*sha)[:12]);
+	}
+	else
+	{
+		// shortcut: a path dependency is rebuilt only when its recipe changes, not its files; key on file times when that bites
+		built = string::tformat("%s/.c3ro/built/%s-%s", p.root, tsanitize(d.name), (*sha)[:12]);
+	}
+	if (try lib = recipe::tcached(built)) return lib;
+	if (from_dep)
+	{
+		String notice = string::tformat("  !  running %s from %s (recipes are not sandboxed)\n", shown, d.name);
+		if (sp) sp.print(notice, ui::yellow());
+	}
+	return recipe::run(file, shown, dir, built, sp) ?? fail_dep(string::tformat("recipe %s failed:\n%s", shown, recipe::last_error))~!;
+}
+
+<*
+ Bring one dependency into `.c3ro/deps`. Returns the commit (git), the sha256 (registry) or "". `adopt`:
+ take the library's own name. `base`: where relative paths of the request start. Sets `recipe_sha` when
+ a recipe built it. `sp`: the progress line, null when quiet.
+*>
+fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String base, Spinner* sp, String* detail, String* src, String* recipe_sha) @local
 {
 	String dir;
 	String commit;
@@ -233,7 +277,20 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 			dir = checkout(cache, d.location, mirror, commit)!;
 	}
 	*src = dir;
-	if (d.source != REGISTRY) lib = library_in(dir, &provides)!;
+	if (d.source != REGISTRY)
+	{
+		String? built = recipe_lib(p, d, l.find(d) ?? null, mode, base, dir, commit, sp, recipe_sha);
+		if (catch err = built)
+		{
+			if (err != NOT_FOUND) return err~;
+			lib = library_in(dir, &provides)!;
+		}
+		else
+		{
+			lib = library_in(built, &provides)!;
+			*detail = detail.tconcat("  recipe");
+		}
+	}
 	if (provides != d.name)
 	{
 		if (!adopt) return fail_dep(string::tformat("the library provides '%s', not '%s'; rename the dependency to '%s'", provides, d.name, provides))~;
@@ -249,6 +306,7 @@ struct Node
 {
 	Dep dep;       // heap copy, after overrides
 	String commit; // heap: what it resolved to
+	String recipe; // heap: sha256 of the recipe that built it, or ""
 	sz parent;     // index in Resolver.nodes; -1: asked for by c3ro.json
 	int depth;
 	bool repeat;   // the name was requested before; not resolved again
@@ -274,6 +332,7 @@ fn void Resolver.free(&self) @local
 	{
 		n.dep.free();
 		n.commit.free(mem);
+		n.recipe.free(mem);
 	}
 	self.nodes.free();
 }
@@ -322,8 +381,10 @@ fn bool Resolver.visit(&self, Dep* req, sz parent, int depth, String base) @loca
 	if (ui.normal()) sp.start(&ui.term, label, "  ", ui::green());
 	String detail;
 	String dir;
+	String recipe_sha;
 	Dep* dep = &self.nodes[me].dep;
-	String? commit = materialize(self.p, self.lock, dep, self.mode, self.only, depth == 0 && dep.name == self.adopt, &detail, &dir);
+	String? commit = materialize(self.p, self.lock, dep, self.mode, self.only, depth == 0 && dep.name == self.adopt, base,
+		ui.normal() ? &sp : null, &detail, &dir, &recipe_sha);
 	if (ui.normal()) sp.finish();
 	if (catch commit)
 	{
@@ -332,6 +393,7 @@ fn bool Resolver.visit(&self, Dep* req, sz parent, int depth, String base) @loca
 		return false;
 	}
 	self.nodes[me].commit = commit.copy(mem);
+	self.nodes[me].recipe = recipe_sha.copy(mem);
 	if (depth == 0 && !overridden)
 	{
 		// the library's own name, the default branch: c3ro.json is saved with them
@@ -445,7 +507,7 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 	{
 		if (n.repeat) continue;
 		names.push(n.dep.name);
-		l.set(&n.dep, n.commit, r.tby(n.dep.name));
+		l.set(&n.dep, n.commit, r.tby(n.dep.name), n.recipe);
 	}
 	quicksort(names.array_view(), fn int(String a, String b) => a.compare_to(b));
 	l.retain(names.array_view());
