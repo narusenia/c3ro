@@ -54,13 +54,13 @@ Styles: bold, dim, italic, underline, inverse; foreground and background colors.
 ### Description
 
 - Spinner: one line with a message; on completion it is replaced by `✓` or `✗` and a final message
-- Multi-line progress: one line per task (parallel fetches, recipes), redrawn in place. Done: a dim second line under the spinner with the latest output line of a running recipe command. Not yet: one line per task, since fetches still run one after another
+- Multi-line progress: one line per task (parallel fetches, recipes), redrawn in place; a running recipe command's latest output line is shown dim after its task. Dependencies requested side by side are fetched at once (at most 8, never two for the same location); the final lines come in request order
 - Without a TTY each task prints one line when it ends, no redraw
 
 ### Acceptance criteria
 
-- [ ] Final output in a TTY equals the non-TTY output apart from escape sequences
-- [ ] Output from other code during a spinner does not corrupt the screen
+- [x] Final output in a TTY equals the non-TTY output apart from escape sequences
+- [x] Output from other code during a spinner does not corrupt the screen
 
 ### Dependencies
 

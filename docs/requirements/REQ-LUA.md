@@ -109,8 +109,8 @@ The library is `<provides>.c3l/` with `src/` (sources, kept relative to the patt
 
 - A recipe runs when its dependency is fetched, not on every build. It runs again only when the dependency's commit or the recipe's sha256 changes (both are in the lock file)
 - Recipes are not sandboxed (like cargo build scripts). Before the first run of a recipe from a dependency (location 3 of REQ-LUA-002), c3ro prints which script it runs
-- Each recipe runs in a fresh Lua state
-- The built library is kept in `<cache>/built/<url>-<commit>-<recipe sha256>/` (git) or `.c3ro/built/<name>-<recipe sha256>/` (path; rebuilt only when the recipe changes, not the dependency's files). The lock file records the sha256 as `recipe`
+- Each recipe runs in a fresh Lua state; recipes run one at a time, also while dependencies are fetched in parallel
+- The built library is kept in `<cache>/built/<url>-<commit>-<recipe sha256>/` (git) or `.c3ro/built/<name>-<files sha256>-<recipe sha256>/` (path; the files' paths and contents, without `.git/` and `.c3ro/`, take the commit's place, so a recipe that writes into its source directory runs on every build). The lock file records the sha256 as `recipe`
 - `build`, `run` and `test` fail when the recipe no longer matches the lock file and ask for `c3ro fetch`
 
 ### Acceptance criteria
