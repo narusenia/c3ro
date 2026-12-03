@@ -47,7 +47,7 @@ fn Key read_key(char* c) @private
  terminal, else PROMPT_NO_TTY. Ctrl-C cancels with PROMPT_CANCELLED. The terminal mode is restored
  in every case.
 *>
-macro void? Term.@raw(&self; @body) @private
+macro void? Term.@raw(&self; @body)
 {
 	if (!self.tty || !sys::is_tty(io::stdin())) return PROMPT_NO_TTY~;
 	sys::Saved saved;
