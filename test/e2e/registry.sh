@@ -31,7 +31,8 @@ if [ "${OS:-}" = Windows_NT ]; then
 	port=$((20000 + RANDOM % 20000))
 	python -m http.server "$port" --bind 127.0.0.1 --directory "$work" >/dev/null 2>&1 &
 	server=$!
-	trap 'kill $server 2>/dev/null; rm -rf "$work"' EXIT
+	# the server may still hold the directory while it stops; a leftover temp directory is harmless
+	trap 'kill $server 2>/dev/null; rm -rf "$work" 2>/dev/null || true' EXIT
 	sleep 3
 	regurl="http://127.0.0.1:$port/reg"
 fi
