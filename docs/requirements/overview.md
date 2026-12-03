@@ -21,12 +21,12 @@ Decisions and their reasons are recorded in `docs/adr/`.
 - cubiq: styles and colors, spinners, multi-line progress, badges and boxes, prompts (`REQ-UI`)
 - c3c version check, tests, distribution (`REQ-OPS`)
 - C3 language version: c3c 0.8.x only
-- Platforms: macOS and Linux
+- Platforms: macOS and Linux; Windows x64 from v0.3 (REQ-OPS-002)
 - Workspaces: several packages in one repository with one lock (`REQ-WS`, after v0.1)
 
 ### Out of scope (v0.1)
 
-Planned for later and tracked in `REQ-FUT` and `docs/implementation/roadmap.md`: Windows, semver ranges, ccu-lsp integration, `publish`, a task runner, `--json` output, external templates, a shared recipe repository, installing c3c, splitting cubiq out.
+Planned for later and tracked in `REQ-FUT` and `docs/implementation/roadmap.md`: semver ranges, ccu-lsp integration, `publish`, a task runner, `--json` output, external templates, a shared recipe repository, installing c3c, splitting cubiq out.
 
 Not planned:
 

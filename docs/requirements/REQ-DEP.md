@@ -200,7 +200,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 
 - Global cache: `$XDG_CACHE_HOME/c3ro` (default `~/.cache/c3ro`), overridable with `C3RO_CACHE`. Holds git clones and built `.c3l` files keyed by sha256, shared between projects
 - Cache layout: `git/<url>` (bare mirrors), `src/<url>-<commit>` (checked-out trees; a source-lib project is built inside it)
-- Project: `.c3ro/deps/<name>.c3l`, a symlink to the library (in the cache, or the path dependency); `.c3ro/` is git-ignored. Symlinks only for now (macOS and Linux); a copy fallback comes with Windows
+- Project: `.c3ro/deps/<name>.c3l`, a symlink to the library (on Windows possibly a junction, hard link or copy, REQ-OPS-002) (in the cache, or the path dependency); `.c3ro/` is git-ignored. Symlinks only for now (macOS and Linux); a copy fallback comes with Windows
 - `c3ro clean` removes c3c's output directory; `c3ro clean --deps` also removes `.c3ro/`. The global cache is never removed implicitly
 
 ### Acceptance criteria

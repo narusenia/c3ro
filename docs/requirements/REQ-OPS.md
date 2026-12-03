@@ -31,15 +31,28 @@ c3ro uses the `c3c` on `PATH` (or `C3C`) and never installs it (ADR-0009). When 
 
 ### Description
 
-v0.1 supports macOS and Linux (arm64 and x86_64). Code that depends on the OS (processes, terminal mode, paths, symlinks) lives in one module so Windows can be added later (ADR-0010, REQ-FUT-003).
+c3ro supports macOS and Linux (arm64 and x86_64) and Windows x64 (from v0.3, ADR-0014). Code that depends on the OS (processes, terminal mode, paths, links) lives in `c3ro/src/sys.c3` and `cubiq/src/sys.c3` (ADR-0010).
+
+On Windows:
+
+- c3c compiles C sources (the vendored Lua, `c-sources` of projects) with MSVC's `cl.exe`, so the Visual Studio Build Tools are needed for those; plain C3 projects need only c3c
+- Links in `.c3ro/deps` are symlinks when Windows allows them (developer mode or administrator), else junctions for directories and hard links for files, else copies
+- The cache is `%LOCALAPPDATA%\c3ro` (`C3RO_CACHE` still wins). Paths are handled with `/` inside c3ro; paths Windows gives with `\` are converted when read
+- The C compiler wrapper of a cross build is a `.cmd` file; there is no default cross compiler, so `--target` needs `"cc"` in c3ro.json
+- Recipes see `c3ro.target.os == "windows"`; `examples/raylib` builds on Windows too
+- Prompts use the console API (raw input with virtual terminal sequences); colors turn on virtual terminal processing
+- Release archives: `c3ro-v<ver>-windows-x86_64.zip` with `c3ro.exe`, built on a Windows runner
 
 ### Acceptance criteria
 
 - [x] CI passes on macOS and Linux
+- [ ] CI passes on Windows x64: unit tests and the end-to-end tests in Git Bash, except the pseudo-terminal tests (tty, prompts)
+- [ ] `examples/raylib` builds on Windows in its workflow
+- [ ] The release has a Windows zip, checked by running it on a Windows runner, and `mise use github:NaruseNia/c3ro` installs it
 
 ### Dependencies
 
-- None
+- REQ-OPS-004
 
 ## REQ-OPS-003: Test strategy
 

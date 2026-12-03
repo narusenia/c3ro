@@ -45,7 +45,6 @@ ccu-lsp already sees dependencies through `project.json` (REQ-DEP-006). Further 
 
 ### Description
 
-- Windows support (ADR-0010)
 - `c3ro publish` to the c3c library registry
 - A task runner (`c3ro x <task>`)
 - `--json` machine-readable output
