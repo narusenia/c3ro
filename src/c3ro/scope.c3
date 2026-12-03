@@ -1,0 +1,226 @@
+<* What a command works on: a standalone project, or the members of a workspace (REQ-WS-002, REQ-WS-003). *>
+module c3ro;
+import std::io, std::io::file, std::io::path, std::sort, std::collections::list;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::workspace;
+
+struct Scope
+{
+	bool in_ws;
+	Workspace ws;              // when in_ws
+	List{Project} projects;    // per package; [0] is the root: the project, or the workspace root (maybe virtual)
+	List{Manifest} manifests;  // per package; [0] holds the settings (overrides, cc, ...)
+	List{Pkg} pkgs;            // per package, for sync_all
+	List{String} names;        // per package: the member's name, for -p and messages
+	sz current;                // the package the command runs in, or -1
+	List{sz} chosen;           // what build, run, test and clean work on, dependencies first
+	List{String} warnings;     // heap; printed after the header
+}
+
+fn void Scope.free(&self)
+{
+	if (self.in_ws) self.ws.free();
+	foreach (&p : self.projects) p.free();
+	self.projects.free();
+	foreach (&m : self.manifests) m.free();
+	self.manifests.free();
+	self.pkgs.free();
+	self.names.free();
+	self.chosen.free();
+	foreach (w : self.warnings) w.free(mem);
+	self.warnings.free();
+}
+
+<* The project that owns c3ro.lock and .c3ro/. *>
+fn Project* Scope.root(&self) => &self.projects[0];
+
+fn void Scope.warn(&self, String text) => self.warnings.push(text.copy(mem));
+
+<* Find the project or workspace around the current directory and what the command works on (`app.member`, `app.all`). *>
+fn bool open_scope(App* app, Scope* s)
+{
+	s.projects.init(mem);
+	s.manifests.init(mem);
+	s.pkgs.init(mem);
+	s.names.init(mem);
+	s.chosen.init(mem);
+	s.warnings.init(mem);
+	s.current = -1;
+	String? cwd = current_dir(app);
+	if (catch cwd) return false;
+	String pkg_root = project::find_root(cwd) ?? "";
+	defer if (pkg_root.len) pkg_root.free(mem);
+	if (try ws_root = workspace::tfind_root(cwd))
+	{
+		Workspace? ws = workspace::load(ws_root);
+		if (catch ws)
+		{
+			app.ui.error(workspace::last_error);
+			return false;
+		}
+		s.ws = ws;
+		s.in_ws = true;
+		if (pkg_root.len && workspace::inside(pkg_root, ws_root) && !@ok(s.ws.at(pkg_root)))
+		{
+			// a package the workspace does not list stays standalone (REQ-WS-001)
+			if (app.ui.verbosity == VERBOSE) app.ui.hint(string::tformat("%s is not a member of the workspace at %s", pkg_root, ws_root));
+			s.ws.free();
+			s.in_ws = false;
+		}
+	}
+	if (!s.in_ws && (app.member.len || app.all))
+	{
+		app.ui.error(string::tformat("%s works inside a workspace only", app.member.len ? "-p" : "--workspace"));
+		return false;
+	}
+	if (!s.in_ws && !pkg_root.len)
+	{
+		app.ui.error("no project.json in this directory or any parent");
+		app.ui.hint("create one with `c3ro new <name>`");
+		return false;
+	}
+	String root = s.in_ws ? s.ws.root : pkg_root;
+	if (!add_package(app, s, root, "", "(root)")) return false;
+	if (s.in_ws)
+	{
+		foreach (&mb : s.ws.members)
+		{
+			if (!mb.rel.len)
+			{
+				s.names[0] = mb.name;
+				continue;
+			}
+			if (!add_package(app, s, mb.dir, mb.rel, mb.name)) return false;
+			check_member(s, &s.manifests[^1], mb);
+		}
+	}
+	foreach (i, &m : s.manifests) s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m });
+	foreach (i, p : s.projects) if (p.root == pkg_root) s.current = i;
+	return choose(app, s);
+}
+
+fn bool add_package(App* app, Scope* s, String dir, String rel, String name) @local
+{
+	Project? p = project::load(dir);
+	if (catch err = p)
+	{
+		app.ui.error(string::tformat("cannot read the project in %s (%s)", dir, err));
+		return false;
+	}
+	p.rel = rel;
+	s.projects.push(p);
+	Manifest m;
+	if (catch m.load(dir))
+	{
+		app.ui.error(string::tformat("%s%s", rel.len ? rel.tconcat("/c3ro.json: ") : "", m.error.len ? m.error : "cannot read c3ro.json"));
+		m.free();
+		return false;
+	}
+	s.manifests.push(m);
+	s.names.push(rel.len ? name : "");
+	return true;
+}
+
+<* REQ-WS-002: what a member's c3ro.json or directory holds that the workspace does not use. *>
+fn void check_member(Scope* s, Manifest* m, Member* mb) @local
+{
+	List{String} keys;
+	keys.tinit();
+	if (m.overrides.len()) keys.push("overrides");
+	if (m.c3c.len) keys.push("c3c");
+	if (m.fetch_url.len) keys.push("fetch-url");
+	if (m.cc.len()) keys.push("cc");
+	if (keys.len()) s.warn(string::tformat("%s/c3ro.json: %s ignored in a workspace member; set it in the root's c3ro.json", mb.rel, string::tjoin(keys.array_view(), ", ")));
+	if (file::is_file(mb.dir.tconcat("/c3ro.lock")) || file::is_dir(mb.dir.tconcat("/.c3ro")))
+	{
+		s.warn(string::tformat("%s: its own c3ro.lock and .c3ro/ are not used in the workspace; they can be deleted", mb.rel));
+	}
+	if (file::is_dir(mb.dir.tconcat("/recipes"))) s.warn(string::tformat("%s/recipes/ is not searched; recipes of a workspace go in the root's recipes/", mb.rel));
+}
+
+fn void Scope.print_warnings(&self, App* app)
+{
+	foreach (w : self.warnings) app.ui.warn(w);
+}
+
+<* The package named `name` (-p), or -1. *>
+fn sz Scope.find(&self, String name)
+{
+	foreach (i, n : self.names) if (n == name) return i;
+	return -1;
+}
+
+<* REQ-WS-003: -p, --workspace, the member the command runs in, else every member; dependencies first. *>
+fn bool choose(App* app, Scope* s) @local
+{
+	if (!s.in_ws)
+	{
+		s.chosen.push(0);
+		return true;
+	}
+	List{sz} wanted;
+	wanted.tinit();
+	if (app.member.len)
+	{
+		sz i = s.find(app.member);
+		if (i < 0)
+		{
+			app.ui.error(string::tformat("no member named '%s'", app.member));
+			List{String} known;
+			known.tinit();
+			foreach (n : s.names) if (n.len) known.push(n);
+			if (known.len()) app.ui.hint(string::tformat("members: %s", string::tjoin(known.array_view(), ", ")));
+			return false;
+		}
+		wanted.push(i);
+	}
+	else if (!app.all && s.current > 0)
+	{
+		wanted.push(s.current);
+	}
+	else
+	{
+		foreach (i, p : s.projects) if (!p.virtual) wanted.push(i);
+	}
+	// order: each package after the packages it has path dependencies on, else by name
+	List{sz} by_name;
+	by_name.tinit();
+	for (sz i = 0; i < s.projects.len(); i++) by_name.push(i);
+	quicksort(by_name.array_view(), fn int(sz a, sz b, Scope* sc) => sc.names[a].compare_to(sc.names[b]), s);
+	List{sz} order;
+	order.tinit();
+	foreach (i : by_name) s.visit_order(i, &order, 0);
+	foreach (i : order) if (wanted.contains(i)) s.chosen.push(i);
+	if (!s.chosen.len())
+	{
+		app.ui.error("this workspace has no members yet");
+		app.ui.hint("create one with `c3ro new <dir>` in the workspace, or list it in \"members\"");
+		return false;
+	}
+	return true;
+}
+
+fn void Scope.visit_order(&self, sz i, List{sz}* out, int depth)
+{
+	if (out.contains(i) || depth > 64) return;
+	foreach (d : self.manifests[i].deps)
+	{
+		if (d.source != PATH) continue;
+		String dir = d.location.starts_with("/") ? d.location : string::tformat("%s/%s", self.projects[i].root, d.location);
+		String abs = (String)(path::tnew(dir) ?? dir);
+		foreach (k, p : self.projects) if (k != i && p.root == abs) self.visit_order(k, out, depth + 1);
+	}
+	if (!out.contains(i)) out.push(i);
+}
+
+<* Bring the dependencies of every package in line (REQ-WS-002). *>
+fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adopt = "", sz adopt_pkg = 0)
+{
+	return sync_all(app, self.root(), &self.manifests[0], self.pkgs.array_view(), mode, only, adopt, adopt_pkg);
+}
+
+<* The header's detail: the optimization level of the one package, or how many members. Temp memory. *>
+fn String Scope.tdetail(&self, App* app)
+{
+	String d = self.chosen.len() == 1 ? self.projects[self.chosen[0]].opt : string::tformat("%d members", self.chosen.len());
+	return app.target.len ? string::tformat("%s • %s", d, app.target) : d;
+}

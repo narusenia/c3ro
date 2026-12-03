@@ -2,7 +2,7 @@
 module c3ro;
 import std::io, std::io::file, std::io::path, std::math;
 import std::collections::list;
-import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain, c3ro::workspace;
 
 struct AddOptions
 {
@@ -77,27 +77,26 @@ fn String default_name(String loc) @local
 	return base.treplace("-", "_").to_lower_tcopy();
 }
 
-<* Open the project and its manifest, printing why not. *>
-fn bool open_with_manifest(App* app, Project* p, Manifest* m, String command, String detail) @local
+<* The package `add` and `remove` edit: -p, else the one the command runs in (REQ-WS-003). -1 after an error. *>
+fn sz edited_package(App* app, Scope* s) @local
 {
-	Project? opened = open_project(app);
-	if (catch opened) return false;
-	*p = opened;
-	app.ui.header(command, detail);
-	if (catch m.load(p.root))
-	{
-		app.ui.error(m.error.len ? m.error : "cannot read c3ro.json");
-		return false;
-	}
-	return true;
+	if (app.member.len) return s.chosen[0];
+	if (s.current >= 0) return s.current;
+	app.ui.error("this is a workspace root without a package; choose a member with -p <name>");
+	return -1;
 }
 
 fn int cmd_add(App* app, String spec, AddOptions opts)
 {
-	Project p;
-	Manifest m;
-	defer { p.free(); m.free(); }
-	if (!open_with_manifest(app, &p, &m, "add", spec)) return 1;
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	app.ui.header("add", spec);
+	s.print_warnings(app);
+	sz t = edited_package(app, &s);
+	if (t < 0) return 2;
+	Manifest* m = &s.manifests[t];
+	String dir = s.projects[t].root;
 	Dep? d = parse_spec(spec, &opts);
 	if (catch d)
 	{
@@ -108,15 +107,11 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	if (d.source == PATH && !d.location.starts_with("/"))
 	{
 		// paths are relative to c3ro.json; the user typed one relative to the current directory
-		String abs = string::tformat("%s/%s", path::tcwd()!!, d.location);
+		String abs = (String)path::tnew(string::tformat("%s/%s", path::tcwd()!!, d.location))!!;
+		// a path typed relative stays relative, so the project (or workspace) can move
+		String loc = workspace::trelative(dir, abs);
 		d.location.free(mem);
-		d.location = abs.copy(mem);
-		if (abs.starts_with(p.root.tconcat("/")))
-		{
-			String rel = abs[p.root.len + 1..].copy(mem);
-			d.location.free(mem);
-			d.location = rel;
-		}
+		d.location = loc.copy(mem);
 	}
 	if (m.find(d.name) >= 0)
 	{
@@ -127,8 +122,9 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	String added = d.name.copy(mem);
 	defer added.free(mem);
 	m.deps.push(d);
+	s.pkgs[t].m = m;
 	// the library's own name wins unless --name was given
-	if (!sync_deps(app, &p, &m, SYNC, "", opts.name.len ? "" : added)) return 1;
+	if (!s.sync(app, SYNC, "", opts.name.len ? "" : added, t)) return 1;
 	// REQ-LUA-002: `recipes/<name>.lua` is found without "build"
 	Dep* last = &m.deps[^1];
 	String build = last.build.starts_with("./") ? last.build[2..] : last.build;
@@ -137,21 +133,25 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 		last.build.free(mem);
 		last.build = {};
 	}
-	if (catch m.save(p.root))
+	if (catch m.save(dir))
 	{
 		app.ui.error("cannot write c3ro.json");
 		return 1;
 	}
-	app.ui.ok("c3ro.json updated");
+	app.ui.ok(s.projects[t].rel.len ? string::tformat("%s/c3ro.json updated", s.projects[t].rel) : "c3ro.json updated");
 	return 0;
 }
 
 fn int cmd_remove(App* app, String name)
 {
-	Project p;
-	Manifest m;
-	defer { p.free(); m.free(); }
-	if (!open_with_manifest(app, &p, &m, "remove", name)) return 1;
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	app.ui.header("remove", name);
+	s.print_warnings(app);
+	sz t = edited_package(app, &s);
+	if (t < 0) return 2;
+	Manifest* m = &s.manifests[t];
 	sz i = m.find(name);
 	if (i < 0)
 	{
@@ -160,8 +160,8 @@ fn int cmd_remove(App* app, String name)
 	}
 	m.deps[i].free();
 	m.deps.remove_at(i);
-	if (!sync_deps(app, &p, &m, SYNC)) return 1;
-	if (catch m.save(p.root))
+	if (!s.sync(app, SYNC)) return 1;
+	if (catch m.save(s.projects[t].root))
 	{
 		app.ui.error("cannot write c3ro.json");
 		return 1;
@@ -172,31 +172,26 @@ fn int cmd_remove(App* app, String name)
 
 fn int cmd_fetch(App* app, SyncMode mode, String only)
 {
-	Project p;
-	Manifest m;
-	defer { p.free(); m.free(); }
-	if (!open_with_manifest(app, &p, &m, mode == UPDATE ? "update" : "fetch", only.len ? only : "all")) return 1;
-	if (only.len && m.find(only) < 0)
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	app.ui.header(mode == UPDATE ? "update" : "fetch", only.len ? only : "all");
+	s.print_warnings(app);
+	sz direct;
+	bool known;
+	foreach (&m : s.manifests)
+	{
+		direct += m.deps.len();
+		if (m.find(only) >= 0) known = true;
+	}
+	if (only.len && !known)
 	{
 		app.ui.error(string::tformat("'%s' is not a dependency", only));
 		return 1;
 	}
-	if (!sync_deps(app, &p, &m, mode, only)) return 1;
-	app.ui.ok(m.deps.len() ? "dependencies ready" : "no dependencies");
+	if (!s.sync(app, mode, only)) return 1;
+	app.ui.ok(direct ? "dependencies ready" : "no dependencies");
 	return 0;
-}
-
-<* Before build, run, test: dependencies as locked (REQ-CLI-002). *>
-fn bool ensure_deps(App* app, Project* p)
-{
-	Manifest m;
-	defer m.free();
-	if (catch m.load(p.root))
-	{
-		app.ui.error(m.error.len ? m.error : "cannot read c3ro.json");
-		return false;
-	}
-	return sync_deps(app, p, &m, FROZEN);
 }
 
 <*
@@ -210,7 +205,16 @@ fn int cmd_registry(App* app, String command, String arg) => @pool()
 	argv.push(toolchain::tc3c());
 	if (try cwd = path::tcwd())
 	{
-		if (try root = project::find_root(cwd))
+		// REQ-WS-002: in a workspace, the root's fetch-url
+		if (try ws_root = workspace::tfind_root(cwd))
+		{
+			if (try p = project::load(ws_root))
+			{
+				if (p.fetch_url.len) argv.push_all({ "--fetch-url", p.fetch_url.tcopy() });
+				p.free();
+			}
+		}
+		else if (try root = project::find_root(cwd))
 		{
 			defer root.free(mem);
 			if (try p = project::load(root))

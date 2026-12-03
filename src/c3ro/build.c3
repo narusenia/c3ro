@@ -8,6 +8,8 @@ struct App
 	Ui ui;
 	bool strict;
 	String target; // `--target`: a cross build; empty for the host
+	String member; // `-p`: one workspace member (REQ-WS-003)
+	bool all;      // `--workspace`: every member
 }
 
 struct LineCtx @local
@@ -117,28 +119,6 @@ fn String? current_dir(App* app)
 	return cwd;
 }
 
-<* Load the project around the current directory, or report why not. *>
-fn Project? open_project(App* app)
-{
-	String? cwd = current_dir(app);
-	if (catch err = cwd) return err~;
-	String? root = project::find_root(cwd);
-	if (catch root)
-	{
-		app.ui.error("no project.json in this directory or any parent");
-		app.ui.hint("create one with `c3ro new <name>`");
-		return project::NO_PROJECT~;
-	}
-	defer root.free(mem);
-	Project? p = project::load(root);
-	if (catch err = p)
-	{
-		app.ui.error(string::tformat("cannot read the project in %s (%s)", root, err));
-		return err~;
-	}
-	return p;
-}
-
 <* REQ-OPS-001: warn (or fail with --strict) when c3c differs from c3ro.json. False means stop. *>
 fn bool check_c3c(App* app, Project* p)
 {
@@ -190,14 +170,47 @@ fn String tdisplay_name(Project* p, String target)
 
 fn int cmd_build(App* app, String target)
 {
-	Project? p = open_project(app);
-	if (catch p) return 1;
-	defer p.free();
-	app.ui.header("build", app.target.len ? string::tformat("%s • %s", p.opt, app.target) : p.opt);
-	if (!check_c3c(app, &p)) return 1;
-	if (app.target.len && !set_cross(app, &p)) return 1;
-	if (!ensure_deps(app, &p)) return 1;
-	return build_target(app, &p, target, true);
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	if (target.len && !s.only_with_target(app, target)) return 1;
+	app.ui.header("build", s.tdetail(app));
+	s.print_warnings(app);
+	if (!check_c3c(app, s.root())) return 1;
+	if (app.target.len)
+	{
+		if (!set_cross(app, s.root())) return 1;
+		foreach (i : s.chosen)
+		{
+			if (i == 0) continue;
+			s.projects[i].cross = s.root().cross.copy(mem);
+			s.projects[i].cross_cc = s.root().cross_cc.copy(mem);
+		}
+	}
+	if (!s.sync(app, FROZEN)) return 1;
+	foreach (i : s.chosen)
+	{
+		int code = build_target(app, &s.projects[i], target, true);
+		if (code != 0) return code;
+	}
+	return 0;
+}
+
+<* With a target name and several members: keep the members that have it. *>
+fn bool Scope.only_with_target(&self, App* app, String target)
+{
+	if (self.chosen.len() < 2) return true;
+	List{sz} keep;
+	keep.tinit();
+	foreach (i : self.chosen) if (self.projects[i].targets.contains(target)) keep.push(i);
+	if (!keep.len())
+	{
+		app.ui.error(string::tformat("no member has a target '%s'", target));
+		return false;
+	}
+	self.chosen.clear();
+	self.chosen.push_all(keep.array_view());
+	return true;
 }
 
 fn int build_target(App* app, Project* p, String target, bool show_output)
@@ -225,7 +238,7 @@ fn int build_target(App* app, Project* p, String target, bool show_output)
 	if (show_output)
 	{
 		String exe = target.len ? target : (p.executables.len() == 1 ? p.executables[0] : "");
-		app.ui.output("output", exe.len ? p.tbinary(exe) : p.output);
+		app.ui.output("output", p.tshown(exe.len ? p.tbinary(exe) : p.output));
 	}
 	return 0;
 }
@@ -235,7 +248,7 @@ fn bool set_cross(App* app, Project* p) @local
 {
 	Manifest m;
 	defer m.free();
-	(void)m.load(p.root); // ensure_deps reports a bad c3ro.json
+	(void)m.load(p.root); // the sync reports a bad c3ro.json
 	String? cc = tcross_cc(p, &m, app.target);
 	if (catch cc)
 	{
@@ -249,18 +262,56 @@ fn bool set_cross(App* app, Project* p) @local
 
 fn int cmd_run(App* app, String target, String[] program_args)
 {
-	Project? p = open_project(app);
-	if (catch p) return 1;
-	defer p.free();
-	app.ui.header("run", p.opt);
-	if (!check_c3c(app, &p)) return 1;
-	if (!ensure_deps(app, &p)) return 1;
-	String exe = pick_executable(app, &p, target);
-	if (!exe.len) return 1;
-	int code = build_target(app, &p, exe, false);
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	sz which = s.chosen[0];
+	String exe;
+	if (s.chosen.len() == 1)
+	{
+		app.ui.header("run", s.projects[which].opt);
+		s.print_warnings(app);
+		exe = pick_executable(app, &s.projects[which], target);
+		if (!exe.len) return 1;
+	}
+	else
+	{
+		// REQ-WS-003: one executable target among the members
+		List{String} found;
+		found.tinit();
+		foreach (i : s.chosen)
+		{
+			foreach (t : s.projects[i].executables)
+			{
+				if (target.len && t != target) continue;
+				found.push(string::tformat("%s/%s", s.names[i].len ? s.names[i] : ".", t));
+				which = i;
+				exe = t;
+			}
+		}
+		if (found.len() != 1)
+		{
+			if (!found.len())
+			{
+				app.ui.error(target.len ? string::tformat("no member has an executable target '%s'", target) : "no member has an executable target");
+			}
+			else
+			{
+				app.ui.error(string::tformat("several executable targets, pick one: %s", string::tjoin(found.array_view(), ", ")));
+				app.ui.hint("choose the member with -p <name>");
+			}
+			return 1;
+		}
+		app.ui.header("run", s.projects[which].opt);
+		s.print_warnings(app);
+	}
+	Project* p = &s.projects[which];
+	if (!check_c3c(app, s.root())) return 1;
+	if (!s.sync(app, FROZEN)) return 1;
+	int code = build_target(app, p, exe, false);
 	if (code != 0) return code;
 	String bin = string::tformat("%s/%s", p.root, p.tbinary(exe));
-	app.ui.output("running", p.tbinary(exe));
+	app.ui.output("running", p.tshown(p.tbinary(exe)));
 	if (app.ui.normal()) app.ui.term.print("\n");
 	List{String} argv;
 	argv.tinit();
@@ -278,44 +329,50 @@ fn int cmd_run(App* app, String target, String[] program_args)
 
 fn int cmd_test(App* app, String[] extra)
 {
-	Project? p = open_project(app);
-	if (catch p) return 1;
-	defer p.free();
-	app.ui.header("test", p.opt);
-	if (!check_c3c(app, &p)) return 1;
-	if (!ensure_deps(app, &p)) return 1;
-	Clock c = clock::now();
-	app.ui.step("Testing", tdisplay_name(&p, ""));
-	List{String} args;
-	args.tinit();
-	args.push("test");
-	args.push_all(extra);
-	int code = run_c3c(app, &p, args.array_view());
-	double secs = c.mark().to_sec();
-	if (code != 0)
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	app.ui.header("test", s.tdetail(app));
+	s.print_warnings(app);
+	if (!check_c3c(app, s.root())) return 1;
+	if (!s.sync(app, FROZEN)) return 1;
+	foreach (i : s.chosen)
 	{
-		app.ui.failed(secs);
-		return code;
+		Project* p = &s.projects[i];
+		Clock c = clock::now();
+		app.ui.step("Testing", tdisplay_name(p, ""));
+		List{String} args;
+		args.tinit();
+		args.push("test");
+		args.push_all(extra);
+		int code = run_c3c(app, p, args.array_view());
+		double secs = c.mark().to_sec();
+		if (code != 0)
+		{
+			app.ui.failed(secs);
+			return code;
+		}
+		app.ui.ready(secs);
 	}
-	app.ui.ready(secs);
 	return 0;
 }
 
 <* Remove the output directory (c3c 0.8.6 `clean` leaves it in place). Only a plain relative path inside the root. *>
 fn int cmd_clean(App* app, bool deps)
 {
-	Project? p = open_project(app);
-	if (catch p) return 1;
-	defer p.free();
-	app.ui.header("clean", p.output);
-	if (!safe_output_dir(p.output))
+	Scope s;
+	defer s.free();
+	if (!open_scope(app, &s)) return 1;
+	app.ui.header("clean", s.chosen.len() == 1 ? s.projects[s.chosen[0]].output : string::tformat("%d members", s.chosen.len()));
+	foreach (i : s.chosen)
 	{
-		app.ui.error(string::tformat("refusing to remove output '%s': not a plain directory inside the project", p.output));
+		if (safe_output_dir(s.projects[i].output)) continue;
+		app.ui.error(string::tformat("refusing to remove output '%s': not a plain directory inside the project", s.projects[i].tshown(s.projects[i].output)));
 		return 1;
 	}
 	if (deps)
 	{
-		String dot = p.root.tconcat("/.c3ro");
+		String dot = s.root().root.tconcat("/.c3ro");
 		if (file::is_dir(dot))
 		{
 			if (catch err = path::rmtree(path::tnew(dot)!!))
@@ -326,18 +383,22 @@ fn int cmd_clean(App* app, bool deps)
 			app.ui.ok("removed .c3ro");
 		}
 	}
-	String dir = string::tformat("%s/%s", p.root, p.output);
-	if (!file::is_dir(dir))
+	foreach (i : s.chosen)
 	{
-		app.ui.ok("nothing to clean");
-		return 0;
+		Project* p = &s.projects[i];
+		String dir = string::tformat("%s/%s", p.root, p.output);
+		if (!file::is_dir(dir))
+		{
+			app.ui.ok(s.chosen.len() == 1 ? "nothing to clean" : string::tformat("%s: nothing to clean", p.tshown(p.output)));
+			continue;
+		}
+		if (catch err = path::rmtree(path::tnew(dir)!!))
+		{
+			app.ui.error(string::tformat("cannot remove %s (%s)", p.tshown(p.output), err));
+			return 1;
+		}
+		app.ui.ok(string::tformat("removed %s", p.tshown(p.output)));
 	}
-	if (catch err = path::rmtree(path::tnew(dir)!!))
-	{
-		app.ui.error(string::tformat("cannot remove %s (%s)", p.output, err));
-		return 1;
-	}
-	app.ui.ok(string::tformat("removed %s", p.output));
 	return 0;
 }
 

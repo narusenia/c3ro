@@ -15,6 +15,8 @@ struct Project
 	String fetch_url;         // "fetch-url" of c3ro.json, else of project.json; empty for c3c's default
 	String cross;             // REQ-CLI-005: target of a cross build (`--target`); empty for the host
 	String cross_cc;          // the C compiler for `cross` (a wrapper script), or empty
+	bool virtual;             // REQ-WS-001: a workspace root without project.json
+	String rel;               // in a workspace: the directory relative to the root, for messages; borrowed
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -37,21 +39,27 @@ fn Project? load(String root)
 	p.targets.init(mem);
 	@pool()
 	{
-		char[] data = file::load_temp(root.tconcat("/project.json")) ?? BAD_PROJECT_JSON~!;
-		Object* o = json::tparse((String)data) ?? BAD_PROJECT_JSON~!;
-		if (try out = o.get_string("output")) p.output = out;
-		if (try opt = o.get_string("opt")) p.opt = opt;
-		String fetch_url = o.get_string("fetch-url") ?? "";
+		String fetch_url;
+		String project_json = root.tconcat("/project.json");
+		p.virtual = !file::is_file(project_json);
+		if (!p.virtual)
+		{
+			char[] data = file::load_temp(project_json) ?? BAD_PROJECT_JSON~!;
+			Object* o = json::tparse((String)data) ?? BAD_PROJECT_JSON~!;
+			if (try out = o.get_string("output")) p.output = out;
+			if (try opt = o.get_string("opt")) p.opt = opt;
+			fetch_url = o.get_string("fetch-url") ?? "";
+			if (try targets = o.get("targets"))
+			{
+				targets.@each_entry(; String name, Object* t)
+				{
+					p.targets.push(name.copy(mem));
+					if ((t.get_string("type") ?? "") == "executable") p.executables.push(name.copy(mem));
+				};
+			}
+		}
 		p.output = p.output.copy(mem);
 		p.opt = p.opt.copy(mem);
-		if (try targets = o.get("targets"))
-		{
-			targets.@each_entry(; String name, Object* t)
-			{
-				p.targets.push(name.copy(mem));
-				if ((t.get_string("type") ?? "") == "executable") p.executables.push(name.copy(mem));
-			};
-		}
 		String c3ro_json = root.tconcat("/c3ro.json");
 		if (file::is_file(c3ro_json))
 		{
@@ -67,6 +75,9 @@ fn Project? load(String root)
 
 <* Path of an executable target's binary, relative to the root. Temp memory. *>
 fn String Project.tbinary(&self, String target) => self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, target) : string::tformat("%s/%s", self.output, target);
+
+<* `file` (relative to the project) as shown to the user: relative to the workspace root in a workspace. Temp memory. *>
+fn String Project.tshown(&self, String file) => self.rel.len ? string::tformat("%s/%s", self.rel, file) : file;
 
 <* The target libraries are built for: `cross`, else the host. Temp memory. *>
 fn String Project.ttarget(&self) => self.cross.len ? self.cross : recipe::ttarget();
