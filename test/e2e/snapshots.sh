@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # REQ-UI-006 snapshots: the output of `new`, `build`, `add` and a compile error, with colors and with
-# NO_COLOR, compared with test/snapshots/. Timings are replaced by 0.00s.
+# NO_COLOR, compared with test/snapshots/. Timings are replaced by 0.00s and Windows' .exe is dropped.
 # Usage: test/e2e/snapshots.sh <path to c3ro>; UPDATE_SNAPSHOTS=1 rewrites the expected files.
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -22,7 +22,7 @@ check() {
 	else
 		out=$(NO_COLOR=1 "$@" 2>&1 || true)
 	fi
-	out=$(printf '%s\n' "$out" | sed -E 's/[0-9]+\.[0-9]{2}s/0.00s/g')
+	out=$(printf '%s\n' "$out" | sed -E 's/[0-9]+\.[0-9]{2}s/0.00s/g; s/\.exe$//')
 	file="$snapshots/$name.$mode.txt"
 	if [ "${UPDATE_SNAPSHOTS:-}" = 1 ]; then
 		printf '%s\n' "$out" > "$file"
