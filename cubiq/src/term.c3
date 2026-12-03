@@ -14,7 +14,8 @@ fn Term err() => for_file(io::stderr());
 
 fn Term for_file(File* f) => @pool()
 {
-	bool tty = sys::is_tty(f);
+	// a console that cannot take escape sequences is treated like a pipe
+	bool tty = sys::is_tty(f) && sys::enable_vt(f);
 	return {
 		.file = f,
 		.tty = tty,
