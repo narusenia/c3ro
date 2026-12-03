@@ -26,6 +26,8 @@ const String HELP = `
     --strict          Fail when c3c differs from c3ro.json
     -p <member>       In a workspace: work on this member
     --workspace       In a workspace: work on every member
+    -j <n>            In a workspace: build or test n members at once (default: CPUs, at most 8)
+    --keep-going      In a workspace: go on with the other members after a failure
     -V, --version     Print the version
     -h, --help        Print this help
 
@@ -70,6 +72,16 @@ fn int main(String[] args)
 				app.strict = true;
 			case "--workspace":
 				app.all = true;
+			case "--keep-going":
+				app.keep_going = true;
+			case "-j":
+			case "--jobs":
+				if (i + 1 >= args.len || !@ok(args[i + 1].to_int()) || args[i + 1].to_int()!! < 1)
+				{
+					app.ui.error("-j needs a number of jobs, at least 1");
+					return 2;
+				}
+				app.jobs = args[++i].to_int()!!;
 			case "-p":
 			case "--package":
 				if (i + 1 >= args.len)

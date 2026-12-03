@@ -202,14 +202,21 @@ fn bool choose(App* app, Scope* s) @local
 fn void Scope.visit_order(&self, sz i, List{sz}* out, int depth)
 {
 	if (out.contains(i) || depth > 64) return;
+	for (sz k = 0; k < self.projects.len(); k++) if (self.depends_on(i, k)) self.visit_order(k, out, depth + 1);
+	if (!out.contains(i)) out.push(i);
+}
+
+<* True when package `i` has a path dependency on package `k`. *>
+fn bool Scope.depends_on(&self, sz i, sz k)
+{
+	if (i == k) return false;
 	foreach (d : self.manifests[i].deps)
 	{
 		if (d.source != PATH) continue;
 		String dir = d.location.starts_with("/") ? d.location : string::tformat("%s/%s", self.projects[i].root, d.location);
-		String abs = (String)(path::tnew(dir) ?? dir);
-		foreach (k, p : self.projects) if (k != i && p.root == abs) self.visit_order(k, out, depth + 1);
+		if ((String)(path::tnew(dir) ?? dir) == self.projects[k].root) return true;
 	}
-	if (!out.contains(i)) out.push(i);
+	return false;
 }
 
 <* Bring the dependencies of every package in line (REQ-WS-002). *>

@@ -10,6 +10,8 @@ struct App
 	String target; // `--target`: a cross build; empty for the host
 	String member; // `-p`: one workspace member (REQ-WS-003)
 	bool all;      // `--workspace`: every member
+	int jobs;      // `-j`: members built at once; 0 for the number of CPUs (at most 8)
+	bool keep_going; // `--keep-going`: build the other members after a failure
 }
 
 struct LineCtx @local
@@ -68,8 +70,8 @@ fn void drain(LineCtx* ctx) @local
 	ctx.filter.clear_items();
 }
 
-<* Run c3c with formatted output. Returns c3c's exit code, or 1 when c3c cannot start. *>
-fn int run_c3c(App* app, Project* p, String[] args)
+<* The c3c command line for `args` in project `p`. Temp memory. *>
+fn String[] tc3c_argv(Project* p, String[] args)
 {
 	List{String} argv;
 	argv.tinit();
@@ -77,22 +79,48 @@ fn int run_c3c(App* app, Project* p, String[] args)
 	argv.push_all(args);
 	argv.push("--path");
 	argv.push(p.root);
-	app.ui.command(argv.array_view());
-	LineCtx ctx = { .ui = &app.ui, .root = p.root };
+	return argv.array_view();
+}
+
+<* Where diagnostics paths start: the workspace root for a member, else the project. Temp memory. *>
+fn String tdiag_root(Project* p) => p.rel.len ? p.root[:p.root.len - p.rel.len - 1] : p.root;
+
+<* Run c3c with formatted output. Returns c3c's exit code, or 1 when c3c cannot start. *>
+fn int run_c3c(App* app, Project* p, String[] args)
+{
+	String[] argv = tc3c_argv(p, args);
+	app.ui.command(argv);
+	LineCtx ctx = { .ui = &app.ui, .root = tdiag_root(p) };
 	ctx.filter.init();
 	ctx.held.init(mem);
+	int? code = toolchain::run_lines(argv, &on_line, &ctx);
+	return finish_lines(app, &ctx, code ?? -1);
+}
+
+<* Show c3c's `lines` (captured while it ran with others) as run_c3c would have. *>
+fn int replay_c3c(App* app, Project* p, String[] args, String[] lines, int code)
+{
+	app.ui.command(tc3c_argv(p, args));
+	LineCtx ctx = { .ui = &app.ui, .root = tdiag_root(p) };
+	ctx.filter.init();
+	ctx.held.init(mem);
+	foreach (line : lines) on_line(&ctx, line);
+	return finish_lines(app, &ctx, code);
+}
+
+<* `code` -1: c3c could not start. Frees `ctx`. *>
+fn int finish_lines(App* app, LineCtx* ctx, int code) @local
+{
 	defer
 	{
 		ctx.filter.free();
 		foreach (h : ctx.held) h.free(mem);
 		ctx.held.free();
 	}
-	int? code = toolchain::run_lines(argv.array_view(), &on_line, &ctx);
 	ctx.filter.flush();
-	drain(&ctx);
-	int rc = code ?? -1;
-	if (rc != 0) foreach (h : ctx.held) ctx.ui.raw(h);
-	if (catch code)
+	drain(ctx);
+	if (code != 0) foreach (h : ctx.held) ctx.ui.raw(h);
+	if (code == -1)
 	{
 		c3c_missing(app);
 		return 1;
@@ -188,12 +216,7 @@ fn int cmd_build(App* app, String target)
 		}
 	}
 	if (!s.sync(app, FROZEN)) return 1;
-	foreach (i : s.chosen)
-	{
-		int code = build_target(app, &s.projects[i], target, true);
-		if (code != 0) return code;
-	}
-	return 0;
+	return run_members(app, &s, BUILD, target, {});
 }
 
 <* With a target name and several members: keep the members that have it. *>
@@ -213,10 +236,9 @@ fn bool Scope.only_with_target(&self, App* app, String target)
 	return true;
 }
 
-fn int build_target(App* app, Project* p, String target, bool show_output)
+<* c3c's arguments to build `target` (or every target) of `p`. Temp memory. *>
+fn String[] tbuild_args(Project* p, String target)
 {
-	Clock c = clock::now();
-	app.ui.step("Compiling", tdisplay_name(p, target), string::tformat("(%s)", p.opt));
 	List{String} args;
 	args.tinit();
 	args.push("build");
@@ -227,8 +249,20 @@ fn int build_target(App* app, Project* p, String target, bool show_output)
 		// the wrapper also links, so it finds the C runtime of the target
 		if (p.cross_cc.len) args.push_all({ "--cc", p.cross_cc, "--linker=cc" });
 	}
-	int code = run_c3c(app, p, args.array_view());
-	double secs = c.mark().to_sec();
+	return args.array_view();
+}
+
+fn int build_target(App* app, Project* p, String target, bool show_output)
+{
+	Clock c = clock::now();
+	app.ui.step("Compiling", tdisplay_name(p, target), string::tformat("(%s)", p.opt));
+	int code = run_c3c(app, p, tbuild_args(p, target));
+	return build_done(app, p, target, code, c.mark().to_sec(), show_output);
+}
+
+<* The lines after a build of `p`: failed, or ready and the output path. *>
+fn int build_done(App* app, Project* p, String target, int code, double secs, bool show_output)
+{
 	if (code != 0)
 	{
 		app.ui.failed(secs);
@@ -336,24 +370,26 @@ fn int cmd_test(App* app, String[] extra)
 	s.print_warnings(app);
 	if (!check_c3c(app, s.root())) return 1;
 	if (!s.sync(app, FROZEN)) return 1;
-	foreach (i : s.chosen)
+	return run_members(app, &s, TEST, "", extra);
+}
+
+fn String[] ttest_args(String[] extra)
+{
+	List{String} args;
+	args.tinit();
+	args.push("test");
+	args.push_all(extra);
+	return args.array_view();
+}
+
+fn int test_done(App* app, int code, double secs)
+{
+	if (code != 0)
 	{
-		Project* p = &s.projects[i];
-		Clock c = clock::now();
-		app.ui.step("Testing", tdisplay_name(p, ""));
-		List{String} args;
-		args.tinit();
-		args.push("test");
-		args.push_all(extra);
-		int code = run_c3c(app, p, args.array_view());
-		double secs = c.mark().to_sec();
-		if (code != 0)
-		{
-			app.ui.failed(secs);
-			return code;
-		}
-		app.ui.ready(secs);
+		app.ui.failed(secs);
+		return code;
 	}
+	app.ui.ready(secs);
 	return 0;
 }
 
