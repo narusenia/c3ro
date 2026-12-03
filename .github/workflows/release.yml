@@ -1,7 +1,7 @@
 name: release
 
 # REQ-OPS-004: c3ro cross-builds itself (`c3ro build --target`) for four targets. A tag `v*` publishes a
-# GitHub Release; a push that changes this file only builds and checks the archives.
+# GitHub Release; a push that changes this file only builds and checks the archives (no release).
 on:
   push:
     tags: ["v*"]
