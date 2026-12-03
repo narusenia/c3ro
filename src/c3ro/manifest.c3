@@ -36,6 +36,7 @@ struct Manifest
 	String fetch_url; // registry to fetch from instead of c3c's default (REQ-DEP-004)
 	List{Dep} deps;
 	List{Dep} overrides; // REQ-DEP-007: replace every request of the name in the tree; read from the root only
+	List{String[2]} cc;  // REQ-CLI-005: { target, C compiler command } for cross builds; heap
 	String error;     // why parsing failed (heap), for the message
 }
 
@@ -72,6 +73,12 @@ fn void Manifest.free(&self)
 	self.deps.free();
 	foreach (&d : self.overrides) d.free();
 	self.overrides.free();
+	foreach (c : self.cc)
+	{
+		c[0].free(mem);
+		c[1].free(mem);
+	}
+	self.cc.free();
 	self.c3c.free(mem);
 	self.fetch_url.free(mem);
 	self.error.free(mem);
@@ -81,6 +88,13 @@ fn void Manifest.free(&self)
 fn Dep*? Manifest.override(&self, String name)
 {
 	foreach (&d : self.overrides) if (d.name == name) return d;
+	return NOT_FOUND~;
+}
+
+<* The C compiler command c3ro.json sets for `target`, if any. *>
+fn String? Manifest.cc_for(&self, String target)
+{
+	foreach (c : self.cc) if (c[0] == target) return c[1];
 	return NOT_FOUND~;
 }
 
@@ -95,6 +109,7 @@ fn void? Manifest.load(&self, String root)
 {
 	self.deps.init(mem);
 	self.overrides.init(mem);
+	self.cc.init(mem);
 	String p = root.tconcat("/c3ro.json");
 	if (!file::is_file(p)) return;
 	return self.parse((String)file::load_temp(p)!);
@@ -104,6 +119,7 @@ fn void? Manifest.parse(&self, String text)
 {
 	if (!self.deps.allocator) self.deps.init(mem);
 	if (!self.overrides.allocator) self.overrides.init(mem);
+	if (!self.cc.allocator) self.cc.init(mem);
 	@pool()
 	{
 		Object*? root = json::tparse(text);
@@ -124,6 +140,23 @@ fn void? Manifest.parse(&self, String text)
 					if (!value.is_map()) bad = "\"dependencies\" must be an object";
 				case "overrides":
 					if (!value.is_map()) bad = "\"overrides\" must be an object";
+				case "cc":
+					if (!value.is_map())
+					{
+						bad = "\"cc\" must be an object of target: command";
+						break;
+					}
+					value.@each_entry(; String target, Object* command)
+					{
+						if (!command.is_string() || !command.s.len)
+						{
+							bad = string::tformat("\"cc\" of \"%s\" must be a command", target);
+						}
+						else
+						{
+							self.cc.push({ target.copy(mem), command.s.copy(mem) });
+						}
+					};
 				default:
 					bad = string::tformat("unknown key \"%s\"", key);
 			}
@@ -234,6 +267,12 @@ fn String Manifest.tformat(&self)
 	out.append("{\n");
 	if (self.c3c.len) out.appendf("  \"c3c\": %s,\n", jsonw::tquote(self.c3c));
 	if (self.fetch_url.len) out.appendf("  \"fetch-url\": %s,\n", jsonw::tquote(self.fetch_url));
+	if (self.cc.len())
+	{
+		out.append("  \"cc\": {");
+		foreach (i, c : self.cc) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(c[0]), jsonw::tquote(c[1]));
+		out.append(" },\n");
+	}
 	append_deps(&out, "dependencies", self.deps.array_view(), self.overrides.len() > 0);
 	if (self.overrides.len()) append_deps(&out, "overrides", self.overrides.array_view(), false);
 	out.append("}\n");

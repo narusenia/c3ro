@@ -65,3 +65,16 @@ fn void writes_what_it_reads()
 	m.parse(text)!!;
 	test::eq(m.tformat(), text);
 }
+
+fn void cc_per_target() => @pool()
+{
+	Manifest m;
+	defer m.free();
+	m.parse(`{ "cc": { "linux-x64": "zig cc -target x86_64-linux-gnu" }, "dependencies": {} }`)!!;
+	test::eq(m.cc_for("linux-x64")!!, "zig cc -target x86_64-linux-gnu");
+	assert(!@ok(m.cc_for("macos-x64")));
+	test::eq(m.tformat().contains(`"cc": { "linux-x64": "zig cc -target x86_64-linux-gnu" },`), true);
+	Manifest bad;
+	defer bad.free();
+	assert(!@ok(bad.parse(`{ "cc": { "linux-x64": 1 } }`)));
+}
