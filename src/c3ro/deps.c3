@@ -340,7 +340,7 @@ struct Resolver
 	bool conflict;
 }
 
-fn void Resolver.free(&self) @local
+fn void Resolver.free(&self)
 {
 	foreach (&n : self.nodes)
 	{
@@ -479,7 +479,7 @@ fn String tlabel(int depth, String name) @local => string::tformat("%s%s", "    
  before is not resolved again; a different request for it is a conflict, reported after the whole tree
  is known.
 *>
-fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base) @local
+fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 {
 	List{Job} jobs;
 	jobs.init(mem);
@@ -600,7 +600,7 @@ fn void Resolver.tree_order(&self, sz parent, List{sz}* out)
 }
 
 <* The tree with each request; requests of conflicting names in red. *>
-fn void Resolver.print_conflicts(&self) @local
+fn void Resolver.print_conflicts(&self)
 {
 	List{String} names;
 	names.tinit();
@@ -627,7 +627,7 @@ fn void Resolver.print_conflicts(&self) @local
 }
 
 <* Who asked for `name`: "(root)" or dependency names, comma separated. Temp memory. *>
-fn String Resolver.tby(&self, String name) @local
+fn String Resolver.tby(&self, String name)
 {
 	List{String} by;
 	by.tinit();

@@ -254,7 +254,7 @@ fn void replace(String* field, String value) @local
 	*field = value.copy(mem);
 }
 
-fn void? Manifest.fail(&self, String why) @local
+fn void? Manifest.fail(&self, String why)
 {
 	self.error = why.copy(mem);
 	return INVALID_MANIFEST~;
