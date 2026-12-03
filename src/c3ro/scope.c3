@@ -126,7 +126,7 @@ fn void check_member(Scope* s, Manifest* m, Member* mb) @local
 	List{String} keys;
 	keys.tinit();
 	if (m.overrides.len()) keys.push("overrides");
-	if (m.c3c.len) keys.push("c3c");
+	if (m.c3c.len && m.c3c != s.manifests[0].c3c) keys.push("c3c");
 	if (m.fetch_url.len) keys.push("fetch-url");
 	if (m.cc.len()) keys.push("cc");
 	if (keys.len()) s.warn(string::tformat("%s/c3ro.json: %s ignored in a workspace member; set it in the root's c3ro.json", mb.rel, string::tjoin(keys.array_view(), ", ")));

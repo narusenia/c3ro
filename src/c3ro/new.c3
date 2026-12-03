@@ -118,7 +118,7 @@ fn int create_in_place(App* app, String dir, String name, NewOptions opts, bool 
 		}
 		opts.git = false;
 	}
-	int rc = create(app, dir, name, opts, fresh, header);
+	int rc = create(app, dir, name, opts, fresh, header, root.len > 0);
 	if (rc != 0 || !root.len) return rc;
 	return register_member(app, root, abs) ? 0 : 1;
 }
@@ -195,7 +195,7 @@ fn bool check_new_args(App* app, String name, NewOptions opts) @local
 	}
 }
 
-fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bool header = true) @local
+fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bool header = true, bool member = false) @local
 {
 	if (header) app.ui.header("new", opts.kind);
 	String c3c_version = toolchain::version() ?? "";
@@ -214,7 +214,8 @@ fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bo
 	List{String[2]} files;
 	files.tinit();
 	files.push({ "project.json", tfill(TPL_PROJECT, name, opts.kind) });
-	files.push({ "c3ro.json", c3c_version.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version) : "{\n  \"dependencies\": {}\n}\n" });
+	// a member takes c3c from the workspace root (REQ-WS-002)
+	files.push({ "c3ro.json", c3c_version.len && !member ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version) : "{\n  \"dependencies\": {}\n}\n" });
 	files.push({ ".gitignore", TPL_GITIGNORE });
 	files.push({ "README.md", tfill(TPL_README, name, opts.kind) });
 	files.push({ src, tfill(exe ? TPL_MAIN : TPL_LIB, name, opts.kind) });
