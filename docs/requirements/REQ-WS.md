@@ -82,7 +82,7 @@ A `c3ro.json` with a `workspace` key makes its directory a workspace root:
 - Inside a member: that member only
 - `-p <name>` picks one member anywhere in the workspace; `--workspace` picks all of them
 
-Several members are built one after another, dependencies first (by the path dependencies between members), then by name; the first failure stops the command. `run` needs one executable target: if the chosen members have several, c3ro lists them as `<member>/<target>` and asks for `-p` (or the target name when it is unique). `clean --deps` removes the root's `.c3ro/`. `--target` (REQ-CLI-005) applies to every chosen member, with the root's `cc`.
+Several members are built and tested in parallel, up to `-j <n>` at once (default: the number of CPUs, at most 8; `-j 1` runs them one at a time with output as it comes). A member starts only after the members it has path dependencies on, since building a library member repacks the `.c3l` its users read; each member's output is shown after the runs, in dependency order, then by name. The first failure stops members that have not started (and the members that depend on the failed one); `--keep-going` builds the rest. Afterwards c3ro lists the failed members, and the exit code is the first failure's. Diagnostics show paths relative to the workspace root. `run` needs one executable target: if the chosen members have several, c3ro lists them as `<member>/<target>` and asks for `-p` (or the target name when it is unique). `clean --deps` removes the root's `.c3ro/`. `--target` (REQ-CLI-005) applies to every chosen member, with the root's `cc`.
 
 `add` and `remove` edit the `c3ro.json` of the package the command runs in (a member, or the root package), or of `-p <name>`. At a virtual root they need `-p`. `fetch` and `update` always resolve the whole workspace and write the root's lock.
 
@@ -92,6 +92,8 @@ Several members are built one after another, dependencies first (by the path dep
 - [x] `c3ro build` in a member builds only it; `-p` and `--workspace` override that
 - [x] `c3ro add` at a virtual root without `-p` fails with a hint
 - [x] `c3ro test` stops at the first member whose tests fail, with its exit code
+- [x] Members build in parallel, a library before its users; `-j 1` and `--keep-going` change that as described
+- [x] A cross build at the root builds every member for the target (checked in CI on macOS and Linux)
 
 ### Dependencies
 
