@@ -365,7 +365,7 @@ struct Job
 	String error;
 }
 
-fn void Job.free(&self) @local
+fn void Job.free(&self)
 {
 	self.commit.free(mem);
 	self.detail.free(mem);
@@ -374,7 +374,7 @@ fn void Job.free(&self) @local
 	self.error.free(mem);
 }
 
-fn void Job.work(&self) @local
+fn void Job.work(&self)
 {
 	Resolver* r = self.r;
 	String detail;
@@ -576,7 +576,7 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base) @l
 }
 
 <* Node indices in tree order: each node followed by the nodes it asked for. *>
-fn void Resolver.tree_order(&self, sz parent, List{sz}* out) @local
+fn void Resolver.tree_order(&self, sz parent, List{sz}* out)
 {
 	foreach (i, n : self.nodes)
 	{
