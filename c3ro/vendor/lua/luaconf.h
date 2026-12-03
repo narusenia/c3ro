@@ -58,6 +58,11 @@
 #endif
 
 
+/* c3ro: POSIX features everywhere but Windows (ADR-0014) */
+#if !defined(_WIN32) && !defined(LUA_USE_POSIX)
+#define LUA_USE_POSIX
+#endif
+
 #if defined(LUA_USE_LINUX)
 #define LUA_USE_POSIX
 #define LUA_USE_DLOPEN		/* needs an extra library: -ldl */

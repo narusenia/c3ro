@@ -6,7 +6,7 @@
   "sources": [ "src/**" ],
   "test-sources": [ "test/**" ],
   "c-sources": [ "vendor/lua/**" ],
-  "cflags": "-DLUA_USE_POSIX -w",
+  "cflags": "-w",
   "output": "build",
   "targets": {
     "c3ro": { "type": "executable" },
