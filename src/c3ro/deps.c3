@@ -1,6 +1,6 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
-import std::io, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
+import std::io, std::thread, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
 import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys;
 
 excuse DEP_FAILED;
@@ -15,7 +15,7 @@ enum SyncMode
 const String DEPS_DIR = ".c3ro/deps";
 
 <* Per-dependency failure text, shown after the spinner line. Temp memory. *>
-String dep_error @local;
+tlocal String dep_error @local;
 
 <* Record why and give the fault: `return fail_dep(...)~;` or `x ?? fail_dep(...)~!`. *>
 fn fault fail_dep(String why) @local
@@ -191,7 +191,7 @@ fn String tshown(Project* p, String file) @local => file.starts_with(p.root.tcon
  REQ-LUA-002, REQ-LUA-004: the library a recipe builds from the checkout `dir`, or NOT_FOUND without a
  recipe. It runs only when nothing was built for this commit and recipe sha256 yet. Sets `sha`.
 *>
-fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String base, String dir, String commit, Spinner* sp, String* sha) @local
+fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String base, String dir, String commit, Tasks* tasks, sz task, String* sha) @local
 {
 	bool from_dep;
 	String? file = recipe::tfind(p.root, base, d.name, d.build, dir, &from_dep);
@@ -220,17 +220,17 @@ fn String? recipe_lib(Project* p, Dep* d, Entry* locked, SyncMode mode, String b
 	if (from_dep)
 	{
 		String notice = string::tformat("  !  running %s from %s (recipes are not sandboxed)\n", shown, d.name);
-		if (sp) sp.print(notice, ui::yellow());
+		if (tasks) tasks.print(notice, ui::yellow());
 	}
-	return recipe::run(file, shown, dir, built, sp) ?? fail_dep(string::tformat("recipe %s failed:\n%s", shown, recipe::last_error))~!;
+	return recipe::run(file, shown, dir, built, tasks, task) ?? fail_dep(string::tformat("recipe %s failed:\n%s", shown, recipe::last_error))~!;
 }
 
 <*
  Bring one dependency into `.c3ro/deps`. Returns the commit (git), the sha256 (registry) or "". `adopt`:
  take the library's own name. `base`: where relative paths of the request start. Sets `recipe_sha` when
- a recipe built it. `sp`: the progress line, null when quiet.
+ a recipe built it. `tasks`: the progress lines (line `task` is this one), null when quiet.
 *>
-fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String base, Spinner* sp, String* detail, String* src, String* recipe_sha) @local
+fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, bool adopt, String base, Tasks* tasks, sz task, String* detail, String* src, String* recipe_sha) @local
 {
 	String dir;
 	String commit;
@@ -280,7 +280,7 @@ fn String? materialize(Project* p, Lock* l, Dep* d, SyncMode mode, String only, 
 	*src = dir;
 	if (d.source != REGISTRY)
 	{
-		String? built = recipe_lib(p, d, l.find(d) ?? null, mode, base, dir, commit, sp, recipe_sha);
+		String? built = recipe_lib(p, d, l.find(d) ?? null, mode, base, dir, commit, tasks, task, recipe_sha);
 		if (catch err = built)
 		{
 			if (err != NOT_FOUND) return err~;
@@ -343,88 +343,247 @@ fn bool same_request(Dep* a, Dep* b) @local => a.source == b.source && a.locatio
 <* `git https://x tag:v1`. Temp memory. *>
 fn String tdescribe(Dep* d) @local => string::tformat("%s %s %s", manifest::source_name(d.source), d.location, d.tref()).trim();
 
-<*
- Resolve `req` (asked for by node `parent`, or by c3ro.json) and then what its own c3ro.json asks for.
- `base` is the directory relative paths in `req` start from. A name seen before is not resolved again;
- a different request for it is a conflict, reported after the whole tree is known.
-*>
-fn bool Resolver.visit(&self, Dep* req, sz parent, int depth, String base) @local
+const int MAX_JOBS = 8;
+
+<* One `materialize` call, on its own thread when others run at the same time. Heap results. *>
+struct Job
 {
-	Dep d = req.copy();
-	bool overridden = @ok(self.m.override(d.name));
-	if (overridden)
-	{
-		d.free();
-		d = self.m.override(req.name)!!.copy();
-	}
-	else if (d.source == PATH && !d.location.starts_with("/") && depth > 0)
-	{
-		String abs = (String)path::tnew(string::tformat("%s/%s", base, d.location))!!;
-		d.location.free(mem);
-		d.location = abs.copy(mem);
-	}
-	sz first = -1;
-	foreach (i, n : self.nodes) if (first < 0 && !n.repeat && n.dep.name == d.name) first = i;
-	self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0 });
-	sz me = self.nodes.len() - 1;
-	if (first >= 0)
-	{
-		if (!same_request(&self.nodes[first].dep, &self.nodes[me].dep))
-		{
-			self.nodes[me].conflict = true;
-			self.conflict = true;
-		}
-		return true;
-	}
-	Ui* ui = &self.app.ui;
-	String label = string::tformat("%s%s", "                "[:math::min(depth * 2, 16)], d.name);
-	Spinner sp;
-	if (ui.normal()) sp.start(&ui.term, label, "  ", ui::green());
+	Resolver* r;
+	sz node;
+	Dep* req;        // what c3ro.json holds, for depth 0
+	bool overridden;
+	bool adopt;
+	String base;     // borrowed
+	Tasks* tasks;
+	sz task;
+	Thread thread;
+	bool ok;
+	String commit;
+	String detail;
+	String dir;
+	String recipe;
+	String error;
+}
+
+fn void Job.free(&self) @local
+{
+	self.commit.free(mem);
+	self.detail.free(mem);
+	self.dir.free(mem);
+	self.recipe.free(mem);
+	self.error.free(mem);
+}
+
+fn void Job.work(&self) @local
+{
+	Resolver* r = self.r;
 	String detail;
 	String dir;
 	String recipe_sha;
-	Dep* dep = &self.nodes[me].dep;
-	String? commit = materialize(self.p, self.lock, dep, self.mode, self.only, depth == 0 && dep.name == self.adopt, base,
-		ui.normal() ? &sp : null, &detail, &dir, &recipe_sha);
-	if (ui.normal()) sp.finish();
-	if (catch commit)
+	dep_error = "";
+	String? commit = materialize(r.p, r.lock, &r.nodes[self.node].dep, r.mode, r.only, self.adopt, self.base,
+		self.tasks, self.task, &detail, &dir, &recipe_sha);
+	if (catch err = commit)
 	{
-		ui.task_failed(label);
-		ui.error(dep_error);
-		return false;
+		self.error = (dep_error.len ? dep_error : string::tformat("%s", err)).copy(mem);
+		if (self.tasks) self.tasks.done(self.task, "✗", ui::red());
+		return;
 	}
-	self.nodes[me].commit = commit.copy(mem);
-	self.nodes[me].recipe = recipe_sha.copy(mem);
-	if (depth == 0 && !overridden)
+	self.ok = true;
+	self.commit = commit.copy(mem);
+	self.detail = detail.copy(mem);
+	self.dir = dir.copy(mem);
+	self.recipe = recipe_sha.copy(mem);
+	if (self.tasks) self.tasks.done(self.task, "✓", ui::green());
+}
+
+fn int run_job(void* arg) @local
+{
+	Job* j = arg;
+	// only the main thread gets a temp allocator by itself
+	@pool_init(mem, 64 * 1024)
 	{
-		// the library's own name, the default branch: c3ro.json is saved with them
-		req.free();
-		*req = dep.copy();
+		j.work();
+	};
+	return 0;
+}
+
+<* Run the jobs, at most MAX_JOBS at once and never two for the same location at once (they share a git mirror). *>
+fn void run_jobs(Job[] jobs) @local
+{
+	List{sz} pending;
+	pending.tinit();
+	for (sz k = 0; k < jobs.len; k++) pending.push(k);
+	while (pending.len())
+	{
+		List{sz} wave;
+		wave.tinit();
+		List{String} locations;
+		locations.tinit();
+		List{sz} rest;
+		rest.tinit();
+		foreach (k : pending)
+		{
+			String loc = jobs[k].r.nodes[jobs[k].node].dep.location;
+			if (wave.len() < MAX_JOBS && !locations.contains(loc))
+			{
+				wave.push(k);
+				locations.push(loc);
+			}
+			else
+			{
+				rest.push(k);
+			}
+		}
+		if (wave.len() == 1)
+		{
+			jobs[wave[0]].work();
+		}
+		else
+		{
+			List{sz} started;
+			started.tinit();
+			foreach (k : wave)
+			{
+				if (catch jobs[k].thread.create(&run_job, &jobs[k]))
+				{
+					jobs[k].work();
+					continue;
+				}
+				started.push(k);
+			}
+			foreach (k : started) (void)jobs[k].thread.join();
+		}
+		pending = rest;
 	}
+}
+
+fn String tlabel(int depth, String name) @local => string::tformat("%s%s", "                "[:math::min(depth * 2, 16)], name);
+
+<*
+ Resolve `reqs` (asked for by node `parent`, or by c3ro.json), at the same time, then what their own
+ c3ro.json files ask for. `base` is the directory relative paths in `reqs` start from. A name seen
+ before is not resolved again; a different request for it is a conflict, reported after the whole tree
+ is known.
+*>
+fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base) @local
+{
+	List{Job} jobs;
+	jobs.init(mem);
+	defer
+	{
+		foreach (&j : jobs) j.free();
+		jobs.free();
+	}
+	foreach (req : reqs)
+	{
+		Dep d = req.copy();
+		bool overridden = @ok(self.m.override(d.name));
+		if (overridden)
+		{
+			d.free();
+			d = self.m.override(req.name)!!.copy();
+		}
+		else if (d.source == PATH && !d.location.starts_with("/") && depth > 0)
+		{
+			String abs = (String)path::tnew(string::tformat("%s/%s", base, d.location))!!;
+			d.location.free(mem);
+			d.location = abs.copy(mem);
+		}
+		sz first = -1;
+		foreach (i, n : self.nodes) if (first < 0 && !n.repeat && n.dep.name == d.name) first = i;
+		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0 });
+		sz me = self.nodes.len() - 1;
+		if (first >= 0)
+		{
+			if (!same_request(&self.nodes[first].dep, &self.nodes[me].dep))
+			{
+				self.nodes[me].conflict = true;
+				self.conflict = true;
+			}
+			continue;
+		}
+		jobs.push({ .r = self, .node = me, .req = req, .overridden = overridden, .base = base,
+			.adopt = depth == 0 && d.name == self.adopt, .task = jobs.len() });
+	}
+	if (!jobs.len()) return true;
+	Ui* ui = &self.app.ui;
+	List{String} labels;
+	labels.tinit();
+	foreach (j : jobs) labels.push(tlabel(depth, self.nodes[j.node].dep.name));
+	Tasks tasks;
+	if (ui.normal())
+	{
+		tasks.start(&ui.term, labels.array_view(), "  ", ui::green());
+		foreach (&j : jobs) j.tasks = &tasks;
+	}
+	run_jobs(jobs.array_view());
+	if (ui.normal()) tasks.finish();
+	// final lines in request order, so the output does not depend on which job ended first
+	bool ok = true;
+	foreach (k, &j : jobs)
+	{
+		if (!j.ok)
+		{
+			ui.task_failed(labels[k]);
+			ok = false;
+			continue;
+		}
+		Node* n = &self.nodes[j.node];
+		n.commit = j.commit.copy(mem);
+		n.recipe = j.recipe.copy(mem);
+		if (depth == 0 && !j.overridden)
+		{
+			// the library's own name, the default branch: c3ro.json is saved with them
+			j.req.free();
+			*j.req = n.dep.copy();
+		}
+		ui.task_ok(labels[k], j.detail);
+	}
+	foreach (j : jobs) if (!j.ok) ui.error(j.error);
+	if (!ok) return false;
 	if (depth == 0)
 	{
-		foreach (i, n : self.nodes)
+		foreach (j : jobs)
 		{
-			if (i != me && n.depth == 0 && n.dep.name == dep.name)
+			foreach (i, n : self.nodes)
 			{
-				ui.task_failed(label);
-				ui.error(string::tformat("'%s' is already a dependency; remove it first", dep.name));
-				return false;
+				if (i != j.node && n.depth == 0 && n.dep.name == self.nodes[j.node].dep.name)
+				{
+					ui.error(string::tformat("'%s' is already a dependency; remove it first", n.dep.name));
+					return false;
+				}
 			}
 		}
 	}
-	ui.task_ok(label, detail);
-	if (!dir.len || !file::is_file(dir.tconcat("/c3ro.json"))) return true;
-	Manifest child;
-	defer child.free();
-	if (catch child.load(dir))
+	foreach (j : jobs)
 	{
-		ui.error(string::tformat("%s: %s", dep.name, child.error.len ? child.error : "cannot read c3ro.json"));
-		return false;
+		if (!j.dir.len || !file::is_file(j.dir.tconcat("/c3ro.json"))) continue;
+		Manifest child;
+		defer child.free();
+		if (catch child.load(j.dir))
+		{
+			ui.error(string::tformat("%s: %s", self.nodes[j.node].dep.name, child.error.len ? child.error : "cannot read c3ro.json"));
+			return false;
+		}
+		// `overrides` of dependencies are ignored
+		List{Dep*} kids;
+		kids.tinit();
+		foreach (&c : child.deps) kids.push(c);
+		if (!self.visit(kids.array_view(), j.node, depth + 1, j.dir)) return false;
 	}
-	// `overrides` of dependencies are ignored
-	foreach (&c : child.deps) if (!self.visit(c, me, depth + 1, dir)) return false;
 	return true;
+}
+
+<* Node indices in tree order: each node followed by the nodes it asked for. *>
+fn void Resolver.tree_order(&self, sz parent, List{sz}* out) @local
+{
+	foreach (i, n : self.nodes)
+	{
+		if (n.parent != parent) continue;
+		out.push(i);
+		self.tree_order(i, out);
+	}
 }
 
 <* The tree with each request; requests of conflicting names in red. *>
@@ -437,8 +596,12 @@ fn void Resolver.print_conflicts(&self) @local
 	ui.error(string::tformat("different requests for %s", string::tjoin(names.array_view(), ", ")));
 	sz width;
 	foreach (n : self.nodes) width = math::max(width, (sz)n.depth * 2 + n.dep.name.len);
-	foreach (&n : self.nodes)
+	List{sz} order;
+	order.tinit();
+	self.tree_order(-1, &order);
+	foreach (at : order)
 	{
+		Node* n = &self.nodes[at];
 		DString head = dstring::temp();
 		head.append("    ");
 		for (int i = 0; i < n.depth * 2; i++) head.append_char(' ');
@@ -496,7 +659,16 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
 	Resolver r = { .app = app, .p = p, .m = m, .lock = &l, .mode = mode, .only = only, .adopt = adopt };
 	r.nodes.init(mem);
 	defer r.free();
-	foreach (&d : m.deps) if (!r.visit(d, -1, 0, p.root)) return false;
+	if (catch recipe::init())
+	{
+		app.ui.error("cannot start recipes");
+		return false;
+	}
+	defer recipe::destroy();
+	List{Dep*} roots;
+	roots.tinit();
+	foreach (&d : m.deps) roots.push(d);
+	if (!r.visit(roots.array_view(), -1, 0, p.root)) return false;
 	if (r.conflict)
 	{
 		r.print_conflicts();

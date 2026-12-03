@@ -1,12 +1,12 @@
 <* Lua build recipes (REQ-LUA-002, REQ-LUA-003, ADR-0005, ADR-0006). *>
 module c3ro::recipe;
-import std::io, std::io::file, std::io::path, std::sort, std::encoding::hex, std::hash::sha256, std::collections::list;
+import std::io, std::thread, std::io::file, std::io::path, std::sort, std::encoding::hex, std::hash::sha256, std::collections::list;
 import cubiq, c3ro::lua, c3ro::ui, c3ro::jsonw, c3ro::toolchain, c3ro::sys;
 
 excuse RECIPE_FAILED;
 
-<* Why the last call failed. Temp memory. *>
-String last_error;
+<* Why the last call on this thread failed. Temp memory. *>
+tlocal String last_error;
 
 const String[*] RESULT_KEYS = { "provides", "sources", "c_sources", "linked_libs", "link", "version" };
 
@@ -87,18 +87,27 @@ fn String? tcached(String built)
 	return NOT_FOUND~;
 }
 
-// What the Lua callbacks of the running recipe report to.
-Spinner* progress @local;
+// One recipe runs at a time: it changes the current directory. The Lua callbacks report to these.
+Mutex running @local;
+Tasks* progress @local;
+sz progress_task @local;
 DString output @local; // heap: output of the last c3ro.run
+
+<* Before recipes may run on several threads. *>
+fn void? init() => running.init();
+fn void destroy() => running.destroy();
 
 <*
  REQ-LUA-003: run the recipe `file` (shown as `shown` in messages) for the dependency checked out in
  `source_dir`, then assemble the library it describes into `<built>/<provides>.c3l`. The recipe's
  scratch directory is `<built>/out`. Relative paths in the recipe start at `source_dir`. Returns the
- library's path; on failure `last_error` says why. Temp memory.
+ library's path; on failure `last_error` says why. `tasks` (may be null) shows the commands' output on
+ line `task`. Recipes wait for each other. Temp memory.
 *>
-fn String? run(String file, String shown, String source_dir, String built, Spinner* sp)
+fn String? run(String file, String shown, String source_dir, String built, Tasks* tasks, sz task)
 {
+	running.lock();
+	defer running.unlock();
 	String text = (String)file::load_temp(file) ?? fail(string::tformat("cannot read %s", file))~!;
 	if (file::is_dir(built)) path::rmtree(path::tnew(built)!)!;
 	String out_dir = built.tconcat("/out");
@@ -108,7 +117,8 @@ fn String? run(String file, String shown, String source_dir, String built, Spinn
 	defer lua::close(l);
 	lua::open_libs(l);
 	set_api(l, source_dir, out_dir);
-	progress = sp;
+	progress = tasks;
+	progress_task = task;
 	output.init(mem);
 	defer output.free();
 	String cwd = (String)path::tcwd()!;
@@ -201,7 +211,7 @@ fn void on_line(void* ctx, String line) @local
 	output.append(line);
 	output.append("\n");
 	String shown = ui::strip_ansi(line).trim();
-	if (progress && shown.len) progress.set_detail(shown);
+	if (progress && shown.len) progress.set_detail(progress_task, shown);
 }
 
 <* c3ro.fs.copy(from, to): a file, or a directory with everything in it. Into `to` when it is a directory. *>
