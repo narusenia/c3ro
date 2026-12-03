@@ -42,6 +42,7 @@ Not planned:
 | REQ-CLI-002 | `build`, `run`, `test`, `clean` through c3c | Must | Draft |
 | REQ-CLI-003 | Compiler error formatting | Must | Draft |
 | REQ-CLI-004 | Verbosity levels | Must | Draft |
+| REQ-CLI-005 | Cross builds | Should | Draft |
 | REQ-DEP-001 | `c3ro.json` manifest | Must | Draft |
 | REQ-DEP-002 | Path dependencies | Must | Draft |
 | REQ-DEP-003 | Git dependencies | Must | Draft |

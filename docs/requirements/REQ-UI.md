@@ -82,8 +82,8 @@ Styles: bold, dim, italic, underline, inverse; foreground and background colors.
 
 ### Acceptance criteria
 
-- [ ] Wide characters (CJK) are measured as two columns
-- [ ] Without color, a badge falls back to `[ERROR]`
+- [x] Wide characters (CJK) are measured as two columns
+- [x] Without color, a badge falls back to `[ERROR]`
 
 ### Dependencies
 
@@ -99,12 +99,12 @@ Styles: bold, dim, italic, underline, inverse; foreground and background colors.
 
 ### Description
 
-`select`, `confirm` and `text` prompts in raw terminal mode (POSIX `termios`). Arrow keys and `j`/`k` in `select`; Ctrl-C cancels and restores the terminal. Without a TTY a prompt fails with a clear error instead of waiting.
+`select`, `confirm` and `text` prompts in raw terminal mode (POSIX `termios`). Arrow keys and `j`/`k` in `select`; Ctrl-C, Ctrl-D and Esc cancel and restore the terminal (`c3ro` then exits with 130). Without a TTY a prompt fails with a clear error instead of waiting. A prompt ends as one line: `✓  question · answer`.
 
 ### Acceptance criteria
 
-- [ ] The terminal mode is restored after normal exit, Ctrl-C and errors
-- [ ] Each prompt works in the `c3ro new` flow
+- [x] The terminal mode is restored after normal exit, Ctrl-C and errors
+- [x] Each prompt works in the `c3ro new` flow
 
 ### Dependencies
 
@@ -139,7 +139,7 @@ Colors: product name, `➜` and `✓` green; `✗` and errors red; paths cyan; s
 
 ### Acceptance criteria
 
-- [ ] Snapshot tests of `build`, `add`, `new` and an error in both color and `NO_COLOR` modes (REQ-OPS-003)
+- [x] Snapshot tests of `build`, `add`, `new` and an error in both color and `NO_COLOR` modes (REQ-OPS-003; `test/snapshots/`, refreshed with `UPDATE_SNAPSHOTS=1`)
 
 ### Dependencies
 

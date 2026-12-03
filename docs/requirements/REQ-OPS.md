@@ -80,8 +80,8 @@ CI: GitHub Actions on macOS and Linux.
 
 ### Description
 
-- A tag push builds release binaries in CI and attaches them to a GitHub Release: macOS arm64 and x86_64, Linux x86_64 and arm64
-- Release asset names follow what mise's `github:` backend detects, so `mise use github:NaruseNia/c3ro` installs c3ro the same way as c3c
+- A tag push (`v<version>`, matching `c3ro --version`) builds release binaries in CI and attaches them to a GitHub Release: macOS arm64 and x86_64, Linux x86_64 and arm64 (`.github/workflows/release.yml`). c3ro builds them itself with `--target` (REQ-CLI-005, ADR-0011) from the optimized `c3ro-release` target, two per runner (macOS arm64, Linux x86_64); each archive is run on a native runner before publishing
+- Release asset names follow what mise's `github:` backend detects (`c3ro-v<version>-<macos|linux>-<aarch64|x86_64>.tar.gz`, holding `c3ro-v<version>-<os>-<arch>/c3ro`, the README and the licenses), so `mise use github:NaruseNia/c3ro` installs c3ro the same way as c3c
 - From source: `mise run install` (default `~/.local/bin`, overridable)
 - Homebrew tap and an install script are planned only
 

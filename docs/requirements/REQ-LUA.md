@@ -79,7 +79,7 @@ API:
 
 - `c3ro.run(cmd, args)`: run without a shell; stdout and stderr are captured and shown in the progress line; a non-zero exit stops the recipe with an error that names the recipe line and shows the output
 - `c3ro.fs.copy(from, to)` (a file, or a directory with its contents; into `to` when it is a directory), `c3ro.fs.mkdir` (with parents), `c3ro.fs.glob` (a sorted list of files), `c3ro.fs.exists`
-- `c3ro.source_dir` (the checkout), `c3ro.out_dir` (an empty scratch directory), `c3ro.target` (`os`: `macos` / `linux`, `arch`: `aarch64` / `x64`), `c3ro.env` (environment variables)
+- `c3ro.source_dir` (the checkout), `c3ro.out_dir` (an empty scratch directory), `c3ro.target` (`os`: `macos` / `linux`, `arch`: `aarch64` / `x64`; the build's target, REQ-CLI-005), `c3ro.cc` (the C compiler for that target, `cc` on the host), `c3ro.env` (environment variables)
 - The recipe runs with `source_dir` as the current directory, so relative paths (in `c3ro.*`, `io`, `os` and the result) start there
 - Globs: `*` and `?` match within one path segment, a `**` segment matches any number of them; a path without wildcards names a file, or a directory meaning everything in it
 
@@ -110,7 +110,7 @@ The library is `<provides>.c3l/` with `src/` (sources, kept relative to the patt
 - A recipe runs when its dependency is fetched, not on every build. It runs again only when the dependency's commit or the recipe's sha256 changes (both are in the lock file)
 - Recipes are not sandboxed (like cargo build scripts). Before the first run of a recipe from a dependency (location 3 of REQ-LUA-002), c3ro prints which script it runs
 - Each recipe runs in a fresh Lua state; recipes run one at a time, also while dependencies are fetched in parallel
-- The built library is kept in `<cache>/built/<url>-<commit>-<recipe sha256>/` (git) or `.c3ro/built/<name>-<files sha256>-<recipe sha256>/` (path; the files' paths and contents, without `.git/` and `.c3ro/`, take the commit's place, so a recipe that writes into its source directory runs on every build). The lock file records the sha256 as `recipe`
+- The built library is kept in `<cache>/built/<url>-<commit>-<recipe sha256>-<os-arch>/` (git) or `.c3ro/built/<name>-<files sha256>-<recipe sha256>-<os-arch>/` (path; the files' paths and contents, without `.git/` and `.c3ro/`, take the commit's place, so a recipe that writes into its source directory runs on every build). The lock file records the sha256 as `recipe`
 - `build`, `run` and `test` fail when the recipe no longer matches the lock file and ask for `c3ro fetch`
 
 ### Acceptance criteria

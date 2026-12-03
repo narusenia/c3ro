@@ -37,7 +37,7 @@ Options:
 - [x] `c3ro new hello && cd hello && c3ro run` prints the template's greeting
 - [x] `c3ro test` passes in a new project
 - [x] Each `--kind` builds with `c3ro build`
-- [ ] `c3ro new` without a name runs the prompts in a TTY and fails with a clear message when stdin is not a TTY
+- [x] `c3ro new` without a name runs the prompts in a TTY and fails with a clear message when stdin is not a TTY
 - [x] An existing non-empty directory is not overwritten
 
 ### Dependencies
@@ -133,3 +133,28 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 ### Dependencies
 
 - None
+
+## REQ-CLI-005: Cross builds
+
+| Item | Value |
+|------|-------|
+| ID | REQ-CLI-005 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+`c3ro build [target] --target <os-arch>` (c3c's target names, such as `linux-x64`, `macos-aarch64`) builds for another platform into `<output>/<os-arch>/` (ADR-0011).
+
+- The C compiler for the target: `"cc": { "<os-arch>": "<command>" }` in c3ro.json (for example `zig cc -target x86_64-linux-gnu`), else `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets. It compiles C sources and links (`--cc` with `--linker=cc`)
+- Libraries built by recipes are built for the target: `c3ro.target` names it and `c3ro.cc` is its C compiler (REQ-LUA-003); the cache keeps one build per target
+- `run` and `test` refuse `--target`
+
+### Acceptance criteria
+
+- [x] On macOS, a project with a recipe-built library and C sources builds for the other architecture, and a host build afterwards still runs
+- [x] c3ro's release archives for macOS and Linux, arm64 and x86_64, are built with `--target` (REQ-OPS-004)
+
+### Dependencies
+
+- REQ-CLI-002, REQ-LUA-003
