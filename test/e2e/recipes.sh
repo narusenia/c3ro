@@ -103,4 +103,16 @@ printf 'module app2;\nimport std::io, wrapper;\nfn void main() => io::printfn("%
 [ "$("$c3ro" -q run)" = "9 2" ] || fail "run with transitive recipe-built libraries"
 rm -rf .c3ro
 "$c3ro" -q build || fail "build transitive recipes from the lock"
+
+# a path dependency built by a recipe is rebuilt when its files change
+cd "$work"
+mkdir -p localc/c3
+printf 'module localc;\nfn int value() => 10;\n' > localc/c3/localc.c3
+printf 'return { provides = "localc", sources = { "c3/**" } }\n' > localc/c3ro.build.lua
+cd app2
+"$c3ro" -q add ../localc || fail "add a path dependency with a recipe"
+printf 'module app2;\nimport std::io, localc;\nfn void main() => io::printfn("%%d", localc::value());\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "10" ] || fail "run with a recipe-built path dependency"
+sed -i.bak 's/=> 10/=> 11/' ../localc/c3/localc.c3
+[ "$("$c3ro" -q run)" = "11" ] || fail "path dependency change not rebuilt"
 echo "recipes e2e ok"
