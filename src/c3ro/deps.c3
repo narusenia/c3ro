@@ -501,9 +501,7 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		}
 		else if (d.source == PATH && !d.location.starts_with("/") && (depth > 0 || base != self.p.root))
 		{
-			// the same directory gets the same location wherever it was asked for: relative to the root inside it
-			String abs = (String)path::tnew(string::tformat("%s/%s", base, d.location))!!;
-			String loc = workspace::inside(abs, self.p.root) ? workspace::trelative(self.p.root, abs) : abs;
+			String loc = tpath_location(base, d.location, self.p.root);
 			d.location.free(mem);
 			d.location = loc.copy(mem);
 		}
@@ -655,6 +653,16 @@ fn String Resolver.tby(&self, String name)
 	return string::tjoin(by.array_view(), ",");
 }
 
+<*
+ Where a relative path dependency written in `base` points, as recorded: relative to `root` inside it, else
+ absolute. The same directory gets the same location wherever it was asked for. Temp memory.
+*>
+fn String tpath_location(String base, String loc, String root)
+{
+	String abs = (String)path::tnew(string::tformat("%s/%s", base, loc))!!;
+	return workspace::inside(abs, root) ? workspace::trelative(root, abs) : abs;
+}
+
 <* A package whose dependencies are resolved: the project, or a workspace member (REQ-WS-002). *>
 struct Pkg
 {
@@ -694,7 +702,19 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	{
 		foreach (pkg : pkgs)
 		{
-			if (l.satisfies(pkg.m, settings)) continue;
+			bool ok = l.satisfies(pkg.m, settings);
+			if (pkg.dir != p.root)
+			{
+				// a member's path dependencies are recorded relative to the root
+				ok = true;
+				foreach (&d : pkg.m.deps)
+				{
+					Dep req = *(settings.override(d.name) ?? d);
+					if (req.source == PATH && !req.location.starts_with("/") && !@ok(settings.override(d.name))) req.location = tpath_location(pkg.dir, req.location, p.root);
+					if (!@ok(l.find(&req))) ok = false;
+				}
+			}
+			if (ok) continue;
 			app.ui.error("c3ro.lock does not match c3ro.json");
 			app.ui.hint("run `c3ro fetch`");
 			return false;
