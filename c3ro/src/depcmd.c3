@@ -152,10 +152,10 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	s.pkgs[t].m = m;
 	// the library's own name wins unless --name was given
 	if (!s.sync(app, SYNC, "", opts.name.len ? "" : added, t)) return 1;
-	// REQ-LUA-002: `recipes/<name>.lua` is found without "build"
+	// REQ-LUA-002: `recipes/<name>.lua` is found without "build", but only at the root of a workspace
 	Dep* last = &m.deps[^1];
 	String build = last.build.starts_with("./") ? last.build[2..] : last.build;
-	if (build == string::tformat("recipes/%s.lua", last.name))
+	if (dir == s.root().root && build == string::tformat("recipes/%s.lua", last.name))
 	{
 		last.build.free(mem);
 		last.build = { };
