@@ -12,10 +12,11 @@ const String[*] RESULT_KEYS = { "provides", "sources", "c_sources", "linked_libs
 
 <*
  REQ-LUA-002: the recipe for dependency `name`. `build` (the entry's own path) is relative to `base`,
- the directory of the c3ro.json that asks for it; `root` is the project's root; `dep_dir` the checkout.
- NOT_FOUND when there is none. Sets `from_dep` for the dependency's own c3ro.build.lua. Temp memory.
+ the directory of the c3ro.json that asks for it; `root` is the project's root; `asker` the workspace or
+ package root around `base` when that is another project, else ""; `dep_dir` the checkout. NOT_FOUND when
+ there is none. Sets `from_dep` for a recipe that comes from another project. Temp memory.
 *>
-fn String? tfind(String root, String base, String name, String build, String dep_dir, bool* from_dep)
+fn String? tfind(String root, String base, String asker, String name, String build, String dep_dir, bool* from_dep)
 {
 	*from_dep = false;
 	if (build.len)
@@ -30,6 +31,12 @@ fn String? tfind(String root, String base, String name, String build, String dep
 	}
 	String consumer = string::tformat("%s/recipes/%s.lua", root, name);
 	if (file::is_file(consumer)) return consumer;
+	String asked = string::tformat("%s/recipes/%s.lua", asker, name);
+	if (asker.len && file::is_file(asked))
+	{
+		*from_dep = true;
+		return asked;
+	}
 	String own = dep_dir.tconcat("/c3ro.build.lua");
 	if (dep_dir.len && file::is_file(own))
 	{

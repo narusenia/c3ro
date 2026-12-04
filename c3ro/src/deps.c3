@@ -284,7 +284,11 @@ fn String? recipe_lib(
 ) @local
 {
 	bool from_dep;
-	String? file = recipe::tfind(p.root, base, d.name, d.build, dir, &from_dep);
+	// a dependency's own dependencies may use the recipes/ of the workspace or package that asks for them
+	String asker = sys::tnormal(base) ?? base;
+	asker = workspace::tfind_root(asker) ?? asker;
+	if (asker == p.root || asker.starts_with(p.root.tconcat("/"))) asker = "";
+	String? file = recipe::tfind(p.root, base, asker, d.name, d.build, dir, &from_dep);
 	if (catch err = file)
 	{
 		if (err != NOT_FOUND) return fail_dep(recipe::last_error)~;

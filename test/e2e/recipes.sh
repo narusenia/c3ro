@@ -125,6 +125,20 @@ printf 'module app2;\nimport std::io, wrapper;\nfn void main() => io::printfn("%
 rm -rf .c3ro
 "$c3ro" -q build || fail "build transitive recipes from the lock"
 
+# transitive without "build": cmath comes from the recipes/ of kit, the package that asks for it
+cd "$work"
+"$c3ro" -q new kit --kind source-lib --vcs none
+mkdir kit/recipes
+{ cat cmath.lua; echo "-- kit"; } > kit/recipes/cmath.lua # not cached yet, so it runs
+printf '{\n  "dependencies": {\n    "cmath": { "git": "file://%s/cmath", "branch": "main" }\n  }\n}\n' "$work" > kit/c3ro.json
+printf 'module kit;\nimport cmath;\nfn int six() => cmath::triple(2);\n' > kit/src/kit.c3
+"$c3ro" -q new app3 --vcs none
+cd app3
+out=$("$c3ro" add ../kit 2>&1) || fail "add a dependency whose recipes/ builds its dependency: $out"
+echo "$out" | grep -q 'running .*kit/recipes/cmath.lua' || fail "the asking package's recipe was not announced: $out"
+printf 'module app3;\nimport std::io, kit;\nfn void main() => io::printfn("%%d", kit::six());\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "6" ] || fail "run with a recipe from the asking package"
+
 # a path dependency built by a recipe is rebuilt when its files change
 cd "$work"
 mkdir -p localc/c3
