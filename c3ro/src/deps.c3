@@ -275,6 +275,23 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	return lib;
 }
 
+<* The lock of the global cache, held while dependencies are resolved; none when there is no cache directory. *>
+fn File? lock_cache(App* app) @local
+{
+	String cache = sys::tcache_dir()!;
+	mkdir_all(cache)!;
+	File f = file::open(cache.tconcat("/lock"), "a")!;
+	sys::keep_from_children(f);
+	if (sys::try_lock(f)) return f;
+	app.ui.step("Waiting", "for another c3ro using the cache");
+	if (catch err = sys::lock(f))
+	{
+		(void)f.close();
+		return err~;
+	}
+	return f;
+}
+
 <* The sha256 of a file in hex, or "" when it cannot be read. Temp memory. *>
 fn String tfile_sha256(String file) @local
 {
@@ -918,6 +935,9 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		app.ui.error(string::tformat("cannot create %s", deps_dir));
 		return false;
 	}
+	// other projects share the cache: a checkout, download or recipe build in progress is not theirs to remove
+	File? cache_lock = lock_cache(app);
+	defer if (try cache_lock) (void)cache_lock.close();
 	if (direct) app.ui.step("Resolving", string::tformat("%d %s", direct, direct == 1 ? "dep" : "deps"));
 	Resolver r = { .app = app, .p = p, .m = settings, .lock = &l, .mode = mode, .only = only };
 	r.nodes.init(mem);
