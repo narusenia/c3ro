@@ -51,6 +51,10 @@ if [ "${OS:-}" != Windows_NT ]; then
 	printf '#!/bin/sh\necho "ld: warning: library '"'"'foo'"'"' was built for a newer platform"\nexec c3c "$@"\n' > "$work/c3c-warns"
 	chmod +x "$work/c3c-warns"
 	C3C="$work/c3c-warns" "$c3ro" -q build 2>&1 | grep -q "library 'foo' was built" || fail "-q hid a warning about a library"
+	# and a linker error about a library is not taken for c3c's "library '...' created."
+	printf '#!/bin/sh\n[ "$1" = --version ] && exec c3c "$@"\necho "ld: library '"'"'nope'"'"' not found"\nexit 1\n' > "$work/c3c-ld-fails"
+	chmod +x "$work/c3c-ld-fails"
+	C3C="$work/c3c-ld-fails" "$c3ro" build 2>&1 | grep -q "library 'nope' not found" || fail "the linker error was hidden"
 fi
 
 err=$("$c3ro" build 2>&1 >/dev/null) || fail "build"

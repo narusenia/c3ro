@@ -33,12 +33,20 @@ fn bool is_noise(String line) @local
 		if (line.contains(n)) return true;
 	}
 	// a warning is never noise, such as `ld: warning: library '...' was built for a newer macOS`
-	if (line.contains("warning:")) return false;
-	foreach (n : (String[]) { "Program linked to executable", "Launching ./", "Program completed with exit code", "library '" })
+	if (is_warning(line)) return false;
+	foreach (n : (String[]) { "Program linked to executable", "Launching ./", "Program completed with exit code" })
 	{
 		if (line.contains(n)) return true;
 	}
-	return false;
+	// c3c's "Source library 'build/x.c3l' created.", not the linker's "library 'x' not found"
+	return line.contains("library '") && line.ends_with("' created.");
+}
+
+<* A warning of c3c, a linker (`ld: warning:`) or MSVC (`warning LNK4099:`, `warning C4244:`). *>
+fn bool is_warning(String line) @local
+{
+	String low = line.to_lower_tcopy();
+	return low.contains("warning:") || low.contains("warning lnk") || low.contains(": warning c");
 }
 
 fn void on_line(void* p, String line) @local
@@ -64,7 +72,7 @@ fn void drain(LineCtx* ctx) @local
 		{
 			ctx.ui.diag(&item.diag, ctx.root);
 		}
-		else if (ctx.ui.verbosity == QUIET && !item.raw.contains("warning:"))
+		else if (ctx.ui.verbosity == QUIET && !is_warning(item.raw))
 		{
 			ctx.held.push(item.raw.copy(mem));
 		}
