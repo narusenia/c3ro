@@ -22,7 +22,8 @@ fn void glob_segments()
 
 fn void glob_files() => @pool()
 {
-	String dir = string::tformat("%s/c3ro-glob-test", path::temp_directory(tmem)!!);
+	// tglob gives paths with '/', also on Windows
+	String dir = string::tformat("%s/c3ro-glob-test", path::temp_directory(tmem)!!).treplace("\\", "/");
 	(void)path::rmtree(path::tnew(dir)!!);
 	path::mkdir(path::tnew(dir.tconcat("/c3/sub"))!!, true)!!;
 	file::save(dir.tconcat("/c3/a.c3"), "")!!;
