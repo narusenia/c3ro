@@ -184,6 +184,15 @@ printf 'module user;\nimport std::io, alpha;\nfn void main() => io::printfn("%%d
 out=$("$c3ro" add "file:///${work#/}/pub@v1" --name gamma 2>&1) && fail "a missing member was accepted"
 echo "$out" | grep -q "no library 'gamma'; it has alpha, beta" || fail "missing member: $out"
 rm -rf .c3ro && "$c3ro" -q build || fail "build from the lock"
+# without --name, the member named like the repository is taken
+cd "$work"
+git clone -q pub alpha
+"$c3ro" -q new user2 --vcs none
+cd user2
+"$c3ro" -q add "file:///${work#/}/alpha@v1" || fail "the member named like the repository was not taken"
+grep -q '"alpha": { "git": "file://.*alpha", "tag": "v1" }' c3ro.json || fail "alpha by repository name: $(cat c3ro.json)"
+printf 'module user2;\nimport std::io, alpha;\nfn void main() => io::printfn("%%d", alpha::four());\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "4" ] || fail "run with the member named like the repository"
 
 # REQ-CLI-007: package puts every library member into dist/ at the root, named by version
 cd "$work/pub"
