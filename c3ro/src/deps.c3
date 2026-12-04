@@ -795,6 +795,9 @@ fn void same_repository(Manifest* child, String dir, Node* from) @local
 	String? cache = sys::tcache_dir();
 	if (catch cache) return;
 	String top = tcheckout_dir(cache, from.dep.location, from.commit);
+	top = sys::tnormal(top) ?? top;
+	// only a workspace's members are found again by name; a plain repository's subdirectories are not
+	if (!workspace::is_root(top)) return;
 	foreach (&c : child.deps)
 	{
 		if (c.source != PATH || sys::is_abs(c.location)) continue;
