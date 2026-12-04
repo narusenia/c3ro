@@ -22,3 +22,4 @@ jobs:
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
       - run: mise run test
+      - run: mise run check:fmt

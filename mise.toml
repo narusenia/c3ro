@@ -112,6 +112,12 @@ c3c compile -C $(find cubiq/src -name '*.c3')
 echo "cubiq boundary ok"
 '''
 
+[tasks."check:fmt"]
+shell = "bash -c" # Git Bash on Windows (ADR-0014)
+description = "c3ro and cubiq are formatted with c3fmt (the one that comes with c3c), with the settings of the root's c3ro.json"
+depends = ["build"]
+run = "c3ro/build/c3ro fmt --check"
+
 [tasks.install]
 shell = "bash -c" # Git Bash on Windows (ADR-0014)
 description = "Build c3ro and copy it to $C3RO_INSTALL_DIR (default ~/.local/bin)"
