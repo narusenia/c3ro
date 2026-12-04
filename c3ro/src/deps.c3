@@ -983,6 +983,10 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		return false;
 	}
 	defer recipe::destroy();
+	// links made for a resolution that fails go again: c3c reads every .c3l in .c3ro/deps
+	List{String} before;
+	before.tinit();
+	foreach (&e : l.entries) before.push(e.name.tcopy());
 	foreach (i, pkg : pkgs)
 	{
 		r.owner = pkg.name;
@@ -990,11 +994,16 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		List{Dep*} roots;
 		roots.tinit();
 		foreach (&d : pkg.m.deps) roots.push(d);
-		if (!r.visit(roots.array_view(), -1, 0, pkg.dir)) return false;
+		if (!r.visit(roots.array_view(), -1, 0, pkg.dir))
+		{
+			prune_links(deps_dir, before.array_view());
+			return false;
+		}
 	}
 	if (r.conflict)
 	{
 		r.print_conflicts();
+		prune_links(deps_dir, before.array_view());
 		return false;
 	}
 	List{String} names;
