@@ -19,6 +19,9 @@ const String[*] RESULT_KEYS = { "provides", "sources", "c_sources", "linked_libs
 fn String? tfind(String root, String base, String asker, String name, String build, String dep_dir, bool* from_dep)
 {
 	*from_dep = false;
+	String consumer = string::tformat("%s/recipes/%s.lua", root, name);
+	// for a dependency of a dependency, the consumer's own recipes/ comes before the asker's "build" (REQ-LUA-002)
+	if (build.len && asker.len && file::is_file(consumer)) return consumer;
 	if (build.len)
 	{
 		String f = sys::is_abs(build) ? build : string::tformat("%s/%s", base, build);
@@ -27,9 +30,9 @@ fn String? tfind(String root, String base, String asker, String name, String bui
 			last_error = string::tformat("recipe %s not found", f);
 			return RECIPE_FAILED~;
 		}
+		*from_dep = asker.len > 0; // another package's "build"
 		return f;
 	}
-	String consumer = string::tformat("%s/recipes/%s.lua", root, name);
 	if (file::is_file(consumer)) return consumer;
 	String asked = string::tformat("%s/recipes/%s.lua", asker, name);
 	if (asker.len && file::is_file(asked))

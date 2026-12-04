@@ -360,7 +360,9 @@ fn String? recipe_lib(
 	if (from_dep)
 	{
 		String notice = string::tformat("  !  running %s from %s (recipes are not sandboxed)\n", shown, d.name);
+		// a warning, so -q (no progress lines) shows it too
 		if (tasks) tasks.print(notice, ui::yellow());
+		if (!tasks) io::eprint(notice);
 	}
 	return recipe::run(
 		file,
