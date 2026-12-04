@@ -128,4 +128,12 @@ if [ "${OS:-}" != Windows_NT ] && [ "$(id -u)" != 0 ]; then
 	echo "$out" | grep -q 'cannot write c3ro.json' || fail "read-only c3ro.json: $out"
 	[ "$(cat c3ro.lock)" = "$before" ] || fail "a failed add changed c3ro.lock"
 fi
+
+# a relative C3RO_CACHE is taken from the current directory, so the links in .c3ro/deps still resolve
+cd "$work/app"
+rm -rf .c3ro
+out=$(C3RO_CACHE=relcache "$c3ro" -q fetch 2>&1) || fail "fetch with a relative C3RO_CACHE: $out"
+[ -d relcache/git ] || fail "the relative cache is not in the current directory"
+[ -e .c3ro/deps/strutil.c3l ] || fail "a link into a relative cache does not resolve"
+rm -rf relcache .c3ro
 echo "deps e2e ok"

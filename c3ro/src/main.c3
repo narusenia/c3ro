@@ -1,5 +1,5 @@
 module c3ro;
-import std::io, std::collections::list, cubiq, c3ro::ui, c3ro::lua;
+import std::io, std::os::env, std::collections::list, cubiq, c3ro::ui, c3ro::lua, c3ro::sys;
 
 const String HELP = `
   Usage: c3ro <command> [options]
@@ -54,6 +54,7 @@ const String HELP = `
 fn int main(String[] args)
 {
 	App app = { .ui = ui::new(NORMAL) };
+	absolute_env();
 	NewOptions new_opts = { .kind = "exe", .git = true };
 	AddOptions add_opts;
 	bool clean_deps;
@@ -264,5 +265,21 @@ fn int main(String[] args)
 			app.ui.error(string::tformat("unknown command '%s'", cmd));
 			app.ui.hint("see c3ro --help");
 			return 2;
+	}
+}
+
+<* Make relative paths in these variables absolute: a recipe changes the directory while other threads fetch. *>
+fn void absolute_env() @local
+{
+	String? cwd = sys::tcwd();
+	if (catch cwd) return;
+	foreach (name : (String[]) { "C3C", "C3FMT", "C3RO_CACHE", "XDG_CACHE_HOME" })
+	{
+		String? v = env::tget_var(name);
+		if (catch v) continue;
+		// a bare command name is looked up in PATH, so only paths are made absolute
+		bool command = name == "C3C" || name == "C3FMT";
+		if (!v.len || sys::is_abs(v) || (command && !v.contains("/") && !v.contains("\\"))) continue;
+		(void)env::set_var(name, sys::tnormal(string::tformat("%s/%s", cwd, v)) ?? v);
 	}
 }
