@@ -212,7 +212,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 - [ ] A second project using the same dependency does not clone or build it again
 - [x] Deleting `.c3ro/` and running `c3ro build` restores it from the cache without network
 - [x] Two `c3ro build` runs in one workspace at once both succeed (macOS, Linux)
-- [ ] The same on Windows (the lock compiles for Windows, but has not run there)
+- [x] The same on Windows (CI)
 
 ### Dependencies
 
