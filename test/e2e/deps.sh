@@ -96,4 +96,20 @@ grep -q '"dependencies": \[ "strutil", "util" \]' project.json || fail "remove: 
 "$c3ro" -q add ../parb || fail "add next to another add"
 wait "$first" || fail "add next to another add: $(cat "$work/add.log")"
 grep -q '"para"' c3ro.json && grep -q '"parb"' c3ro.json || fail "an add was lost: $(cat c3ro.json)"
+
+# a dependency removed from c3ro.json by hand: --locked fails, a plain build drops it from the lock
+cd "$work"
+"$c3ro" -q new gone --vcs none
+cd gone
+"$c3ro" -q add ../para && "$c3ro" -q add ../parb
+sed -i.bak '/"parb"/d' c3ro.json && rm c3ro.json.bak
+out=$("$c3ro" build --locked 2>&1) && fail "build --locked with a removed dependency passed"
+echo "$out" | grep -q 'c3ro.lock does not match c3ro.json' || fail "removed dependency: $out"
+"$c3ro" -q build || fail "build after removing a dependency"
+grep -q '"parb"' c3ro.lock && fail "the lock kept a removed dependency: $(cat c3ro.lock)"
+# the last one too, with .c3ro/ gone
+sed -i.bak '/"para"/d' c3ro.json && rm c3ro.json.bak && rm -rf .c3ro
+"$c3ro" build --locked >/dev/null 2>&1 && fail "build --locked with no dependencies left passed"
+"$c3ro" -q build || fail "build after removing the last dependency"
+grep -q '"para"' c3ro.lock && fail "the lock kept the last dependency: $(cat c3ro.lock)"
 echo "deps e2e ok"

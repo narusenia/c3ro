@@ -868,7 +868,9 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	String deps_dir = string::tformat("%s/%s", p.root, DEPS_DIR);
 	sz direct;
 	foreach (pkg : pkgs) direct += pkg.m.deps.len();
-	if ((mode == FROZEN || mode == AUTO) && direct == 0 && !file::is_dir(deps_dir)) return true;
+	if ((mode == FROZEN || mode == AUTO) && direct == 0 && !l.entries.len() && !file::is_dir(deps_dir)) return true;
+	// --locked: the whole resolved graph must be the locked one, not only the direct requests
+	String locked_text = mode == FROZEN ? l.tformat() : "";
 	if (mode == FROZEN)
 	{
 		foreach (pkg : pkgs)
@@ -932,6 +934,12 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	}
 	quicksort(names.array_view(), fn int (String a, String b) => a.compare_to(b));
 	l.retain(names.array_view());
+	if (mode == FROZEN && l.tformat() != locked_text)
+	{
+		app.ui.error("c3ro.lock does not match c3ro.json");
+		app.ui.hint("run `c3ro fetch`, or build without --locked");
+		return false;
+	}
 	prune_links(deps_dir, names.array_view());
 	if (mode != FROZEN)
 	{
