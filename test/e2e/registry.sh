@@ -59,6 +59,11 @@ mv "$work/reg" "$work/reg.off"
 rm -rf .c3ro
 [ "$("$c3ro" -q run)" = "8" ] || fail "restore from cache without the registry"
 mv "$work/reg.off" "$work/reg"
+# a damaged file in the cache is fetched again, not used
+printf 'damaged' > "$C3RO_CACHE/registry/$first/twice.c3l"
+rm -rf .c3ro
+[ "$("$c3ro" -q run)" = "8" ] || fail "run with a damaged cache file"
+[ "$(sha "$C3RO_CACHE/registry/$first/twice.c3l")" = "$first" ] || fail "the damaged cache file was kept"
 
 # the registry changes the published file: a fresh fetch must refuse it
 (cd "$work" && publish 'x * 3')

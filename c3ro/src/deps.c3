@@ -229,7 +229,12 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	{
 		String cached = string::tformat("%s/registry/%s/%s.c3l", cache, pinned, name);
 		*sha = pinned;
-		if (file::is_file(cached)) return cached;
+		// the name says which bytes it should hold; a damaged file is fetched again
+		if (file::is_file(cached))
+		{
+			if (tfile_sha256(cached) == pinned) return cached;
+			(void)file::delete(cached);
+		}
 	}
 	String tmp = string::tformat("%s/registry/tmp-%s", cache, tsanitize(spec));
 	if (file::is_dir(tmp)) path::rmtree(path::tnew(tmp)!)!;
@@ -255,15 +260,28 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 		foreach (line : why.tsplit("\n")) if (line.starts_with("Failed: '")) why = line["Failed: '".len..].trim_right("'");
 		return fail_dep(string::tformat("fetching %s failed: %s", spec, why))~;
 	}
-	char[32] digest = sha256::hash(file::load_temp(file_path)!);
-	*sha = hex::tencode(digest[..]);
+	*sha = tfile_sha256(file_path);
+	if (!sha.len) return fail_dep(string::tformat("cannot read %s", file_path))~;
 	String dir = string::tformat("%s/registry/%s", cache, *sha);
 	mkdir_all(dir) ?? fail_dep(string::tformat("cannot create %s", dir))~!;
 	String lib = string::tformat("%s/%s.c3l", dir, name);
-	// the path is named by the sha256, so a file already there has these bytes (Windows cannot rename over it)
-	if (file::is_file(lib)) return lib;
+	// the path is named by the sha256: a file already there with these bytes is kept (Windows cannot rename over it)
+	if (file::is_file(lib))
+	{
+		if (tfile_sha256(lib) == *sha) return lib;
+		(void)file::delete(lib);
+	}
 	sys::rename(file_path, lib) ?? fail_dep(string::tformat("cannot move %s into place", file_path))~!;
 	return lib;
+}
+
+<* The sha256 of a file in hex, or "" when it cannot be read. Temp memory. *>
+fn String tfile_sha256(String file) @local
+{
+	String? bytes = (String)file::load_temp(file);
+	if (catch bytes) return "";
+	char[32] digest = sha256::hash(bytes);
+	return hex::tencode(digest[..]);
 }
 
 <* `file` relative to the project root when inside it. Temp memory. *>
