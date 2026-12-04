@@ -60,13 +60,14 @@ For `run`, the program's own stdout, stderr and stdin are passed through unchang
 
 `clean` removes the output directory itself: c3c 0.8.6 `clean` leaves it in place. It refuses an `output` that is absolute or contains `.` / `..`.
 
-`-- args` after `run` go to the program. Build profiles (for example a release flag) are not decided yet; until then the optimization level comes from `project.json`.
+`-- args` after `run` go to the program. The optimization level comes from `project.json`'s `"opt"`; `-O0` to `-O5`, `-Os` or `-Oz` on `build`, `run` or `test` replaces it for that command in every chosen member and is passed to c3c. Named build profiles (for example a release flag) are not decided yet.
 
 ### Acceptance criteria
 
 - [x] `c3ro build` in a subdirectory of a project builds the project
 - [x] `c3ro run -- a b` passes `a b` to the program, and its exit code is returned
 - [x] `c3ro test` returns 1 when a test fails
+- [x] `c3ro build -O2` passes `-O2` to c3c and shows it in the header; other commands refuse `-O`
 - [x] Missing dependencies are fetched before the build, and an up-to-date project does no network access
 
 ### Dependencies
