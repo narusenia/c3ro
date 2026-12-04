@@ -80,7 +80,8 @@ fn void? copy_tree(String from, String to) @local
 		}
 		else
 		{
-			file::save(dst, file::load_temp(src)!)!;
+			// one file at a time in temp memory, not the whole tree
+			@pool() { file::save(dst, file::load_temp(src)!)!; };
 		}
 	}
 }
