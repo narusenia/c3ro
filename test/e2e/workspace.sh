@@ -184,4 +184,19 @@ printf 'module user;\nimport std::io, alpha;\nfn void main() => io::printfn("%%d
 out=$("$c3ro" add "file:///${work#/}/pub@v1" --name gamma 2>&1) && fail "a missing member was accepted"
 echo "$out" | grep -q "no library 'gamma'; it has alpha, beta" || fail "missing member: $out"
 rm -rf .c3ro && "$c3ro" -q build || fail "build from the lock"
+
+# REQ-CLI-007: package puts every library member into dist/ at the root, named by version
+cd "$work/pub"
+out=$("$c3ro" package 2>&1) || fail "package: $out"
+echo "$out" | grep -q 'output: dist/alpha-0.1.0.c3l' && echo "$out" | grep -q 'output: dist/beta-0.1.0.c3l' || fail "package output: $out"
+[ -f dist/alpha-0.1.0.c3l ] && [ -f dist/beta-0.1.0.c3l ] || fail "dist: $(ls dist)"
+[ ! -f dist/tool-0.1.0.c3l ] || fail "a program was packaged"
+rm -rf dist
+(cd libs/beta && "$c3ro" -q package) || fail "package inside a member"
+[ -f dist/beta-0.1.0.c3l ] && [ ! -f dist/alpha-0.1.0.c3l ] || fail "package in a member: $(ls dist)"
+out=$(cd apps/tool && "$c3ro" package 2>&1) && fail "a program was packaged"
+echo "$out" | grep -q 'no source-lib target to package' || fail "package of a program: $out"
+sed -i.bak 's/"version": "0.1.0",//' libs/beta/project.json && rm libs/beta/project.json.bak
+out=$("$c3ro" package 2>&1) && fail "a library without a version was packaged"
+echo "$out" | grep -q 'libs/beta/project.json has no "version"' || fail "no version: $out"
 echo "workspace e2e ok"
