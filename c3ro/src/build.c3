@@ -85,6 +85,12 @@ fn String[] tc3c_argv(Project* p, String[] args)
 	argv.push_all(args);
 	argv.push("--path");
 	argv.push(p.root);
+	if (p.out_abs.len)
+	{
+		// REQ-WS-005: the workspace's "output"; a cross build already names its own --output-dir
+		argv.push_all({ "--build-dir", p.out_abs });
+		if (!@ok(array::index_of(args, "--output-dir"))) argv.push_all({ "--output-dir", p.out_abs });
+	}
 	return argv.array_view();
 }
 
@@ -418,7 +424,7 @@ fn int cmd_clean(App* app, bool deps)
 	);
 	foreach (i : s.chosen)
 	{
-		if (safe_output_dir(s.projects[i].output)) continue;
+		if (s.projects[i].out_abs.len || safe_output_dir(s.projects[i].output)) continue;
 		app.ui.error(
 			string::tformat(
 				"refusing to remove output '%s': not a plain directory inside the project",

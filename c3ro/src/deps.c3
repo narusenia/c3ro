@@ -143,12 +143,24 @@ fn String? library_in(String dir, String* provides) @local
 		};
 	}
 	if (!target.len) return fail_dep(string::tformat("%s has no source-lib target", project_json))~;
+	String output = string::tformat("%s/%s", dir, o.get_string("output") ?? "out");
+	List{String} argv;
+	argv.tinit();
+	argv.push_all({ toolchain::tc3c(), "build", target, "--path", dir });
+	// a workspace member with the root's "output" (REQ-WS-005)
+	String here = sys::tnormal(dir) ?? dir;
+	foreach (pkg : syncing)
+	{
+		if (!pkg.output.len || (sys::tnormal(pkg.dir) ?? pkg.dir) != here) continue;
+		output = pkg.output;
+		argv.push_all({ "--build-dir", output, "--output-dir", output });
+	}
 	DString out = dstring::temp();
-	int? rc = toolchain::run_capture({ toolchain::tc3c(), "build", target, "--path", dir }, &out);
+	int? rc = toolchain::run_capture(argv.array_view(), &out);
 	if (catch rc) return fail_dep(string::tformat("could not run '%s'", toolchain::tc3c()))~;
 	if (rc != 0) return fail_dep(string::tformat("building %s failed:\n%s", target, out.str_view().trim()))~;
 	*provides = target;
-	return string::tformat("%s/%s/%s.c3l", dir, o.get_string("output") ?? "out", target);
+	return string::tformat("%s/%s.c3l", output, target);
 }
 
 <* `ns/name@version` (maybe after `url:`) → `name`. Temp memory. *>
@@ -784,7 +796,11 @@ struct Pkg
 	String name; // "(root)" for the project or the workspace's root package, else the member's name
 	String dir; // absolute
 	Manifest* m;
+	String output; // REQ-WS-005: absolute output directory when the workspace sets one, else ""
 }
+
+<* The packages of the running sync_all, so path dependencies on members build where the members do. *>
+Pkg[] syncing @local;
 
 <*
  Make `.c3ro/deps`, c3ro.lock and project.json match `m` and what its dependencies ask for. c3ro.lock and
@@ -793,7 +809,7 @@ struct Pkg
 *>
 fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only = "", String adopt = "")
 {
-	return sync_all(app, p, m, { { "(root)", p.root, m } }, mode, only, adopt, 0);
+	return sync_all(app, p, m, { { "(root)", p.root, m, "" } }, mode, only, adopt, 0);
 }
 
 <*
@@ -811,6 +827,8 @@ fn bool sync_all(
 	sz adopt_pkg
 ) => @pool()
 {
+	syncing = pkgs;
+	defer syncing = { };
 	Lock l;
 	defer l.free();
 	if (catch l.load(p.root))

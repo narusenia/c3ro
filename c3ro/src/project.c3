@@ -18,6 +18,7 @@ struct Project
 	bool virtual; // REQ-WS-001: a workspace root without project.json
 	String rel; // in a workspace: the directory relative to the root, for messages; borrowed
 	List{String} sources; // patterns of "sources" and "test-sources", for `fmt` (REQ-CLI-006)
+	String out_abs; // REQ-WS-005: absolute output directory from the workspace's "output", else ""; heap
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -94,7 +95,13 @@ fn String Project.tbinary(&self, String target)
 }
 
 <* `file` (relative to the project) as shown to the user: relative to the workspace root in a workspace. Temp memory. *>
-fn String Project.tshown(&self, String file) => self.rel.len ? string::tformat("%s/%s", self.rel, file) : file;
+fn String Project.tshown(&self, String file)
+{
+	if (!self.rel.len) return file;
+	String shown = string::tformat("%s/%s", self.rel, file);
+	// an output in the workspace's "output" is outside the member (REQ-WS-005)
+	return file.starts_with("../") ? sys::tnormal(shown) ?? shown : shown;
+}
 
 <* The target libraries are built for: `cross`, else the host. Temp memory. *>
 fn String Project.ttarget(&self) => self.cross.len ? self.cross : recipe::ttarget();
@@ -105,6 +112,7 @@ fn void Project.free(&self)
 	self.cross.free(mem);
 	self.cross_cc.free(mem);
 	self.output.free(mem);
+	self.out_abs.free(mem);
 	self.opt.free(mem);
 	foreach (s : self.executables) s.free(mem);
 	foreach (s : self.targets) s.free(mem);

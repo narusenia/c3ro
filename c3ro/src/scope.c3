@@ -97,7 +97,22 @@ fn bool open_scope(App* app, Scope* s)
 			check_member(s, &s.manifests[^1], mb);
 		}
 	}
-	foreach (i, &m : s.manifests) s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m });
+	if (s.in_ws && s.ws.m.ws_output.len)
+	{
+		// REQ-WS-005: members build into <root>/<output>/<member>; the root package keeps its own output
+		foreach (i, &p : s.projects)
+		{
+			if (!p.rel.len) continue;
+			String abs = string::tformat("%s/%s/%s", s.ws.root, s.ws.m.ws_output, s.names[i]);
+			p.out_abs = abs.copy(mem);
+			p.output.free(mem);
+			p.output = workspace::trelative(p.root, abs).copy(mem);
+		}
+	}
+	foreach (i, &m : s.manifests)
+	{
+		s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m, s.projects[i].out_abs });
+	}
 	foreach (i, p : s.projects) if (p.root == pkg_root) s.current = i;
 	return choose(app, s);
 }
@@ -246,6 +261,16 @@ fn bool Scope.depends_on(&self, sz i, sz k)
 <* Bring the dependencies of every package in line (REQ-WS-002). *>
 fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adopt = "", sz adopt_pkg = 0)
 {
+	// c3c does not create the parents of --build-dir; one at a time here, before members build in parallel
+	foreach (p : self.projects)
+	{
+		if (!p.out_abs.len || file::is_dir(p.out_abs)) continue;
+		if (catch err = path::mkdir(path::tnew(p.out_abs)!!, true))
+		{
+			app.ui.error(string::tformat("cannot create %s (%s)", p.tshown(p.output), err));
+			return false;
+		}
+	}
 	return sync_all(app, self.root(), &self.manifests[0], self.pkgs.array_view(), mode, only, adopt, adopt_pkg);
 }
 

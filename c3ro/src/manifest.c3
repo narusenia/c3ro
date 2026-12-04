@@ -48,6 +48,7 @@ struct Manifest
 	List{FmtOption} fmt; // REQ-CLI-006: c3fmt settings, sorted by key; read from the root only; heap
 	bool workspace; // REQ-WS-001: this c3ro.json is a workspace root
 	List{String} members; // paths and globs of the members; heap
+	String ws_output; // REQ-WS-005: "output" of "workspace": members build into <root>/<ws_output>/<member>; heap
 	String error; // why parsing failed (heap), for the message
 }
 
@@ -105,6 +106,7 @@ fn void Manifest.free(&self)
 	foreach (s : self.members) s.free(mem);
 	self.members.free();
 	self.c3c.free(mem);
+	self.ws_output.free(mem);
 	self.fetch_url.free(mem);
 	self.error.free(mem);
 }
@@ -216,7 +218,18 @@ fn void? Manifest.parse(&self, String text)
 					}
 					value.@each_entry(; String k, Object* list)
 					{
-						if (k != "members")
+						if (k == "output")
+						{
+							if (!list.is_string() || !plain_dir(list.s))
+							{
+								bad = "\"output\" of \"workspace\" must be a directory inside the root, such as \"build\"";
+							}
+							else
+							{
+								self.ws_output = list.s.copy(mem);
+							}
+						}
+						else if (k != "members")
 						{
 							bad = string::tformat("unknown key \"%s\" in \"workspace\"", k);
 						}
@@ -246,6 +259,14 @@ fn void? Manifest.parse(&self, String text)
 	quicksort(self.deps.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
 	quicksort(self.overrides.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
 	quicksort(self.fmt.array_view(), fn int (FmtOption a, FmtOption b) => a.key.compare_to(b.key));
+}
+
+<* A relative path without "." or ".." segments. *>
+fn bool plain_dir(String dir)
+{
+	if (!dir.len || dir.starts_with("/") || dir.contains("\\") || dir.contains(":")) return false;
+	foreach (s : dir.tsplit("/")) if (!s.len || s == "." || s == "..") return false;
+	return true;
 }
 
 <* A "fmt" value as c3fmt's config file takes it. Temp memory. *>
@@ -372,10 +393,12 @@ fn String Manifest.tformat(&self)
 		);
 		out.append(" },\n");
 	}
-	if (self.workspace) out.appendf(
-		"  \"workspace\": { \"members\": %s },\n",
-		jsonw::tarray(self.members.array_view())
-	);
+	if (self.workspace)
+	{
+		out.appendf("  \"workspace\": { \"members\": %s", jsonw::tarray(self.members.array_view()));
+		if (self.ws_output.len) out.appendf(", \"output\": %s", jsonw::tquote(self.ws_output));
+		out.append(" },\n");
+	}
 	append_deps(&out, "dependencies", self.deps.array_view(), self.overrides.len() > 0);
 	if (self.overrides.len()) append_deps(&out, "overrides", self.overrides.array_view(), false);
 	out.append("}\n");
