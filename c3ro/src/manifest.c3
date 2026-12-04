@@ -1,7 +1,7 @@
 <* c3ro.json (REQ-DEP-001). *>
 module c3ro::manifest;
 import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, std::sort;
-import c3ro::jsonw;
+import c3ro::jsonw, c3ro::ui;
 
 excuse INVALID_MANIFEST;
 
@@ -228,7 +228,7 @@ fn void? Manifest.parse(&self, String text)
 						}
 						else if (k != "members")
 						{
-							bad = string::tformat("unknown key \"%s\" in \"workspace\"", k);
+							bad = tunknown(string::tformat("\"%s\" in \"workspace\"", k));
 						}
 						else if (!list.is_array())
 						{
@@ -245,7 +245,7 @@ fn void? Manifest.parse(&self, String text)
 						}
 					};
 				default:
-					bad = string::tformat("unknown key \"%s\"", key);
+					bad = tunknown(string::tformat("\"%s\"", key));
 			}
 		};
 		if (try b = bad) return self.fail(b);
@@ -322,7 +322,7 @@ fn Dep? parse_dep(String name, Object* e) @local
 			case "rev": d.ref_kind = REV; replace(&d.ref, s); refs++;
 			case "branch": d.ref_kind = BRANCH; replace(&d.ref, s); refs++;
 			case "build": replace(&d.build, s);
-			default: bad = string::tformat("unknown key \"%s\" in dependency \"%s\"", key, name);
+			default: bad = tunknown(string::tformat("\"%s\" in dependency \"%s\"", key, name));
 		}
 	};
 	if (catch bad)
@@ -420,3 +420,8 @@ fn void? Manifest.save(&self, String root) => @pool()
 {
 	file::save(root.tconcat("/c3ro.json"), self.tformat())!;
 }
+
+<* The error for a key c3ro does not know: the file may have been written for a newer c3ro. Temp memory. *>
+fn String tunknown(
+	String what
+) @local => string::tformat("unknown key %s; c3ro %s does not know it, so the file may need a newer c3ro", what, ui::VERSION);

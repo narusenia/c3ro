@@ -32,6 +32,11 @@ out=$("$c3ro" -q run -Os) || fail "run -Os"
 "$c3ro" -v test -O1 2>&1 | grep -q 'test.* -O1' || fail "-O1 not passed to c3c test"
 "$c3ro" fmt -O2 2>/dev/null && fail "-O2 accepted by fmt"
 [ -z "$("$c3ro" -q build 2>&1)" ] || fail "-q build printed something"
+cp c3ro.json c3ro.json.bak
+sed -i.tmp 's|^{|{ "frob": 1,|' c3ro.json
+out=$("$c3ro" build 2>&1) && fail "unknown c3ro.json key accepted"
+echo "$out" | grep -q 'unknown key "frob"; c3ro .* does not know it, so the file may need a newer c3ro' || fail "unknown key message: $out"
+mv c3ro.json.bak c3ro.json && rm -f c3ro.json.tmp
 if [ "$(uname)" = Darwin ]; then
 	# the C file is built for a newer macOS than c3c links for, so ld warns; -q still shows it
 	mkdir csrc && printf 'int one(void) { return 1; }\n' > csrc/one.c
