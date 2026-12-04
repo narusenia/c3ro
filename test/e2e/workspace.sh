@@ -271,4 +271,10 @@ before=$(cat c3ro.lock apps/b/c3ro.json | cksum)
 out=$(cd apps/b && "$c3ro" add ../../../othermylib 2>&1) && fail "another mylib was accepted next to a's"
 echo "$out" | grep -q 'different requests for mylib' || fail "no conflict for an adopted name: $out"
 [ "$(cat c3ro.lock apps/b/c3ro.json | cksum)" = "$before" ] || fail "a conflicting add changed files"
+# workspace add of a package named like a member fails and leaves c3ro.json as it was
+(cd "$work" && "$c3ro" -q new a --vcs none) && mkdir other && mv "$work/a" other/a
+before=$(cksum < c3ro.json)
+out=$("$c3ro" workspace add other/a 2>&1) && fail "a second member named a was added"
+echo "$out" | grep -q "two members are named 'a'" || fail "duplicate member name: $out"
+[ "$(cksum < c3ro.json)" = "$before" ] || fail "a failed workspace add changed c3ro.json"
 echo "workspace e2e ok"

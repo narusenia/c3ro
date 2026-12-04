@@ -15,12 +15,23 @@ fn bool register_member(App* app, String root, String dir)
 	defer ws.free();
 	String rel = workspace::trelative(root, dir);
 	if (ws.covers(rel)) return true;
+	String manifest_path = root.tconcat("/c3ro.json");
+	String old = (String)file::load_temp(manifest_path) ?? "";
 	ws.m.members.push(rel.copy(mem));
 	if (catch ws.m.save(root))
 	{
 		app.ui.error(string::tformat("cannot write %s/c3ro.json", root));
 		return false;
 	}
+	// a member with a taken name, or a workspace itself, would break the workspace: put c3ro.json back
+	Workspace? check = workspace::load(root);
+	if (catch check)
+	{
+		app.ui.error(workspace::last_error);
+		if (old.len) (void)file::save(manifest_path, old);
+		return false;
+	}
+	check.free();
 	app.ui.ok(string::tformat("added %s to the workspace's members", rel));
 	return true;
 }
