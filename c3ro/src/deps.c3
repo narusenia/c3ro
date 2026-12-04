@@ -984,7 +984,11 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		String lock_path = p.root.tconcat("/c3ro.lock");
 		String old = (String)(file::load_temp(lock_path) ?? "");
 		// AUTO: another c3c version alone does not rewrite the lock file
-		if (mode != AUTO || old != l.tformat()) l.c3c = (toolchain::version() ?? "").copy(mem);
+		if (mode != AUTO || old != l.tformat())
+		{
+			l.c3c.free(mem);
+			l.c3c = toolchain::version() ?? "".copy(mem);
+		}
 		if (old != l.tformat())
 		{
 			if (catch l.save(p.root))
