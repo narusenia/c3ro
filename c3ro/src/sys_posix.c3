@@ -61,3 +61,9 @@ fn void? lock(File f)
 
 <* Keep `f` from programs c3ro starts, so a program left running does not hold the project lock. *>
 fn void keep_from_children(File f) => (void)fcntl((CInt)f.fd(), F_SETFD, FD_CLOEXEC);
+
+<* Rename `from` over `to` in one step. *>
+fn void? replace_file(String from, String to) => @pool()
+{
+	if (libc::rename(from.zstr_tcopy(), to.zstr_tcopy()) != 0) return SYS_FAILED~;
+}

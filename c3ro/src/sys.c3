@@ -1,6 +1,6 @@
 <* OS-dependent file operations and paths (ADR-0010, ADR-0014). Links are in sys_posix.c3 and sys_win32.c3. *>
 module c3ro::sys;
-import std::io, std::io::path, std::os::env, libc;
+import std::io, std::io::file, std::io::path, std::os::env, libc;
 
 excuse SYS_FAILED;
 
@@ -22,6 +22,21 @@ fn String? tcwd() => tslashes((String)path::tcwd()!);
 
 <* An executable's file name on this OS: `name.exe` on Windows. Temp memory. *>
 fn String texe(String name, String os) => os == "windows" ? name.tconcat(".exe") : name;
+
+<*
+ Write `data` to `file` through a temporary file next to it, so an interrupted write never leaves `file`
+ cut short (c3ro.json, c3ro.lock, project.json).
+*>
+fn void? save_atomic(String file, String data) => @pool()
+{
+	String tmp = file.tconcat(".tmp");
+	file::save(tmp, data)!;
+	if (catch err = replace_file(tmp, file))
+	{
+		(void)file::delete(tmp);
+		return err~;
+	}
+}
 
 <* Atomic rename within one file system. *>
 fn void? rename(String from, String to) => @pool()

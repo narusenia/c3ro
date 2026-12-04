@@ -1,7 +1,7 @@
 <* c3ro.lock (REQ-DEP-005): what each dependency resolved to. *>
 module c3ro::lock;
 import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, std::sort;
-import c3ro::jsonw, c3ro::manifest;
+import c3ro::jsonw, c3ro::manifest, c3ro::sys;
 
 excuse INVALID_LOCK;
 
@@ -176,5 +176,5 @@ fn String Lock.tformat(&self)
 
 fn void? Lock.save(&self, String root) => @pool()
 {
-	file::save(root.tconcat("/c3ro.lock"), self.tformat())!;
+	sys::save_atomic(root.tconcat("/c3ro.lock"), self.tformat())!;
 }

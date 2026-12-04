@@ -122,3 +122,12 @@ fn void keep_from_children(File f)
 {
 	(void)win32::setHandleInformation((Win32_HANDLE)win32::_get_osfhandle(f.fd()), win32::HANDLE_FLAG_INHERIT, 0);
 }
+
+extern fn Win32_BOOL move_file_ex(WString from, WString to, Win32_DWORD flags) @cname("MoveFileExW") @local;
+const Win32_DWORD MOVE_REPLACE @local = 0x1; // MOVEFILE_REPLACE_EXISTING
+
+<* Move `from` over `to`, which Windows' rename refuses when `to` exists. *>
+fn void? replace_file(String from, String to) => @pool()
+{
+	if (!move_file_ex(wide(from)!, wide(to)!, MOVE_REPLACE)) return SYS_FAILED~;
+}

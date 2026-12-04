@@ -1,7 +1,7 @@
 <* c3ro.json (REQ-DEP-001). *>
 module c3ro::manifest;
 import std::io, std::io::file, std::encoding::json, std::collections::object, std::collections::list, std::sort;
-import c3ro::jsonw, c3ro::ui;
+import c3ro::jsonw, c3ro::ui, c3ro::sys;
 
 excuse INVALID_MANIFEST;
 
@@ -418,7 +418,7 @@ fn void append_deps(DString* out, String key, Dep[] deps, bool more) @local
 
 fn void? Manifest.save(&self, String root) => @pool()
 {
-	file::save(root.tconcat("/c3ro.json"), self.tformat())!;
+	sys::save_atomic(root.tconcat("/c3ro.json"), self.tformat())!;
 }
 
 <* The error for a key c3ro does not know: the file may have been written for a newer c3ro. Temp memory. *>

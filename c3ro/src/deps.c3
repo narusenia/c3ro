@@ -1102,7 +1102,7 @@ fn bool update_project_json(App* app, String dir, String root, String[] names) @
 	}
 	String result = edited!!;
 	if (result == text) return true;
-	if (catch file::save(file_path, result))
+	if (catch sys::save_atomic(file_path, result))
 	{
 		app.ui.error("cannot write project.json");
 		return false;
