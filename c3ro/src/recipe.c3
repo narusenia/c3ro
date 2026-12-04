@@ -237,7 +237,9 @@ fn CInt l_copy(lua::State* l) @local
 fn CInt l_mkdir(lua::State* l) @local
 {
 	String dir = lua::check_string(l, 1);
-	if (catch path::mkdir(path::tnew(dir)!!, true)) return lua::raise(l, string::tformat("cannot create %s", dir));
+	Path? p = path::tnew(dir);
+	if (catch p) return lua::raise(l, string::tformat("cannot create '%s': not a path", dir));
+	if (catch path::mkdir(p, true)) return lua::raise(l, string::tformat("cannot create %s", dir));
 	return 0;
 }
 
