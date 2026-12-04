@@ -59,10 +59,7 @@ fn int cmd_workspace_init(App* app)
 		app.ui.error("cannot write c3ro.json");
 		return 1;
 	}
-	app.ui.ok(
-		existed ? "c3ro.json is a workspace root now; its dependencies stay with the root package"
-			: "Created a workspace root"
-	);
+	app.ui.ok(existed ? "c3ro.json is a workspace root now; its dependencies stay with the root package" : "Created a workspace root");
 	if (app.ui.normal()) app.ui.hint("add members with `c3ro new <dir>` or `c3ro workspace add <dir>`");
 	return 0;
 }

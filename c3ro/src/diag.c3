@@ -37,14 +37,7 @@ fn Diag? parse_diag_line(String s)
 		int? col = head[c2 + 1..].to_int();
 		if (catch line) continue;
 		if (catch col) continue;
-		return {
-			.path = head[:c1],
-			.line = line,
-			.col = col,
-			.severity = sev,
-			.message = s[at + marker.len..],
-			.width = 1
-		};
+		return { .path = head[:c1], .line = line, .col = col, .severity = sev, .message = s[at + marker.len..], .width = 1 };
 	}
 	return NOT_FOUND~;
 }

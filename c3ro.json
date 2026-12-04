@@ -1,6 +1,6 @@
 {
   "c3c": "0.8.6",
-  "fmt": { "align_assignments": false },
+  "fmt": { "align_assignments": false, "max_line_length": 150 },
   "workspace": { "members": [ "c3ro", "cubiq" ] },
   "dependencies": {}
 }

@@ -97,8 +97,7 @@ fn String Project.tbinary(&self, String target)
 {
 	// ADR-0014: executables for Windows end in .exe
 	String file = sys::texe(target, self.ttarget().starts_with("windows") ? "windows" : "");
-	return self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, file)
-		: string::tformat("%s/%s", self.output, file);
+	return self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, file) : string::tformat("%s/%s", self.output, file);
 }
 
 <* `file` (relative to the project) as shown to the user: relative to the workspace root in a workspace. Temp memory. *>

@@ -13,16 +13,11 @@ fn int cmd_package(App* app)
 	List{sz} libs;
 	libs.tinit();
 	foreach (i : s.chosen) if (s.projects[i].libraries.len()) libs.push(i);
-	app.ui.header(
-		"package",
-		libs.len() == 1 ? s.projects[libs[0]].libraries[0] : string::tformat("%d libraries", libs.len())
-	);
+	app.ui.header("package", libs.len() == 1 ? s.projects[libs[0]].libraries[0] : string::tformat("%d libraries", libs.len()));
 	s.print_warnings(app);
 	if (!libs.len())
 	{
-		app.ui.error(
-			s.chosen.len() == 1 ? "no source-lib target to package" : "no member has a source-lib target to package"
-		);
+		app.ui.error(s.chosen.len() == 1 ? "no source-lib target to package" : "no member has a source-lib target to package");
 		app.ui.hint("a library is a target of type \"source-lib\" in project.json");
 		return 1;
 	}
@@ -62,14 +57,7 @@ fn int cmd_package(App* app)
 			String file = string::tformat("%s-%s.c3l", lib, p.version);
 			if (catch err = copy_file(built, string::tformat("%s/%s", dist, file)))
 			{
-				app.ui.error(
-					string::tformat(
-						"cannot copy %s to %s (%s)",
-						p.tshown(string::tformat("%s/%s.c3l", p.output, lib)),
-						DIST_DIR,
-						err
-					)
-				);
+				app.ui.error(string::tformat("cannot copy %s to %s (%s)", p.tshown(string::tformat("%s/%s.c3l", p.output, lib)), DIST_DIR, err));
 				return 1;
 			}
 			made.push(string::tformat("%s/%s", DIST_DIR, file));

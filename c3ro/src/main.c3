@@ -218,9 +218,7 @@ fn int main(String[] args)
 					}
 					return cmd_workspace_add(&app, words[2]);
 				default:
-					app.ui.error(
-						arg.len ? string::tformat("unknown workspace command '%s'", arg) : "missing workspace command"
-					);
+					app.ui.error(arg.len ? string::tformat("unknown workspace command '%s'", arg) : "missing workspace command");
 					app.ui.hint("use `c3ro workspace init` or `c3ro workspace add <dir>`");
 					return 2;
 			}

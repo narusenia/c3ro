@@ -27,10 +27,7 @@ fn void? relink(String target, String link) => @pool()
 	if (dir)
 	{
 		// a junction needs no privilege; mklink is the plain way to make one
-		int? rc = process::run(
-			{ "cmd", "/c", "mklink", "/J", link.treplace("/", "\\"), target.treplace("/", "\\") },
-			INHERIT_ENV
-		);
+		int? rc = process::run({ "cmd", "/c", "mklink", "/J", link.treplace("/", "\\"), target.treplace("/", "\\") }, INHERIT_ENV);
 		if (try rc && rc == 0) return;
 		copy_tree(target, link)!;
 		return;

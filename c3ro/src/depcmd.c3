@@ -259,9 +259,7 @@ fn int cmd_registry(App* app, String command, String arg) => @pool()
 	{
 		foreach (line : text.tsplit("\n"))
 		{
-			if (line.starts_with(
-				"Latest:"
-			)) app.ui.hint(string::tformat("add it: c3ro add %s@%s", arg, line["Latest:".len..].trim()));
+			if (line.starts_with("Latest:")) app.ui.hint(string::tformat("add it: c3ro add %s@%s", arg, line["Latest:".len..].trim()));
 		}
 	}
 	return 0;

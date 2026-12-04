@@ -117,9 +117,7 @@ fn void? Lock.load(&self, String root)
 					mem
 				), .request = (e.get_string(
 					"request"
-				) ?? "").copy(
-					mem
-				), .commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem), .by = tby(e)
+				) ?? "").copy(mem), .commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem), .by = tby(e)
 					.copy(mem), .recipe = (e.get_string("recipe") ?? "").copy(mem) });
 		}
 	};
@@ -149,11 +147,7 @@ fn String Lock.tformat(&self)
 			jsonw::tquote(e.location)
 		);
 		if (e.request.len) out.appendf(", \"request\": %s", jsonw::tquote(e.request));
-		if (e.commit.len) out.appendf(
-			", %s: %s",
-			e.source == REGISTRY ? "\"sha256\"" : "\"commit\"",
-			jsonw::tquote(e.commit)
-		);
+		if (e.commit.len) out.appendf(", %s: %s", e.source == REGISTRY ? "\"sha256\"" : "\"commit\"", jsonw::tquote(e.commit));
 		if (e.recipe.len) out.appendf(", \"recipe\": %s", jsonw::tquote(e.recipe));
 		if (e.by.len) out.appendf(", \"requested-by\": %s", jsonw::tarray(e.by.tsplit(",")));
 		out.append(" }");

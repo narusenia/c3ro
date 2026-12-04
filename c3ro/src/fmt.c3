@@ -14,10 +14,7 @@ fn int cmd_fmt(App* app, bool check)
 	Scope s;
 	defer s.free();
 	if (!open_scope(app, &s)) return 1;
-	app.ui.header(
-		"fmt",
-		check ? "check" : s.chosen.len() == 1 ? "in place" : string::tformat("%d members", s.chosen.len())
-	);
+	app.ui.header("fmt", check ? "check" : s.chosen.len() == 1 ? "in place" : string::tformat("%d members", s.chosen.len()));
 	s.print_warnings(app);
 
 	String root = s.root().root;
@@ -146,8 +143,7 @@ fn int cmd_fmt(App* app, bool check)
 		return 1;
 	}
 	app.ui.ok(
-		changed ? string::tformat("formatted %d of %d files", changed, files.len())
-			: string::tformat("%d files already formatted", files.len())
+		changed ? string::tformat("formatted %d of %d files", changed, files.len()) : string::tformat("%d files already formatted", files.len())
 	);
 	return 0;
 }

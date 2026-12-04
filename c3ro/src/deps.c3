@@ -93,9 +93,7 @@ fn String? resolve_commit(String mirror, Dep* d) @local
 		case NONE: unreachable("ref resolved before");
 	}
 	String? c = git_output({ "--git-dir", mirror, "rev-parse", "--verify", "--quiet", spec });
-	if (catch c) return fail_dep(
-		string::tformat("%s '%s' not found in %s", manifest::ref_name(d.ref_kind), d.ref, d.location)
-	)~;
+	if (catch c) return fail_dep(string::tformat("%s '%s' not found in %s", manifest::ref_name(d.ref_kind), d.ref, d.location))~;
 	return c;
 }
 
@@ -161,9 +159,7 @@ fn String? tworkspace_member(String dir, String want, bool adopt) @local
 	if (adopt && libs.len() == 1) return dirs[0];
 	if (!libs.len()) return fail_dep("the workspace has no library members")~;
 	String list = string::tjoin(libs.array_view(), ", ");
-	if (adopt) return fail_dep(
-		string::tformat("the workspace has several libraries (%s); choose one with --name", list)
-	)~;
+	if (adopt) return fail_dep(string::tformat("the workspace has several libraries (%s); choose one with --name", list))~;
 	return fail_dep(string::tformat("the workspace has no library '%s'; it has %s", want, list))~;
 }
 
@@ -176,19 +172,13 @@ fn String? library_in(String dir, String* provides) @local
 	String manifest_json = dir.tconcat("/manifest.json");
 	if (file::is_file(manifest_json))
 	{
-		Object* o = json::tparse(
-			(String)file::load_temp(manifest_json)!
-		) ?? fail_dep(string::tformat("%s is not valid JSON", manifest_json))~!;
+		Object* o = json::tparse((String)file::load_temp(manifest_json)!) ?? fail_dep(string::tformat("%s is not valid JSON", manifest_json))~!;
 		*provides = o.get_string("provides") ?? fail_dep(string::tformat("%s has no \"provides\"", manifest_json))~!;
 		return dir;
 	}
 	String project_json = dir.tconcat("/project.json");
-	if (!file::is_file(
-		project_json
-	)) return fail_dep(string::tformat("%s has neither manifest.json nor project.json", dir))~;
-	Object* o = json::tparse(
-		(String)file::load_temp(project_json)!
-	) ?? fail_dep(string::tformat("%s is not valid JSON", project_json))~!;
+	if (!file::is_file(project_json)) return fail_dep(string::tformat("%s has neither manifest.json nor project.json", dir))~;
+	Object* o = json::tparse((String)file::load_temp(project_json)!) ?? fail_dep(string::tformat("%s is not valid JSON", project_json))~!;
 	String target;
 	if (try targets = o.get("targets"))
 	{
@@ -251,9 +241,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 		argv.push("--fetch-url");
 		argv.push(p.fetch_url);
 	}
-	argv.push_all(
-		{ "--decompress=no", "--path", tmp, "fetch", pinned.len ? string::tformat("%s:%s", spec, pinned) : spec }
-	);
+	argv.push_all({ "--decompress=no", "--path", tmp, "fetch", pinned.len ? string::tformat("%s:%s", spec, pinned) : spec });
 	DString out = dstring::temp();
 	int? rc = toolchain::run_capture(argv.array_view(), &out);
 	if (catch rc) return fail_dep(string::tformat("could not run '%s'", toolchain::tc3c()))~;
@@ -262,9 +250,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	{
 		// c3c prints `Failed: '<why>'` between its own progress lines
 		String why = out.str_view().trim();
-		foreach (line : why.tsplit(
-			"\n"
-		)) if (line.starts_with("Failed: '")) why = line["Failed: '".len..].trim_right("'");
+		foreach (line : why.tsplit("\n")) if (line.starts_with("Failed: '")) why = line["Failed: '".len..].trim_right("'");
 		return fail_dep(string::tformat("fetching %s failed: %s", spec, why))~;
 	}
 	char[32] digest = sha256::hash(file::load_temp(file_path)!);
@@ -277,10 +263,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 }
 
 <* `file` relative to the project root when inside it. Temp memory. *>
-fn String tshown(
-	Project* p,
-	String file
-) @local => file.starts_with(p.root.tconcat("/")) ? file[p.root.len + 1..] : file;
+fn String tshown(Project* p, String file) @local => file.starts_with(p.root.tconcat("/")) ? file[p.root.len + 1..] : file;
 
 <*
  REQ-LUA-002, REQ-LUA-004: the library a recipe builds from the checkout `dir`, or NOT_FOUND without a
@@ -304,9 +287,7 @@ fn String? recipe_lib(
 	if (catch err = file)
 	{
 		if (err != NOT_FOUND) return fail_dep(recipe::last_error)~;
-		if (mode == FROZEN && locked && locked.recipe.len) return fail_dep(
-			"its recipe is gone since c3ro.lock was written; run `c3ro fetch`"
-		)~;
+		if (mode == FROZEN && locked && locked.recipe.len) return fail_dep("its recipe is gone since c3ro.lock was written; run `c3ro fetch`")~;
 		return NOT_FOUND~;
 	}
 	String shown = tshown(p, file);
@@ -318,27 +299,13 @@ fn String? recipe_lib(
 	if (d.source == GIT)
 	{
 		String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
-		built = string::tformat(
-			"%s/built/%s-%s-%s-%s",
-			cache,
-			tsanitize(d.location),
-			commit[:12],
-			(*sha)[:12],
-			p.ttarget()
-		);
+		built = string::tformat("%s/built/%s-%s-%s-%s", cache, tsanitize(d.location), commit[:12], (*sha)[:12], p.ttarget());
 	}
 	else
 	{
 		// a path dependency has no commit: its files take the commit's place in the key
 		String files = recipe::tsha256_dir(dir) ?? fail_dep(string::tformat("cannot read %s", dir))~!;
-		built = string::tformat(
-			"%s/.c3ro/built/%s-%s-%s-%s",
-			p.root,
-			tsanitize(d.name),
-			files[:12],
-			(*sha)[:12],
-			p.ttarget()
-		);
+		built = string::tformat("%s/.c3ro/built/%s-%s-%s-%s", p.root, tsanitize(d.name), files[:12], (*sha)[:12], p.ttarget());
 	}
 	if (try lib = recipe::tcached(built)) return lib;
 	if (from_dep)
@@ -392,11 +359,7 @@ fn String? materialize(
 			String pinned = @ok(locked) && !refresh ? locked!!.commit : "";
 			lib = registry_lib(p, cache, d.location, pinned, &commit)!;
 			provides = registry_name(d.location);
-			*detail = string::tformat(
-				"%s  %s",
-				commit[:7],
-				pinned.len ? "cached" : manifest::registry_version(d.location)
-			);
+			*detail = string::tformat("%s  %s", commit[:7], pinned.len ? "cached" : manifest::registry_version(d.location));
 		case PATH:
 			dir = sys::is_abs(d.location) ? d.location : string::tformat("%s/%s", p.root, d.location);
 			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is not a directory", dir))~;
@@ -407,9 +370,7 @@ fn String? materialize(
 			if (try locked && !refresh)
 			{
 				commit = locked.commit;
-				if (!file::is_dir(
-					mirror
-				) || !@ok(git_output({ "--git-dir", mirror, "cat-file", "-e", commit.tconcat("^{commit}") })))
+				if (!file::is_dir(mirror) || !@ok(git_output({ "--git-dir", mirror, "cat-file", "-e", commit.tconcat("^{commit}") })))
 				{
 					git_fetch(d.location, mirror)!;
 				}
@@ -431,9 +392,7 @@ fn String? materialize(
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
 	}
-	if (d.source != REGISTRY && !file::is_file(
-		dir.tconcat("/manifest.json")
-	) && !tsource_lib(dir).len && workspace::is_root(dir))
+	if (d.source != REGISTRY && !file::is_file(dir.tconcat("/manifest.json")) && !tsource_lib(dir).len && workspace::is_root(dir))
 	{
 		dir = tworkspace_member(dir, d.name, adopt)!;
 	}
@@ -455,20 +414,12 @@ fn String? materialize(
 	if (provides != d.name)
 	{
 		if (!adopt) return fail_dep(
-			string::tformat(
-				"the library provides '%s', not '%s'; rename the dependency to '%s'",
-				provides,
-				d.name,
-				provides
-			)
+			string::tformat("the library provides '%s', not '%s'; rename the dependency to '%s'", provides, d.name, provides)
 		)~;
 		d.name.free(mem);
 		d.name = provides.copy(mem);
 	}
-	sys::relink(
-		lib,
-		string::tformat("%s/%s/%s.c3l", p.root, DEPS_DIR, d.name)
-	) ?? fail_dep("cannot create the link in .c3ro/deps")~!;
+	sys::relink(lib, string::tformat("%s/%s/%s.c3l", p.root, DEPS_DIR, d.name)) ?? fail_dep("cannot create the link in .c3ro/deps")~!;
 	return commit;
 }
 
@@ -513,8 +464,7 @@ fn void Resolver.free(&self)
 fn bool same_request(Dep* a, Dep* b) @local => a.source == b.source && a.location == b.location && a.tref() == b.tref();
 
 <* `git https://x tag:v1`. Temp memory. *>
-fn String tdescribe(Dep* d) @local => string::tformat("%s %s %s", manifest::source_name(d.source), d.location, d.tref())
-	.trim();
+fn String tdescribe(Dep* d) @local => string::tformat("%s %s %s", manifest::source_name(d.source), d.location, d.tref()).trim();
 
 const int MAX_JOBS = 8;
 
@@ -643,10 +593,7 @@ fn void run_jobs(Job[] jobs) @local
 	}
 }
 
-fn String tlabel(
-	int depth,
-	String name
-) @local => string::tformat("%s%s", "                "[:math::min(depth * 2, 16)], name);
+fn String tlabel(int depth, String name) @local => string::tformat("%s%s", "                "[:math::min(depth * 2, 16)], name);
 
 <*
  Resolve `reqs` (asked for by node `parent`, or by c3ro.json), at the same time, then what their own
@@ -770,13 +717,7 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		defer child.free();
 		if (catch child.load(j.dir))
 		{
-			ui.error(
-				string::tformat(
-					"%s: %s",
-					self.nodes[j.node].dep.name,
-					child.error.len ? child.error : "cannot read c3ro.json"
-				)
-			);
+			ui.error(string::tformat("%s: %s", self.nodes[j.node].dep.name, child.error.len ? child.error : "cannot read c3ro.json"));
 			return false;
 		}
 		// `overrides` of dependencies are ignored
@@ -903,16 +844,7 @@ fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only 
  `sync_deps` for several packages that share `p.root`'s c3ro.lock and .c3ro/: a workspace. `settings` is the
  root's c3ro.json (overrides). `adopt` applies to the package at index `adopt_pkg`.
 *>
-fn bool sync_all(
-	App* app,
-	Project* p,
-	Manifest* settings,
-	Pkg[] pkgs,
-	SyncMode mode,
-	String only,
-	String adopt,
-	sz adopt_pkg
-) => @pool()
+fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode mode, String only, String adopt, sz adopt_pkg) => @pool()
 {
 	syncing = pkgs;
 	defer syncing = { };
@@ -1079,9 +1011,6 @@ fn bool update_project_json(App* app, String dir, String root, String[] names) @
 		app.ui.error("cannot write project.json");
 		return false;
 	}
-	app.ui.ok(
-		dir == root ? "project.json updated"
-			: string::tformat("%s/project.json updated", workspace::trelative(root, dir))
-	);
+	app.ui.ok(dir == root ? "project.json updated" : string::tformat("%s/project.json updated", workspace::trelative(root, dir)));
 	return true;
 }

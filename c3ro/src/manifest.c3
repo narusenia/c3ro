@@ -199,10 +199,7 @@ fn void? Manifest.parse(&self, String text)
 						String? setting = tfmt_value(v);
 						if (catch setting)
 						{
-							bad = string::tformat(
-								"\"fmt\" setting \"%s\" must be a string, an integer or a boolean",
-								k
-							);
+							bad = string::tformat("\"fmt\" setting \"%s\" must be a string, an integer or a boolean", k);
 						}
 						else
 						{
@@ -385,12 +382,7 @@ fn String Manifest.tformat(&self)
 	if (self.fmt.len())
 	{
 		out.append("  \"fmt\": {");
-		foreach (i, f : self.fmt) out.appendf(
-			"%s %s: %s",
-			i ? "," : "",
-			jsonw::tquote(f.key),
-			f.text ? jsonw::tquote(f.value) : f.value
-		);
+		foreach (i, f : self.fmt) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(f.key), f.text ? jsonw::tquote(f.value) : f.value);
 		out.append(" },\n");
 	}
 	if (self.workspace)
@@ -416,12 +408,7 @@ fn void append_deps(DString* out, String key, Dep[] deps, bool more) @local
 	out.appendf("  \"%s\": {\n", key);
 	foreach (i, d : deps)
 	{
-		out.appendf(
-			"    %s: { %s: %s",
-			jsonw::tquote(d.name),
-			jsonw::tquote(source_name(d.source)),
-			jsonw::tquote(d.location)
-		);
+		out.appendf("    %s: { %s: %s", jsonw::tquote(d.name), jsonw::tquote(source_name(d.source)), jsonw::tquote(d.location));
 		if (d.ref_kind != NONE) out.appendf(", %s: %s", jsonw::tquote(ref_name(d.ref_kind)), jsonw::tquote(d.ref));
 		if (d.build.len) out.appendf(", \"build\": %s", jsonw::tquote(d.build));
 		out.append(i + 1 < deps.len ? " },\n" : " }\n");

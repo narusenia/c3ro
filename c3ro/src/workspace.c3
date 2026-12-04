@@ -152,15 +152,11 @@ fn void? find_members(Workspace* ws) @local
 	foreach (pat : ws.m.members)
 	{
 		String p = tclean(pat);
-		if (p.starts_with(
-			".."
-		) || sys::is_abs(pat)) return fail(string::tformat("member \"%s\" is outside the workspace", pat));
+		if (p.starts_with("..") || sys::is_abs(pat)) return fail(string::tformat("member \"%s\" is outside the workspace", pat));
 		if (!has_wildcard(p))
 		{
 			String dir = p.len ? string::tformat("%s/%s", ws.root, p) : ws.root;
-			if (!file::is_file(
-				dir.tconcat("/project.json")
-			)) return fail(string::tformat("member \"%s\" has no project.json", pat));
+			if (!file::is_file(dir.tconcat("/project.json"))) return fail(string::tformat("member \"%s\" has no project.json", pat));
 			ws.add(dir);
 			continue;
 		}
@@ -174,16 +170,9 @@ fn void? find_members(Workspace* ws) @local
 		for (sz k = i + 1; k < ws.members.len(); k++)
 		{
 			if (ws.members[k].name == a.name) return fail(
-				string::tformat(
-					"two members are named '%s': %s and %s",
-					a.name,
-					a.rel.len ? a.rel : ".",
-					ws.members[k].rel
-				)
+				string::tformat("two members are named '%s': %s and %s", a.name, a.rel.len ? a.rel : ".", ws.members[k].rel)
 			);
 		}
-		if (a.rel.len && is_root(
-			a.dir
-		)) return fail(string::tformat("member %s is a workspace itself; workspaces do not nest", a.rel));
+		if (a.rel.len && is_root(a.dir)) return fail(string::tformat("member %s is a workspace itself; workspaces do not nest", a.rel));
 	}
 }

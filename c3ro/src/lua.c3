@@ -17,13 +17,7 @@ extern char lua_ident @local; // first byte of "$LuaVersion: Lua 5.4.9  Copyrigh
 extern fn State* new_state() @cname("luaL_newstate");
 extern fn void open_libs(State* l) @cname("luaL_openlibs");
 extern fn void close(State* l) @cname("lua_close");
-extern fn CInt load_buffer(
-	State* l,
-	char* buff,
-	usz size,
-	ZString name,
-	ZString mode = null
-) @cname("luaL_loadbufferx");
+extern fn CInt load_buffer(State* l, char* buff, usz size, ZString name, ZString mode = null) @cname("luaL_loadbufferx");
 extern fn void where(State* l, CInt level) @cname("luaL_where");
 extern fn void concat(State* l, CInt n) @cname("lua_concat");
 extern fn CInt pcall(State* l, CInt nargs, CInt nresults, CInt msgh, iptr ctx = 0, void* k = null) @cname("lua_pcallk");

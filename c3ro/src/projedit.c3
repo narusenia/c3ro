@@ -123,7 +123,6 @@ fn sz skip_value(String t, sz i) @local
 		}
 		return i;
 	}
-	while (i < t.len && t[i] != ',' && t[i] != '}' && t[i] != ' ' && t[i] != '\n' && t[i] != '\t' && t[i] != '\r'
-		&& t[i] != '/') i++;
+	while (i < t.len && t[i] != ',' && t[i] != '}' && t[i] != ' ' && t[i] != '\n' && t[i] != '\t' && t[i] != '\r' && t[i] != '/') i++;
 	return i;
 }

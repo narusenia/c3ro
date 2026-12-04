@@ -64,9 +64,7 @@ fn bool open_scope(App* app, Scope* s)
 		if (pkg_root.len && workspace::inside(pkg_root, ws_root) && !@ok(s.ws.at(pkg_root)))
 		{
 			// a package the workspace does not list stays standalone (REQ-WS-001)
-			if (app.ui.verbosity == VERBOSE) app.ui.hint(
-				string::tformat("%s is not a member of the workspace at %s", pkg_root, ws_root)
-			);
+			if (app.ui.verbosity == VERBOSE) app.ui.hint(string::tformat("%s is not a member of the workspace at %s", pkg_root, ws_root));
 			s.ws.free();
 			s.in_ws = false;
 		}
@@ -130,13 +128,7 @@ fn bool add_package(App* app, Scope* s, String dir, String rel, String name) @lo
 	Manifest m;
 	if (catch m.load(dir))
 	{
-		app.ui.error(
-			string::tformat(
-				"%s%s",
-				rel.len ? rel.tconcat("/c3ro.json: ") : "",
-				m.error.len ? m.error : "cannot read c3ro.json"
-			)
-		);
+		app.ui.error(string::tformat("%s%s", rel.len ? rel.tconcat("/c3ro.json: ") : "", m.error.len ? m.error : "cannot read c3ro.json"));
 		m.free();
 		return false;
 	}
@@ -164,12 +156,7 @@ fn void check_member(Scope* s, Manifest* m, Member* mb) @local
 	);
 	if (file::is_file(mb.dir.tconcat("/c3ro.lock")) || file::is_dir(mb.dir.tconcat("/.c3ro")))
 	{
-		s.warn(
-			string::tformat(
-				"%s: its own c3ro.lock and .c3ro/ are not used in the workspace; they can be deleted",
-				mb.rel
-			)
-		);
+		s.warn(string::tformat("%s: its own c3ro.lock and .c3ro/ are not used in the workspace; they can be deleted", mb.rel));
 	}
 	if (file::is_dir(
 		mb.dir.tconcat("/recipes")
@@ -277,7 +264,6 @@ fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adop
 <* The header's detail: the optimization level of the one package, or how many members. Temp memory. *>
 fn String Scope.tdetail(&self, App* app)
 {
-	String d = self.chosen.len() == 1 ? self.projects[self.chosen[0]].opt
-		: string::tformat("%d members", self.chosen.len());
+	String d = self.chosen.len() == 1 ? self.projects[self.chosen[0]].opt : string::tformat("%d members", self.chosen.len());
 	return app.target.len ? string::tformat("%s • %s", d, app.target) : d;
 }

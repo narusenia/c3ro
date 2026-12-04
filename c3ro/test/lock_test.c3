@@ -21,9 +21,7 @@ fn void satisfies_only_matching_requests()
 	assert(!l.satisfies(&changed));
 	Manifest pinned;
 	defer pinned.free();
-	pinned.parse(
-		`{ "dependencies": { "a": { "git": "u", "tag": "v2" } }, "overrides": { "a": { "git": "u", "tag": "v1" } } }`
-	)!!;
+	pinned.parse(`{ "dependencies": { "a": { "git": "u", "tag": "v2" } }, "overrides": { "a": { "git": "u", "tag": "v1" } } }`)!!;
 	assert(l.satisfies(&pinned), "an override replaces the request");
 	test::eq(l.tformat().contains(`"requested-by": [ "(root)" ]`), true);
 	l.set(&m.deps[1], "", "(root)", "f00d");

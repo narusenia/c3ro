@@ -34,11 +34,7 @@ struct Saved
 
 fn Win32_HANDLE handle_of(File* f) @private
 {
-	return win32::getStdHandle(
-		f == io::stdout() ? win32::STD_OUTPUT_HANDLE
-			: f == io::stderr() ? win32::STD_ERROR_HANDLE
-			: win32::STD_INPUT_HANDLE
-	);
+	return win32::getStdHandle(f == io::stdout() ? win32::STD_OUTPUT_HANDLE : f == io::stderr() ? win32::STD_ERROR_HANDLE : win32::STD_INPUT_HANDLE);
 }
 
 <* Let the console interpret escape sequences (colors, cursor moves) and UTF-8. False on an old console. *>
