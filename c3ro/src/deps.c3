@@ -99,10 +99,16 @@ fn String? resolve_commit(String mirror, Dep* d) @local
 	return c;
 }
 
+<* Where `checkout` puts `commit` of `url`. Temp memory. *>
+fn String tcheckout_dir(String cache, String url, String commit) @local
+{
+	return string::tformat("%s/src/%s-%s", cache, tsanitize(url), commit[:12]);
+}
+
 <* An unpacked copy of `commit` in the cache, shared by every project. *>
 fn String? checkout(String cache, String url, String mirror, String commit) @local
 {
-	String dir = string::tformat("%s/src/%s-%s", cache, tsanitize(url), commit[:12]);
+	String dir = tcheckout_dir(cache, url, commit);
 	if (file::is_dir(dir)) return dir;
 	String tmp = dir.tconcat(".tmp");
 	if (file::is_dir(tmp)) path::rmtree(path::tnew(tmp)!)!;
@@ -110,6 +116,55 @@ fn String? checkout(String cache, String url, String mirror, String commit) @loc
 	git({ "-C", tmp, "checkout", "--quiet", "--detach", commit })!;
 	sys::rename(tmp, dir) ?? fail_dep(string::tformat("cannot move %s into place", tmp))~!;
 	return dir;
+}
+
+<* The name of the first source-lib target in `dir`'s project.json, or "". Temp memory. *>
+fn String tsource_lib(String dir) @local
+{
+	char[]? data = file::load_temp(dir.tconcat("/project.json"));
+	if (catch data) return "";
+	Object*? o = json::tparse((String)data);
+	if (catch o) return "";
+	String target;
+	if (try targets = o.get("targets"))
+	{
+		targets.@each_entry(; String name, Object* t)
+		{
+			if (!target.len && (t.get_string("type") ?? "") == "source-lib") target = name;
+		};
+	}
+	return target;
+}
+
+<*
+ REQ-DEP-010: `dir` is a workspace root without a library of its own. The member whose library (source-lib
+ target) or directory is named `want`; with `adopt` (a name not chosen yet), the only library member.
+ Temp memory.
+*>
+fn String? tworkspace_member(String dir, String want, bool adopt) @local
+{
+	Workspace? ws = workspace::load(dir);
+	if (catch ws) return fail_dep(workspace::last_error)~;
+	defer ws.free();
+	List{String} libs;
+	List{String} dirs;
+	libs.tinit();
+	dirs.tinit();
+	foreach (mb : ws.members)
+	{
+		String lib = tsource_lib(mb.dir);
+		if (!lib.len) continue;
+		if (lib == want || mb.name == want) return mb.dir.tcopy();
+		libs.push(lib);
+		dirs.push(mb.dir.tcopy());
+	}
+	if (adopt && libs.len() == 1) return dirs[0];
+	if (!libs.len()) return fail_dep("the workspace has no library members")~;
+	String list = string::tjoin(libs.array_view(), ", ");
+	if (adopt) return fail_dep(
+		string::tformat("the workspace has several libraries (%s); choose one with --name", list)
+	)~;
+	return fail_dep(string::tformat("the workspace has no library '%s'; it has %s", want, list))~;
 }
 
 <*
@@ -375,6 +430,12 @@ fn String? materialize(
 				*detail = string::tformat("%s  %s", commit[:7], d.tref());
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
+	}
+	if (d.source != REGISTRY && !file::is_file(
+		dir.tconcat("/manifest.json")
+	) && !tsource_lib(dir).len && workspace::is_root(dir))
+	{
+		dir = tworkspace_member(dir, d.name, adopt)!;
 	}
 	*src = dir;
 	if (d.source != REGISTRY)
@@ -719,12 +780,38 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 			return false;
 		}
 		// `overrides` of dependencies are ignored
+		Node* from = &self.nodes[j.node];
+		if (from.dep.source == GIT) same_repository(&child, j.dir, from);
 		List{Dep*} kids;
 		kids.tinit();
 		foreach (&c : child.deps) kids.push(c);
 		if (!self.visit(kids.array_view(), j.node, depth + 1, j.dir)) return false;
 	}
 	return true;
+}
+
+<*
+ REQ-DEP-010: path dependencies of `child` (read from `dir`, inside the checkout of git node `from`) that
+ point inside the same checkout become requests for the same repository and ref, so a workspace member
+ brings its sibling members and c3ro.lock records no cache path.
+*>
+fn void same_repository(Manifest* child, String dir, Node* from) @local
+{
+	String? cache = sys::tcache_dir();
+	if (catch cache) return;
+	String top = tcheckout_dir(cache, from.dep.location, from.commit);
+	foreach (&c : child.deps)
+	{
+		if (c.source != PATH || sys::is_abs(c.location)) continue;
+		String abs = sys::tnormal(string::tformat("%s/%s", dir, c.location)) ?? "";
+		if (abs != top && !abs.starts_with(top.tconcat("/"))) continue;
+		c.source = GIT;
+		c.location.free(mem);
+		c.location = from.dep.location.copy(mem);
+		c.ref_kind = from.dep.ref_kind;
+		c.ref.free(mem);
+		c.ref = from.dep.ref.copy(mem);
+	}
 }
 
 <* Node indices in tree order: each node followed by the nodes it asked for. *>
