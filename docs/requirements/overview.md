@@ -15,7 +15,7 @@ Decisions and their reasons are recorded in `docs/adr/`.
 
 ### In scope (v0.1)
 
-- Commands: `new`, `build`, `run`, `test`, `clean`, `fmt`, `add`, `remove`, `fetch`, `update` (`REQ-CLI`, `REQ-DEP`)
+- Commands: `new`, `build`, `run`, `test`, `clean`, `fmt`, `package`, `add`, `remove`, `fetch`, `update` (`REQ-CLI`, `REQ-DEP`)
 - Dependency sources: the c3c library registry (through `c3c fetch`), git, path (`REQ-DEP`)
 - Lua 5.4 embedded in c3ro for build recipes (`REQ-LUA`)
 - cubiq: styles and colors, spinners, multi-line progress, badges and boxes, prompts (`REQ-UI`)
@@ -45,6 +45,7 @@ Not planned:
 | REQ-CLI-004 | Verbosity levels | Must | Draft |
 | REQ-CLI-005 | Cross builds | Should | Draft |
 | REQ-CLI-006 | `c3ro fmt` | Should | Draft |
+| REQ-CLI-007 | `c3ro package` | Should | Draft |
 | REQ-DEP-001 | `c3ro.json` manifest | Must | Draft |
 | REQ-DEP-002 | Path dependencies | Must | Draft |
 | REQ-DEP-003 | Git dependencies | Must | Draft |

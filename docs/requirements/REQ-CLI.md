@@ -188,3 +188,30 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 ### Dependencies
 
 - REQ-CLI-002, REQ-DEP-001, REQ-WS-003
+
+## REQ-CLI-007: `c3ro package`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-CLI-007 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+`c3ro package` builds the source-lib targets of the chosen packages and copies each `.c3l` to `dist/<name>-<version>.c3l` at the project or workspace root, for a GitHub Release or for users of c3c alone (ADR-0017).
+
+- Packages are chosen as for `build` (REQ-WS-003); in a workspace the members without a source-lib target are skipped. With nothing to package, it fails
+- `<version>` is `"version"` of the member's `project.json`; a library without one fails before anything is built
+- Dependencies are not bundled: c3c lists their names in the `.c3l`'s `manifest.json`, and libraries of the same workspace are packaged next to it
+- `dist/` is in the `.gitignore` that `new` writes
+
+### Acceptance criteria
+
+- [x] In a workspace with the libraries alpha and beta and a program, `package` at the root writes `dist/alpha-0.1.0.c3l` and `dist/beta-0.1.0.c3l` and nothing for the program
+- [x] Inside a member, `package` packages that member only; for a program it fails
+- [x] A library without `"version"` fails
+
+### Dependencies
+
+- REQ-CLI-002, REQ-WS-003
