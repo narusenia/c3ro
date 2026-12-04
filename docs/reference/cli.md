@@ -211,7 +211,7 @@ Which members a command works on:
 - Inside a member: that member
 - `-p <member>`: that member, from anywhere in the workspace; `--workspace`: every member
 
-Members are built in parallel (`-j`), each after the members it depends on through path dependencies. The first failure stops the members that have not started, unless `--keep-going`. `add` and `remove` edit one package's `c3ro.json` (at a root without a package of its own they need `-p`); `fetch` and `update` always resolve the whole workspace.
+Members are built in parallel (`-j`), each after the members it depends on through path dependencies. `build` first builds the library members (with a source-lib target) one at a time, since c3c reads every library in `.c3ro/deps` while another member builds. The first failure stops the members that have not started, unless `--keep-going`. `add` and `remove` edit one package's `c3ro.json` (at a root without a package of its own they need `-p`); `fetch` and `update` always resolve the whole workspace.
 
 ## Several c3ro processes
 
