@@ -146,8 +146,9 @@ fn void Ui.raw(&self, String line)
 <* Draw a c3c diagnostic with a source excerpt (REQ-CLI-003). `root` shortens the path. *>
 fn void Ui.diag(&self, Diag* d, String root) => @pool()
 {
-	String shown = d.path;
-	if (shown.starts_with(root) && shown.len > root.len + 1) shown = shown[root.len + 1..];
+	// c3c may print backslashes on Windows; a sibling such as /r/app_lib is not inside /r/app
+	String shown = env::WIN32 ? d.path.treplace("\\", "/") : d.path;
+	if (shown.starts_with(root.tconcat("/")) && shown.len > root.len + 1) shown = shown[root.len + 1..];
 	self.term.print("\n  ");
 	switch (d.severity)
 	{
