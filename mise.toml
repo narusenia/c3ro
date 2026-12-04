@@ -65,7 +65,7 @@ mise run test:examples
 
 [tasks."test:e2e"]
 shell = "bash -c" # Git Bash on Windows (ADR-0014)
-description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path, git and registry dependencies, transitive resolution, workspaces, Lua recipes, progress and prompts in a terminal, output snapshots)"
+description = "Build c3ro and drive it end to end in temporary directories (commands, errors, path, git and registry dependencies, transitive resolution, workspaces, Lua recipes, fmt, progress and prompts in a terminal, output snapshots)"
 depends = ["build"]
 run = """
 set -eu
@@ -75,6 +75,7 @@ bash test/e2e/registry.sh c3ro/build/c3ro
 bash test/e2e/transitive.sh c3ro/build/c3ro
 bash test/e2e/workspace.sh c3ro/build/c3ro
 bash test/e2e/recipes.sh c3ro/build/c3ro
+bash test/e2e/fmt.sh c3ro/build/c3ro
 # no pseudo terminals (`script`) on Windows
 if [ "${OS:-}" != Windows_NT ]; then
 	bash test/e2e/tty.sh c3ro/build/c3ro
