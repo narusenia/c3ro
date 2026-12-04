@@ -385,6 +385,27 @@ fn int cmd_test(App* app, String[] extra)
 	s.print_warnings(app);
 	if (!check_c3c(app, s.root())) return 1;
 	if (!s.sync(app, FROZEN)) return 1;
+	// c3c tests an executable or test target; a member of source libraries only has nothing to run
+	List{sz} keep;
+	keep.tinit();
+	foreach (i : s.chosen)
+	{
+		Project* p = &s.projects[i];
+		if (p.virtual || p.targets.len() > p.libraries.len())
+		{
+			keep.push(i);
+			continue;
+		}
+		app.ui.step("Skipping", tdisplay_name(p, ""), "(no executable or test target)");
+	}
+	if (!keep.len())
+	{
+		app.ui.error("nothing to test: no executable or test target");
+		app.ui.hint("add a target such as \"<name>_test\": { \"type\": \"test\" } to project.json");
+		return 1;
+	}
+	s.chosen.clear();
+	s.chosen.push_all(keep.array_view());
 	return run_members(app, &s, TEST, "", extra);
 }
 

@@ -117,6 +117,15 @@ out=$("$c3ro" test 2>&1) && fail "a failing member test passed"
 echo "$out" | grep -q 'Testing   util' && fail "test went on after a failure: $out"
 rm apps/cli/test/cli_test.c3
 
+# a member of source libraries only is skipped by test; alone, it fails with a hint
+cp libs/core/project.json libs/core/project.json.bak
+sed -i.tmp '/"core_test"/d; s/"type": "source-lib" },/"type": "source-lib" }/' libs/core/project.json && rm libs/core/project.json.tmp
+out=$("$c3ro" test 2>&1) || fail "test with a member without tests: $out"
+echo "$out" | grep -q 'Skipping    core' || fail "core not skipped: $out"
+out=$("$c3ro" test -p core 2>&1) && fail "test of a member without tests passed"
+echo "$out" | grep -q 'nothing to test' || fail "no hint for a member without tests: $out"
+mv libs/core/project.json.bak libs/core/project.json
+
 # REQ-WS-001: a package inside the root but not a member stays standalone
 (cd "$work" && "$c3ro" -q new demo --vcs none) && mv "$work/demo" examples-demo
 (cd examples-demo && "$c3ro" -q build) || fail "standalone package inside the root"
