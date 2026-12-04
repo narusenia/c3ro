@@ -48,7 +48,8 @@ set -eu
 # a copy builds the new binary, so the running one is never overwritten
 mkdir -p .c3ro/stage
 cp c3ro/build/c3ro .c3ro/stage/c3ro
-.c3ro/stage/c3ro -q build -p c3ro c3ro
+# CI builds from the committed c3ro.lock and fails when it is stale
+.c3ro/stage/c3ro -q build -p c3ro c3ro ${CI:+--locked}
 '''
 
 [tasks.test]

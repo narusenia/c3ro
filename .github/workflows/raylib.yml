@@ -31,5 +31,5 @@ jobs:
       - working-directory: examples/raylib
         run: |
           ../../c3ro/build/c3ro fetch
-          ../../c3ro/build/c3ro build
+          ../../c3ro/build/c3ro build --locked
           test -f build/window || test -f build/window.exe

@@ -40,7 +40,7 @@ jobs:
           fi
           mkdir -p dist
           for target in ${{ matrix.targets }}; do
-            c3ro/build/c3ro build -p c3ro c3ro-release --target "$target"
+            c3ro/build/c3ro build --locked -p c3ro c3ro-release --target "$target"
             os=${target%%-*}; arch=${target#*-}
             [ "$arch" = x64 ] && arch=x86_64
             dir="c3ro-v$version-$os-$arch"
