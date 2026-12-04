@@ -33,13 +33,14 @@ c3ro's own settings live in `c3ro.json` next to `project.json` (ADR-0002). `proj
 - `fmt`: settings for c3fmt, used by `c3ro fmt` (REQ-CLI-006)
 - The key is the library name c3c sees (`provides` of the `.c3l`)
 
-Parsed with the C3 standard library JSON parser. Unknown keys are an error naming the key and the entry (the parser gives no file positions). When c3ro writes the file (`add`, `remove`), dependencies and overrides are sorted by name and each entry is on one line.
+Parsed with the C3 standard library JSON parser. Unknown keys are an error naming the key and the entry (the parser gives no file positions), and saying that the file may need a newer c3ro than the running version. When c3ro writes the file (`add`, `remove`), dependencies and overrides are sorted by name and each entry is on one line.
 
 ### Acceptance criteria
 
 - [x] Each example entry above parses
 - [x] An entry with two sources, or `git` without a ref, is rejected with a message naming the entry
 - [x] A missing `c3ro.json` means no dependencies
+- [x] An unknown key names the running c3ro version and says a newer c3ro may be needed
 
 ### Dependencies
 
