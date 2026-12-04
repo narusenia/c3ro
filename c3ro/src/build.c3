@@ -483,7 +483,12 @@ fn int cmd_clean(App* app, bool deps)
 	foreach (i : s.chosen)
 	{
 		Project* p = &s.projects[i];
-		String dir = string::tformat("%s/%s", p.root, p.output);
+		String dir = p.out_abs.len ? p.out_abs : string::tformat("%s/%s", p.root, p.output);
+		if (through_link(p.out_abs.len ? s.root().root : p.root, dir))
+		{
+			app.ui.error(string::tformat("refusing to remove %s: it is or goes through a link", p.tshown(p.output)));
+			return 1;
+		}
 		if (!file::is_dir(dir))
 		{
 			app.ui.ok(s.chosen.len() == 1 ? "nothing to clean" : string::tformat("%s: nothing to clean", p.tshown(p.output)));
@@ -499,6 +504,19 @@ fn int cmd_clean(App* app, bool deps)
 	return 0;
 }
 
+<* True when a directory on the way from `base` to `dir` (`dir` included) is a link: rmtree would follow it out. *>
+fn bool through_link(String base, String dir) @local
+{
+	if (!dir.starts_with(base.tconcat("/"))) return true;
+	String at = base;
+	foreach (part : dir[base.len + 1..].tsplit("/"))
+	{
+		at = string::tformat("%s/%s", at, part);
+		if (sys::is_link(at)) return true;
+	}
+	return false;
+}
+
 fn void? remove_entry(String f) @local
 {
 	if (file::is_dir(f)) return path::rmtree(path::tnew(f)!);
@@ -507,8 +525,9 @@ fn void? remove_entry(String f) @local
 
 fn bool safe_output_dir(String out)
 {
-	if (out.len == 0 || sys::is_abs(out) || out.starts_with("~")) return false;
-	foreach (part : out.tsplit("/"))
+	// ':' also catches Windows drive-relative paths such as C:out
+	if (out.len == 0 || sys::is_abs(out) || out.starts_with("~") || out.contains(":")) return false;
+	foreach (part : out.treplace("\\", "/").tsplit("/"))
 	{
 		if (part == "" || part == "." || part == "..") return false;
 	}

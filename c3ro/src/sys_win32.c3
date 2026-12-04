@@ -37,6 +37,15 @@ fn void? relink(String target, String link) => @pool()
 	file::save(link, file::load_temp(target)!)!;
 }
 
+<* True when `p` is a symlink or junction. *>
+fn bool is_link(String p) => @pool()
+{
+	WString? w = wide(p);
+	if (catch w) return false;
+	Win32_DWORD attrs = win32::getFileAttributesW(w);
+	return attrs != NO_FILE && (attrs & REPARSE_POINT) != 0;
+}
+
 <* Remove a link made by `relink` without touching what it points to. *>
 fn void? remove_link(String link) => @pool()
 {

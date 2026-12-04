@@ -68,4 +68,13 @@ mkdir gone && (cd gone && rmdir ../gone && { "$c3ro" build >/dev/null 2>&1; [ $?
 
 "$c3ro" -q clean || fail "clean"
 [ ! -d build ] || fail "clean left build/"
+# an output that is a link: clean must not follow it out of the project
+if [ "${OS:-}" != Windows_NT ]; then
+	mkdir -p "$work/elsewhere" && touch "$work/elsewhere/keep"
+	ln -s "$work/elsewhere" build
+	out=$("$c3ro" clean 2>&1) && fail "clean of a linked output passed"
+	echo "$out" | grep -q 'goes through a link' || fail "linked output: $out"
+	[ -f "$work/elsewhere/keep" ] || fail "clean deleted through a link"
+	rm build
+fi
 echo "e2e ok"

@@ -33,6 +33,13 @@ fn void? relink(String target, String link) => @pool()
 	}
 }
 
+<* True when `p` is a symlink. *>
+fn bool is_link(String p) => @pool()
+{
+	char[1] buf;
+	return readlink(p.zstr_tcopy(), &buf[0], buf.len) >= 0;
+}
+
 fn void? remove_link(String link) => @pool()
 {
 	if (unlink(link.zstr_tcopy()) != 0) return SYS_FAILED~;
