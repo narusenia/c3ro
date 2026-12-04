@@ -19,6 +19,8 @@ struct Project
 	String rel; // in a workspace: the directory relative to the root, for messages; borrowed
 	List{String} sources; // patterns of "sources" and "test-sources", for `fmt` (REQ-CLI-006)
 	String out_abs; // REQ-WS-005: absolute output directory from the workspace's "output", else ""; heap
+	List{String} libraries; // source-lib target names, for `package` (REQ-CLI-007)
+	String version; // "version" of project.json, or ""; heap
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -40,6 +42,7 @@ fn Project? load(String root)
 	p.executables.init(mem);
 	p.targets.init(mem);
 	p.sources.init(mem);
+	p.libraries.init(mem);
 	@pool()
 	{
 		String fetch_url;
@@ -57,18 +60,22 @@ fn Project? load(String root)
 				Object*? list = o.get(key);
 				if (catch list) continue;
 				if (!list.is_array()) continue;
-				for (sz i = 0; i < list.get_len(); i++) if (try pat = list.get_string_at(
-					i
-				)) p.sources.push(pat.copy(mem));
+				for (sz i = 0; i < list.get_len(); i++)
+				{
+					if (try pat = list.get_string_at(i)) p.sources.push(pat.copy(mem));
+				}
 			}
 			if (try targets = o.get("targets"))
 			{
 				targets.@each_entry(; String name, Object* t)
 				{
 					p.targets.push(name.copy(mem));
-					if ((t.get_string("type") ?? "") == "executable") p.executables.push(name.copy(mem));
+					String type = t.get_string("type") ?? "";
+					if (type == "executable") p.executables.push(name.copy(mem));
+					if (type == "source-lib") p.libraries.push(name.copy(mem));
 				};
 			}
+			p.version = (o.get_string("version") ?? "").copy(mem);
 		}
 		p.output = p.output.copy(mem);
 		p.opt = p.opt.copy(mem);
@@ -117,6 +124,9 @@ fn void Project.free(&self)
 	foreach (s : self.executables) s.free(mem);
 	foreach (s : self.targets) s.free(mem);
 	foreach (s : self.sources) s.free(mem);
+	foreach (s : self.libraries) s.free(mem);
+	self.libraries.free();
+	self.version.free(mem);
 	self.executables.free();
 	self.targets.free();
 	self.sources.free();

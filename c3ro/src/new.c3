@@ -136,7 +136,11 @@ fn int create_workspace(App* app, String dir, String name, NewOptions opts, bool
 		"# %s\n\nA c3ro workspace. Members are listed in `c3ro.json`; create one with `c3ro new libs/<name> --kind source-lib` or `c3ro new apps/<name>`, and build them all with `c3ro build` here.\n",
 		name
 	);
-	foreach (f : (String[2][]) { { "c3ro.json", m.tformat() }, { ".gitignore", "/.c3ro/\n" }, { "README.md", readme } })
+	foreach (f : (String[2][]) {
+		{ "c3ro.json", m.tformat() },
+		{ ".gitignore", "/.c3ro/\n/dist/\n" },
+		{ "README.md", readme }
+	})
 	{
 		String target = string::tformat("%s/%s", dir, f[0]);
 		if (catch err = write_file(target, f[1]))

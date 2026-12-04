@@ -12,6 +12,7 @@ const String HELP = `
     test              Build and run the tests
     clean             Remove build output (--deps: also .c3ro/)
     fmt               Format the sources with c3fmt (--check: only report unformatted files)
+    package           Build the source-lib targets into dist/<name>-<version>.c3l
     add <spec>        Add a dependency: ./path, github:user/repo[@tag|#rev], a git URL, or ns/name@version
     remove <name>     Remove a dependency
     fetch             Get every dependency as c3ro.lock says (creates it when missing)
@@ -187,6 +188,7 @@ fn int main(String[] args)
 		case "test": return cmd_test(&app, words.array_view()[1..]);
 		case "clean": return cmd_clean(&app, clean_deps);
 		case "fmt": return cmd_fmt(&app, fmt_check);
+		case "package": return cmd_package(&app);
 		case "add":
 			if (!arg.len)
 			{
