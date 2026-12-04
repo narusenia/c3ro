@@ -138,6 +138,14 @@ out=$("$c3ro" add ../kit 2>&1) || fail "add a dependency whose recipes/ builds i
 echo "$out" | grep -q 'running .*kit/recipes/cmath.lua' || fail "the asking package's recipe was not announced: $out"
 printf 'module app3;\nimport std::io, kit;\nfn void main() => io::printfn("%%d", kit::six());\n' > src/main.c3
 [ "$("$c3ro" -q run)" = "6" ] || fail "run with a recipe from the asking package"
+# the same with kit inside the project (vendor/kit): it is another package, so its recipes/ is used too
+cd "$work"
+"$c3ro" -q new app4 --vcs none
+mkdir app4/vendor && cp -R kit app4/vendor/kit
+echo "-- nested" >> app4/vendor/kit/recipes/cmath.lua
+cd app4
+out=$("$c3ro" add ./vendor/kit 2>&1) || fail "add a nested package whose recipes/ builds its dependency: $out"
+echo "$out" | grep -q 'running .*vendor/kit/recipes/cmath.lua' || fail "the nested package's recipe was not used: $out"
 
 # a path dependency built by a recipe is rebuilt when its files change
 cd "$work"

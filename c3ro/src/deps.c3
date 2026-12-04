@@ -325,7 +325,8 @@ fn String? recipe_lib(
 	// a dependency's own dependencies may use the recipes/ of the workspace or package that asks for them
 	String asker = sys::tnormal(base) ?? base;
 	asker = workspace::tfind_root(asker) ?? asker;
-	if (asker == p.root || asker.starts_with(p.root.tconcat("/"))) asker = "";
+	// only the consumer itself (its workspace, a member, the package) is skipped: a package nested in it is another one
+	if (asker == p.root) asker = "";
 	String? file = recipe::tfind(p.root, base, asker, d.name, d.build, dir, &from_dep);
 	if (catch err = file)
 	{
