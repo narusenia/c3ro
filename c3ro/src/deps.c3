@@ -401,6 +401,11 @@ fn String? materialize(
 	Entry*? locked = l.find(d);
 	if (mode == FROZEN && d.source != PATH && !@ok(locked)) return fail_dep("not in c3ro.lock; run `c3ro fetch`, or build without --locked")~;
 	bool refresh = mode == UPDATE && (only.len == 0 || only == d.name);
+	if (mode == UPDATE && !refresh && d.source == GIT)
+	{
+		// `update alpha` moves the other members of alpha's repository too, so they stay on one commit (REQ-DEP-010)
+		foreach (&e : l.entries) if (e.name == only && e.source == GIT && e.location == d.location) refresh = true;
+	}
 	switch (d.source)
 	{
 		case REGISTRY:

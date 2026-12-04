@@ -218,6 +218,17 @@ cd user2
 grep -q '"alpha": { "git": "file://.*alpha", "tag": "v1" }' c3ro.json || fail "alpha by repository name: $(cat c3ro.json)"
 printf 'module user2;\nimport std::io, alpha;\nfn void main() => io::printfn("%%d", alpha::four());\n' > src/main.c3
 [ "$("$c3ro" -q run)" = "4" ] || fail "run with the member named like the repository"
+# update of one member moves its sibling members from the same repository too, so they share a commit
+cd "$work"
+"$c3ro" -q new user3 --vcs none
+cd user3
+"$c3ro" -q add "file:///${work#/}/pub" --branch main --name alpha || fail "add a member on a branch"
+printf 'module user3;\nimport std::io, alpha;\nfn void main() => io::printfn("%%d", alpha::four());\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "4" ] || fail "run with a member on a branch"
+(cd "$work/pub" && printf 'module beta;\nfn int two() => 3;\n' > libs/beta/src/beta.c3 && git commit -qam v2)
+"$c3ro" -q update alpha || fail "update alpha"
+[ "$("$c3ro" -q run)" = "6" ] || fail "update alpha left beta on the old commit"
+[ "$(grep -o '"commit": "[0-9a-f]*"' c3ro.lock | sort -u | wc -l | tr -d ' ')" = 1 ] || fail "alpha and beta on two commits: $(cat c3ro.lock)"
 
 # REQ-CLI-007: package puts every library member into dist/ at the root, named by version
 cd "$work/pub"
