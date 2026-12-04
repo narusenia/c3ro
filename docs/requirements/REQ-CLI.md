@@ -122,13 +122,14 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 
 ### Description
 
-- `-q`: errors only; other c3c output is held back and shown only when the command fails
+- `-q`: errors and warnings only (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`); other c3c output is held back and shown only when the command fails
 - default: the REQ-UI-006 style
 - `-v`: also print every external command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output
 
 ### Acceptance criteria
 
-- [x] `-q` prints nothing on a successful build
+- [x] `-q` prints nothing on a successful build without warnings
+- [x] `-q` shows a linker warning (macOS: an object file built for a newer macOS than the program)
 - [x] `-v` shows the exact `c3c` command line
 
 ### Dependencies
