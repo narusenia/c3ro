@@ -89,4 +89,11 @@ grep -q '"dependencies": \[ "strutil", "util" \]' project.json || fail "remove: 
 "$c3ro" -q clean --deps || fail "clean --deps"
 [ "$(ls -A .c3ro)" = lock ] || fail ".c3ro holds more than its lock: $(ls -A .c3ro)"
 [ -f ../util/src/util.c3 ] && [ -d "$C3RO_CACHE/src" ] || fail "clean --deps removed a link target"
+
+# two adds at once: the second waits for the first and reads c3ro.json after it, so neither is lost
+(cd .. && "$c3ro" -q new para --kind source-lib --vcs none && "$c3ro" -q new parb --kind source-lib --vcs none)
+"$c3ro" -q add ../para >"$work/add.log" 2>&1 & first=$!
+"$c3ro" -q add ../parb || fail "add next to another add"
+wait "$first" || fail "add next to another add: $(cat "$work/add.log")"
+grep -q '"para"' c3ro.json && grep -q '"parb"' c3ro.json || fail "an add was lost: $(cat c3ro.json)"
 echo "deps e2e ok"

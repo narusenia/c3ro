@@ -84,6 +84,8 @@ fn bool open_scope(App* app, Scope* s)
 		return false;
 	}
 	String root = s.in_ws ? s.ws.root : pkg_root;
+	// before any c3ro.json is read: another c3ro (an `add`, say) may be about to change them
+	if (!s.lock_at(app, root)) return false;
 	if (!add_package(app, s, root, "", "(root)")) return false;
 	if (s.in_ws)
 	{
@@ -286,10 +288,13 @@ fn String Scope.tdetail(&self, App* app)
  Another c3ro in the same project would change .c3ro/deps and rebuild library members under this one, so
  syncing and building wait for it. Held until unlock() or free().
 *>
-fn bool Scope.take_lock(&self, App* app)
+fn bool Scope.take_lock(&self, App* app) => self.lock_at(app, self.root().root);
+
+<* Take the lock of the project or workspace at `root`. *>
+fn bool Scope.lock_at(&self, App* app, String root)
 {
 	if (self.locked) return true;
-	String dir = string::tformat("%s/.c3ro", self.root().root);
+	String dir = string::tformat("%s/.c3ro", root);
 	String f = dir.tconcat("/lock");
 	if (catch path::mkdir(path::tnew(dir)!!, true))
 	{
