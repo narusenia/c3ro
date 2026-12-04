@@ -35,13 +35,14 @@ For a git (or path) dependency, the recipe is chosen in this order (ADR-0006):
 
 1. `build` in the consumer's `c3ro.json` entry (any path, relative to that `c3ro.json`)
 2. `recipes/<name>.lua` in the consumer's project
-3. `c3ro.build.lua` at the root of the dependency
+3. `recipes/<name>.lua` of the workspace or package whose `c3ro.json` asks for the dependency, when that is not the consumer's project (a transitive dependency)
+4. `c3ro.build.lua` at the root of the dependency
 
 No recipe means the dependency must already be a library (REQ-DEP-003). Registry dependencies do not use recipes.
 
 ### Acceptance criteria
 
-- [x] Each of the three locations is found, and a higher one wins over a lower one
+- [x] Each of the four locations is found, and a higher one wins over a lower one
 - [x] `c3ro add --build recipes/x.lua` writes `build` only when the path differs from the default of step 2
 
 ### Dependencies
