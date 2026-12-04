@@ -138,6 +138,8 @@ out=$(C3RO_CACHE=relcache "$c3ro" -q fetch 2>&1) || fail "fetch with a relative 
 rm -rf relcache .c3ro
 
 # specs that cannot work are refused before anything changes
-"$c3ro" -q add "github:user/repo@" 2>/dev/null; [ $? -eq 2 ] || fail "an empty tag was accepted"
-"$c3ro" -q add ns/lib@1.0 --build r.lua 2>/dev/null; [ $? -eq 2 ] || fail "a recipe for a registry library was accepted"
+rc=0; "$c3ro" -q add "github:user/repo@" 2>/dev/null || rc=$?
+[ $rc -eq 2 ] || fail "an empty tag was accepted"
+rc=0; "$c3ro" -q add ns/lib@1.0 --build r.lua 2>/dev/null || rc=$?
+[ $rc -eq 2 ] || fail "a recipe for a registry library was accepted"
 echo "deps e2e ok"
