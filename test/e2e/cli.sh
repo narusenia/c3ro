@@ -88,7 +88,8 @@ if [ "${OS:-}" != Windows_NT ]; then
 	rm build
 fi
 
-# run gives the project lock up once the program runs: a build next to it does not wait for the program
+# run gives the project lock up once the program runs: another c3ro next to it does not wait for the program
+# (fetch takes the lock too; a build would rewrite the running program, which Windows refuses)
 cd "$work"
 "$c3ro" -q new waits --vcs none
 cd waits
@@ -97,7 +98,7 @@ printf 'module waits;\nimport std::io;\nfn int main(String[] args)\n{\n\t(void)i
 (sleep 10; echo done) | "$c3ro" -q run >/dev/null 2>&1 & running=$!
 sleep 3
 start=$(date +%s)
-"$c3ro" -q build || fail "build next to a running program"
-[ $(( $(date +%s) - start )) -lt 6 ] || fail "build waited for a running program"
+"$c3ro" -q fetch || fail "fetch next to a running program"
+[ $(( $(date +%s) - start )) -lt 6 ] || fail "fetch waited for a running program"
 wait "$running" || fail "run of a program that waits"
 echo "e2e ok"
