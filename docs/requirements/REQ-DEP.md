@@ -240,3 +240,30 @@ Fetches of independent dependencies run in parallel and show one progress line e
 ### Dependencies
 
 - REQ-DEP-001 to REQ-DEP-008
+
+## REQ-DEP-010: Dependencies on workspace members
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-010 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+A git or path dependency may point to a workspace root (REQ-WS-001) that has no library of its own, such as a repository with several libraries (ADR-0017).
+
+- c3ro picks the member whose source-lib target or directory has the dependency's name: `c3ro add github:user/repo@v1 --name core`. Without `--name`, the only library member is taken; with several, `add` fails and lists them
+- In `c3ro.json` and `c3ro.lock` the dependency is the repository, as any git dependency; the member is found again by name
+- A path dependency of such a member that points inside the same repository (its sibling members) is requested as the same repository and ref, so `c3ro.lock` records the repository, not a cache path, and the siblings come from the same commit
+- The workspace's own settings (`overrides`, `recipes/`, `"output"`) are not used
+
+### Acceptance criteria
+
+- [x] A git workspace with the libraries alpha and beta (alpha uses beta through a path) is added with `--name alpha`, builds and runs; beta is locked as the same repository and tag
+- [x] Without `--name`, `add` fails and names alpha and beta; an unknown name fails and names them too
+- [x] beta can also be added directly from the same tag without a conflict
+
+### Dependencies
+
+- REQ-DEP-003, REQ-DEP-007, REQ-WS-001

@@ -44,7 +44,7 @@ cd apps/cli && c3ro add ../../libs/core && cd ../..
 c3ro build            # every member, libraries first; -p <member> for one
 ```
 
-The root's `c3ro.json` lists the members (`"workspace": { "members": ["libs/*", "apps/cli"] }`) and holds the only `c3ro.lock` and `.c3ro/`. With `"output": "build"` in `"workspace"`, every member builds into `build/<member>/` at the root. Inside a member, commands work on that member. Try [examples/workspace](examples/workspace/); details in [REQ-WS](docs/requirements/REQ-WS.md).
+The root's `c3ro.json` lists the members (`"workspace": { "members": ["libs/*", "apps/cli"] }`) and holds the only `c3ro.lock` and `.c3ro/`. With `"output": "build"` in `"workspace"`, every member builds into `build/<member>/` at the root. Other projects use a library of a workspace by name: `c3ro add github:user/repo@v1 --name core`. Inside a member, commands work on that member. Try [examples/workspace](examples/workspace/); details in [REQ-WS](docs/requirements/REQ-WS.md).
 
 ## Install
 

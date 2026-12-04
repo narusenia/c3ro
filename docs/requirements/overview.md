@@ -54,6 +54,7 @@ Not planned:
 | REQ-DEP-007 | Transitive dependencies, conflicts and overrides | Must | Draft |
 | REQ-DEP-008 | Cache and project layout | Must | Draft |
 | REQ-DEP-009 | `add`, `remove`, `fetch`, `update` | Must | Draft |
+| REQ-DEP-010 | Dependencies on workspace members | Should | Draft |
 | REQ-WS-001 | Workspace root and members | Should | Draft |
 | REQ-WS-002 | Shared dependencies | Should | Draft |
 | REQ-WS-003 | Commands in a workspace | Should | Draft |
