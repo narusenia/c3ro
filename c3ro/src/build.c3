@@ -375,7 +375,7 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	argv.push_all(program_args);
 	app.ui.command(argv.array_view());
 	// the lock keeps another c3ro from replacing the program until it has started; then the program may run c3ro
-	int? rc = toolchain::run_inherit(argv.array_view(), fn void(void* sc) => ((Scope*)sc).unlock(), &s);
+	int? rc = toolchain::run_inherit(argv.array_view(), fn void (void* sc) => ((Scope*)sc).unlock(), &s);
 	if (catch rc)
 	{
 		app.ui.error(string::tformat("could not start %s", bin));
