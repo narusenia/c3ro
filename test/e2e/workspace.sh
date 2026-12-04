@@ -224,4 +224,16 @@ echo "$out" | grep -q 'no source-lib target to package' || fail "package of a pr
 sed -i.bak 's/"version": "0.1.0",//' libs/beta/project.json && rm libs/beta/project.json.bak
 out=$("$c3ro" package 2>&1) && fail "a library without a version was packaged"
 echo "$out" | grep -q 'libs/beta/project.json has no "version"' || fail "no version: $out"
+# a library rewrites its .c3l in .c3ro/deps while it builds, and c3c opens every .c3l there:
+# a member that does not use the library must not build at the same time
+cd "$work"
+"$c3ro" -q new par --kind workspace --vcs none
+cd par
+"$c3ro" -q new libs/shapes --kind source-lib --vcs none
+"$c3ro" -q new apps/viewer --vcs none
+"$c3ro" -q new apps/bench --vcs none
+(cd apps/viewer && "$c3ro" -q add ../../libs/shapes)
+for k in 1 2 3 4 5 6 7 8; do
+	out=$("$c3ro" -q build 2>&1) || fail "build $k of a library and a member that does not use it: $out"
+done
 echo "workspace e2e ok"

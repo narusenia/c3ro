@@ -109,10 +109,23 @@ fn int run_members(App* app, Scope* s, MemberStep step, String target, String[] 
 		runs.push(r);
 		labels.push(string::tformat("%-9s  %s", step_verb(step), tdisplay_name(p, target)));
 	}
-	// levels: chosen is in dependency order, so a member's dependencies have their level already
+	// levels: chosen is in dependency order, so a member's dependencies have their level already.
+	// c3c opens every .c3l in .c3ro/deps, used or not, so a library member rewriting its .c3l must build
+	// alone: library members get one level each, first, and the other members come after them
 	int top;
+	int libs;
+	if (step == BUILD)
+	{
+		foreach (&r : runs) if (r.p.libraries.len()) r.level = libs++;
+	}
 	foreach (k, &r : runs)
 	{
+		if (step == BUILD && r.p.libraries.len())
+		{
+			top = math::max(top, r.level);
+			continue;
+		}
+		r.level = libs;
 		for (sz d = 0; d < k; d++)
 		{
 			if (s.depends_on(s.chosen[k], s.chosen[d])) r.level = math::max(r.level, runs[d].level + 1);
