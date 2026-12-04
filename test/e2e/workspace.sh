@@ -138,4 +138,23 @@ echo "$out" | grep -q '2 members' && echo "$out" | grep -q 'Compiling   top' && 
 sed -i.bak 's|"libs/x"|"libs/x", "nope"|' top/c3ro.json && rm top/c3ro.json.bak
 out=$(cd top && "$c3ro" build 2>&1) && fail "a member without project.json was accepted"
 echo "$out" | grep -q 'member "nope" has no project.json' || fail "missing member message: $out"
+
+# REQ-WS-005: "output" of "workspace" puts every member's output in <root>/<output>/<member>
+cd "$work"
+"$c3ro" -q new outws --kind workspace --vcs none
+cd outws
+sed -i.bak 's|\] }|], "output": "out" }|' c3ro.json && rm c3ro.json.bak
+"$c3ro" -q new libs/lib --kind source-lib --vcs none
+"$c3ro" -q new apps/app --vcs none
+grep -q '"output": "out"' c3ro.json || fail "output lost when new rewrote c3ro.json: $(cat c3ro.json)"
+(cd apps/app && "$c3ro" -q add ../../libs/lib) || fail "add a member in outws"
+out=$("$c3ro" build 2>&1) || fail "build with a workspace output: $out"
+echo "$out" | grep -q 'output: out/app/app' || fail "output path shown: $out"
+[ -f out/lib/lib.c3l ] && { [ -f out/app/app ] || [ -f out/app/app.exe ]; } || fail "outputs not in out/: $(find out)"
+[ ! -d apps/app/build ] && [ ! -d libs/lib/build ] || fail "a member's own build directory was used"
+[ "$(cd apps/app && "$c3ro" -q run)" = "Hello from app!" ] || fail "run inside a member"
+"$c3ro" -q test >/dev/null || fail "test with a workspace output"
+out=$("$c3ro" clean 2>&1) || fail "clean: $out"
+echo "$out" | grep -q 'removed out/app' || fail "clean output: $out"
+[ ! -d out/app ] || fail "out/app left"
 echo "workspace e2e ok"

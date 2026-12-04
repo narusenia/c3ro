@@ -95,11 +95,36 @@ fn void workspace_members() => @pool()
 		`{ "workspace": [] }`,
 		`{ "workspace": { "members": "x" } }`,
 		`{ "workspace": { "exclude": [] } }`,
-		`{ "workspace": { "members": [1] } }`
+		`{ "workspace": { "members": [1] } }`,
+		`{ "workspace": { "members": [], "output": "../out" } }`,
+		`{ "workspace": { "members": [], "output": "/tmp/out" } }`,
+		`{ "workspace": { "members": [], "output": "" } }`,
+		`{ "workspace": { "members": [], "output": 1 } }`
 	})
 	{
 		Manifest b;
 		defer b.free();
 		assert(!@ok(b.parse(bad)), "accepted: %s", bad);
 	}
+}
+
+fn void workspace_output() => @pool()
+{
+	String text = "{\n  \"workspace\": { \"members\": [ \"apps/*\" ], \"output\": \"build/ws\" },\n  \"dependencies\": {}\n}\n";
+	Manifest m;
+	defer m.free();
+	m.parse(text)!!;
+	test::eq(m.ws_output, "build/ws");
+	test::eq(m.tformat(), text);
+}
+
+fn void fmt_settings() => @pool()
+{
+	String text = "{\n  \"fmt\": { \"brace_style\": \"K&R\", \"max_line_length\": 100, \"use_tabs\": false },\n  \"dependencies\": {}\n}\n";
+	Manifest m;
+	defer m.free();
+	m.parse(text)!!;
+	test::eq(m.fmt.len(), 3);
+	test::eq(m.fmt[1].value, "100");
+	test::eq(m.tformat(), text);
 }
