@@ -23,9 +23,11 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 	Dep d;
 	String loc = spec;
 	bool is_git = spec.starts_with("github:") || spec.contains("://") || spec.starts_with("git@");
-	if (spec.starts_with("./") || spec.starts_with("../") || sys::is_abs(spec) || spec == "." || spec == "..")
+	String slashed = sys::tslashes(spec); // .\lib on Windows
+	if (slashed.starts_with("./") || slashed.starts_with("../") || sys::is_abs(slashed) || spec == "." || spec == "..")
 	{
 		d.source = PATH;
+		loc = slashed;
 	}
 	else if (is_git)
 	{
@@ -73,6 +75,8 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 		d.ref_kind = BRANCH;
 		d.ref = o.branch;
 	}
+	if (d.ref_kind != NONE && !d.ref.len) return manifest::INVALID_MANIFEST~; // github:user/repo@
+	if (d.source == REGISTRY && o.build.len) return manifest::INVALID_MANIFEST~; // registry libraries take no recipe
 	d.location = loc;
 	d.build = o.build;
 	d.name = o.name.len ? o.name : default_name(d.source == REGISTRY ? loc[:loc.rindex_of("@")!!] : loc);
@@ -114,7 +118,7 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	{
 		app.ui.error(string::tformat("cannot read '%s' as a dependency", spec));
 		app.ui.hint(
-			"use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version (see `c3ro info ns/name`); at most one of --tag, --rev, --branch"
+			"use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version (see `c3ro info ns/name`); at most one of --tag, --rev, --branch; --build for git and path only"
 		);
 		return 2;
 	}
@@ -126,6 +130,22 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 		String loc = workspace::trelative(dir, abs);
 		d.location.free(mem);
 		d.location = loc.copy(mem);
+	}
+	if (d.build.len && !sys::is_abs(d.build))
+	{
+		// --build is typed relative to the current directory, and stored relative to c3ro.json
+		String abs = sys::tnormal(string::tformat("%s/%s", sys::tcwd()!!, d.build))!!;
+		String rel = workspace::trelative(dir, abs);
+		d.build.free(mem);
+		d.build = rel.copy(mem);
+	}
+	if (d.source == GIT && d.ref_kind == NONE && @ok(s.manifests[0].override(d.name)))
+	{
+		// the override replaces the request, so the repository's default branch is never looked up
+		app.ui.error(string::tformat("'%s' is overridden in c3ro.json; give the git dependency a ref", d.name));
+		app.ui.hint("add --tag, --rev or --branch");
+		d.free();
+		return 2;
 	}
 	if (m.find(d.name) >= 0)
 	{
