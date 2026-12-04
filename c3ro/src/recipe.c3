@@ -214,6 +214,7 @@ fn CInt l_run(lua::State* l) @local
 		return lua::raise(l, "c3ro.run: args must be a table of strings");
 	}
 	output.clear();
+	toolchain::show(argv.array_view());
 	int? rc = toolchain::run_lines(argv.array_view(), &on_line, null);
 	if (catch rc) return lua::raise(l, string::tformat("cannot run '%s'", cmd));
 	if (rc != 0) return lua::raise(l, string::tformat("'%s' exited with code %d", cmd, rc));

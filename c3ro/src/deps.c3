@@ -32,6 +32,7 @@ fn void? git(String[] args) @local
 	argv.tinit();
 	argv.push("git");
 	argv.push_all(args);
+	toolchain::show(argv.array_view());
 	DString out = dstring::temp();
 	int? rc = toolchain::run_capture(argv.array_view(), &out);
 	if (catch rc) return fail_dep("could not run git; install it to use git dependencies")~;
@@ -44,6 +45,7 @@ fn String? git_output(String[] args) @local
 	argv.tinit();
 	argv.push("git");
 	argv.push_all(args);
+	toolchain::show(argv.array_view());
 	DString out = dstring::temp();
 	int rc = toolchain::run_capture(argv.array_view(), &out) ?? -1;
 	if (rc != 0) return DEP_FAILED~;
@@ -206,6 +208,7 @@ fn String? library_in(String dir, String* provides, bool fixed = false) @local
 	String lib = string::tformat("%s/%s.c3l", output, target);
 	// a git checkout in the cache never changes, and other projects may be reading the .c3l built in it
 	if (fixed && file::is_file(lib)) return lib;
+	toolchain::show(argv.array_view());
 	DString out = dstring::temp();
 	int? rc = toolchain::run_capture(argv.array_view(), &out);
 	if (catch rc) return fail_dep(string::tformat("could not run '%s'", toolchain::tc3c()))~;
@@ -252,6 +255,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 		argv.push(p.fetch_url);
 	}
 	argv.push_all({ "--decompress=no", "--path", tmp, "fetch", pinned.len ? string::tformat("%s:%s", spec, pinned) : spec });
+	toolchain::show(argv.array_view());
 	DString out = dstring::temp();
 	int? rc = toolchain::run_capture(argv.array_view(), &out);
 	if (catch rc) return fail_dep(string::tformat("could not run '%s'", toolchain::tc3c()))~;

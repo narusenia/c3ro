@@ -160,4 +160,9 @@ if [ "${OS:-}" != Windows_NT ]; then
 	"$c3ro" -q fetch || fail "fetch over a directory in .c3ro/deps"
 	[ -L .c3ro/deps/para.c3l ] || fail "the directory in .c3ro/deps was not replaced by a link"
 fi
+
+# -v shows the git commands for dependencies too
+cd "$work/app"
+rm -rf .c3ro
+"$c3ro" -v fetch 2>&1 | grep -q '\$ git ' || fail "-v did not show git commands"
 echo "deps e2e ok"

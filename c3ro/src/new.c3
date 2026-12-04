@@ -269,6 +269,7 @@ fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bo
 
 fn void git_init(App* app, String dir) @local
 {
+	app.ui.command({ "git", "init", "-q", dir });
 	int? rc = process::run({ "git", "init", "-q", dir }, INHERIT_ENV);
 	if (try rc && rc == 0)
 	{

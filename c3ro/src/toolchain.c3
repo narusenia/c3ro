@@ -1,8 +1,17 @@
 <* Running c3c (REQ-CLI-002, REQ-OPS-001). *>
 module c3ro::toolchain;
-import std::io, std::io::file, std::os::process, std::os::env, std::collections::list;
+import std::io, std::io::file, std::os::process, std::os::env, std::collections::list, c3ro::ui;
 
 excuse C3C_NOT_FOUND, COMMAND_FAILED;
+
+<* Where `-v` shows the commands run for dependencies and recipes (`main` sets it); null shows nothing. *>
+Ui* command_ui;
+
+<* Show `argv` with `-v`, as c3ro does for c3c. *>
+fn void show(String[] argv)
+{
+	if (command_ui) command_ui.command(argv);
+}
 
 <* The c3c command: $C3C, else `c3c` from PATH. Temp memory. *>
 fn String tc3c() => env::tget_var("C3C") ?? "c3c";

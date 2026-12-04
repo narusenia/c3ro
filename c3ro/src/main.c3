@@ -203,6 +203,7 @@ fn int main(String[] args)
 		app.ui.error(string::tformat("-%s works with build, run and test only, not %s", app.opt, cmd));
 		return 2;
 	}
+	toolchain::command_ui = &app.ui;
 	switch (cmd)
 	{
 		case "new":
