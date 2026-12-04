@@ -768,6 +768,23 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 	}
 	foreach (j : jobs)
 	{
+		// an adopted name is known only now: another member may already ask for a library of that name
+		if (!j.adopt) continue;
+		Node* n = &self.nodes[j.node];
+		foreach (i, o : self.nodes)
+		{
+			if (i == j.node || o.repeat || o.dep.name != n.dep.name) continue;
+			n.repeat = true;
+			if (!same_request(&o.dep, &n.dep))
+			{
+				n.conflict = true;
+				self.conflict = true;
+			}
+			break;
+		}
+	}
+	foreach (j : jobs)
+	{
 		if (!j.dir.len || !file::is_file(j.dir.tconcat("/c3ro.json"))) continue;
 		Manifest child;
 		defer child.free();

@@ -257,4 +257,18 @@ cd par
 for k in 1 2 3 4 5 6 7 8; do
 	out=$("$c3ro" -q build 2>&1) || fail "build $k of a library and a member that does not use it: $out"
 done
+
+# a library whose name is known only after it is fetched still conflicts with another member's request
+cd "$work"
+"$c3ro" -q new adoptws --kind workspace --vcs none
+cd adoptws
+"$c3ro" -q new libs/mylib --kind source-lib --vcs none
+"$c3ro" -q new apps/a --vcs none
+"$c3ro" -q new apps/b --vcs none
+(cd "$work" && "$c3ro" -q new mylib --kind source-lib --vcs none && mv mylib othermylib)
+(cd apps/a && "$c3ro" -q add ../../libs/mylib) || fail "add mylib to a"
+before=$(cat c3ro.lock apps/b/c3ro.json | cksum)
+out=$(cd apps/b && "$c3ro" add ../../../othermylib 2>&1) && fail "another mylib was accepted next to a's"
+echo "$out" | grep -q 'different requests for mylib' || fail "no conflict for an adopted name: $out"
+[ "$(cat c3ro.lock apps/b/c3ro.json | cksum)" = "$before" ] || fail "a conflicting add changed files"
 echo "workspace e2e ok"
