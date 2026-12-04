@@ -69,4 +69,15 @@ grep -q "\"sha256\": \"$first\"" c3ro.lock || fail "failed fetch changed the loc
 
 "$c3ro" -q update || fail "update takes the new checksum"
 [ "$("$c3ro" -q run)" = "12" ] || fail "run after update"
+
+# a changed request: publish 1.0.1 as well, ask for it; build --locked fails, a plain build updates the lock
+cp "$work/reg/download/t/twice@1.0.0" "$work/reg/download/t/twice@1.0.1"
+s=$(sha "$work/reg/download/t/twice@1.0.1")
+printf '{ "library": "t/twice", "description": "doubles", "latest": "1.0.1", "updated": "x", "versions": { "1.0.0": { "checksum": "sha256:%s" }, "1.0.1": { "checksum": "sha256:%s" } } }' "$s" "$s" > "$work/reg/info/t/twice"
+sed -i.bak 's/t\/twice@1.0.0/t\/twice@1.0.1/' c3ro.json && rm c3ro.json.bak
+out=$("$c3ro" build --locked 2>&1) && fail "build --locked with a stale lock passed: $out"
+echo "$out" | grep -q 'c3ro.lock does not match c3ro.json' || fail "stale lock message: $out"
+out=$("$c3ro" build 2>&1) || fail "build with a stale lock: $out"
+grep -q '1.0.1' c3ro.lock || fail "lock not updated: $(cat c3ro.lock)"
+[ "$("$c3ro" -q run --locked)" = "12" ] || fail "run --locked after update"
 echo "registry e2e ok"
