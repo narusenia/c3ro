@@ -307,6 +307,7 @@ fn bool Scope.lock_at(&self, App* app, String root)
 		app.ui.error(string::tformat("cannot open %s", f));
 		return false;
 	}
+	sys::keep_from_children(lock);
 	if (!sys::try_lock(lock))
 	{
 		app.ui.step("Waiting", "for another c3ro in this project");

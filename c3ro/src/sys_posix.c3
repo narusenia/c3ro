@@ -7,9 +7,12 @@ extern fn CInt unlink(ZString path) @local;
 extern fn sz readlink(ZString path, char* buf, usz size) @local;
 extern fn CInt getpid() @local;
 extern fn CInt flock(CInt fd, CInt operation) @local;
+extern fn CInt fcntl(CInt fd, CInt cmd, ...) @local;
 
 const CInt LOCK_EX @local = 2;
 const CInt LOCK_NB @local = 4;
+const CInt F_SETFD @local = 2;
+const CInt FD_CLOEXEC @local = 1;
 
 <*
  Make `link` a symlink to `target`, replacing a file or link already there. Another c3ro in the same
@@ -41,5 +44,11 @@ fn bool try_lock(File f) => flock((CInt)f.fd(), LOCK_EX | LOCK_NB) == 0;
 <* Wait for the exclusive lock on `f`. *>
 fn void? lock(File f)
 {
-	if (flock((CInt)f.fd(), LOCK_EX) != 0) return SYS_FAILED~;
+	while (flock((CInt)f.fd(), LOCK_EX) != 0)
+	{
+		if (libc::errno() != Errno.EINTR) return SYS_FAILED~;
+	}
 }
+
+<* Keep `f` from programs c3ro starts, so a program left running does not hold the project lock. *>
+fn void keep_from_children(File f) => (void)fcntl((CInt)f.fd(), F_SETFD, FD_CLOEXEC);

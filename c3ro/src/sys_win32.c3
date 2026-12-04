@@ -102,3 +102,9 @@ fn void? lock(File f)
 {
 	if (!lock_byte(f, 0)) return SYS_FAILED~;
 }
+
+<* Keep `f` from programs c3ro starts, so a program left running does not hold the project lock. *>
+fn void keep_from_children(File f)
+{
+	(void)win32::setHandleInformation((Win32_HANDLE)win32::_get_osfhandle(f.fd()), win32::HANDLE_FLAG_INHERIT, 0);
+}
