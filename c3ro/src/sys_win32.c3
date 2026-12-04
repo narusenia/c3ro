@@ -19,7 +19,8 @@ fn WString? wide(String p) @local => p.treplace("/", "\\").to_temp_wstring();
 <* Make `link` point to `target`, replacing a file, link or copy already there. *>
 fn void? relink(String target, String link) => @pool()
 {
-	(void)remove_link(link);
+	// writing through a link that is still there would change what it points to
+	if (catch remove_link(link)) if (win32::getFileAttributesW(wide(link)!) != NO_FILE) return SYS_FAILED~;
 	bool dir = file::is_dir(target);
 	WString wl = wide(link)!;
 	WString wt = wide(target)!;

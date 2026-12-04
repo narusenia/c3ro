@@ -454,7 +454,15 @@ fn int cmd_clean(App* app, bool deps)
 		// links first: on Windows a junction could lead rmtree into what it points to
 		if (try links = path::ls(tmem, path::tnew(dot.tconcat("/deps"))!!))
 		{
-			foreach (l : links) (void)sys::remove_link(string::tformat("%s/deps/%s", dot, (String)l));
+			foreach (l : links)
+			{
+				if (catch sys::remove_link(string::tformat("%s/deps/%s", dot, (String)l)))
+				{
+					// going on would let rmtree follow the link into the library it points to
+					app.ui.error(string::tformat("cannot remove the link .c3ro/deps/%s", (String)l));
+					return 1;
+				}
+			}
 		}
 		// everything but the lock this process holds (Windows cannot delete an open file)
 		if (try entries = path::ls(tmem, path::tnew(dot)!!))
