@@ -277,4 +277,8 @@ before=$(cksum < c3ro.json)
 out=$("$c3ro" workspace add other/a 2>&1) && fail "a second member named a was added"
 echo "$out" | grep -q "two members are named 'a'" || fail "duplicate member name: $out"
 [ "$(cksum < c3ro.json)" = "$before" ] || fail "a failed workspace add changed c3ro.json"
+# test <target> at the root tests only the members that have that target
+out=$("$c3ro" test mylib_test 2>&1) || fail "test of one target in a workspace: $out"
+echo "$out" | grep -q 'Testing *mylib' || fail "test target not run: $out"
+echo "$out" | grep -q 'Testing *a$' && fail "a member without the target was tested: $out"
 echo "workspace e2e ok"

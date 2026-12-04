@@ -385,11 +385,13 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	return rc;
 }
 
-fn int cmd_test(App* app, String[] extra)
+<* `target`: the test target named on the command line (also first in `extra`, which goes to c3c), or "". *>
+fn int cmd_test(App* app, String target, String[] extra)
 {
 	Scope s;
 	defer s.free();
 	if (!open_scope(app, &s)) return 1;
+	if (target.len && !s.only_with_target(app, target)) return 1;
 	app.ui.header("test", s.tdetail(app));
 	s.print_warnings(app);
 	if (!check_c3c(app, s.root())) return 1;

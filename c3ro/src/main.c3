@@ -218,7 +218,7 @@ fn int main(String[] args)
 			extra.tinit();
 			extra.push_all(words.array_view()[1..]);
 			extra.push_all(rest);
-			return cmd_test(&app, extra.array_view());
+			return cmd_test(&app, arg, extra.array_view());
 		case "clean": return cmd_clean(&app, clean_deps);
 		case "fmt": return cmd_fmt(&app, fmt_check);
 		case "package": return cmd_package(&app);
