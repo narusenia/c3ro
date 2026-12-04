@@ -28,7 +28,8 @@ fn Key read_key(char* c) @private
 		case 8:
 		case 127: return BACKSPACE;
 		case 0x1b:
-			if (sys::read_byte() != '[') return CANCEL;
+			// Esc alone cancels at once; an arrow key's sequence follows right after it
+			if (!sys::byte_ready(50) || sys::read_byte() != '[') return CANCEL;
 			switch (sys::read_byte())
 			{
 				case 'A': return UP;

@@ -35,6 +35,13 @@ grep -q 'exit=130' "$work/cancel.raw" || fail "Ctrl-C exit code: $(tail -c 300 "
 grep -q 'echo icanon' "$work/cancel.raw" || fail "terminal mode not restored after Ctrl-C"
 [ ! -d abc ] || fail "Ctrl-C still created a project"
 
+# Esc alone cancels at once, without waiting for another key
+start=$(date +%s)
+(sleep 1; printf 'abc\033'; sleep 4) | in_tty "$work/esc.raw" "'$c3ro' new; echo exit=\$? at=\$(date +%s)" || true
+grep -q 'exit=130' "$work/esc.raw" || fail "Esc exit code: $(tail -c 300 "$work/esc.raw" | cat -v)"
+at=$(grep -o 'at=[0-9]*' "$work/esc.raw" | cut -d= -f2)
+[ $((at - start)) -lt 4 ] || fail "Esc waited for another key"
+
 if "$c3ro" new </dev/null 2>"$work/err.txt"; then fail "new without a terminal should fail"; fi
 grep -q 'questions need a terminal' "$work/err.txt" || fail "no-terminal message: $(cat "$work/err.txt")"
 echo "prompts e2e ok"

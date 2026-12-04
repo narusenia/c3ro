@@ -84,3 +84,6 @@ fn int read_byte()
 	if (!win32::readFile(win32::getStdHandle(win32::STD_INPUT_HANDLE), &c, 1, &n, null) || n != 1) return -1;
 	return c;
 }
+
+<* Whether more input follows Esc is not known here, so the next byte is always waited for. *>
+fn bool byte_ready(int ms) => true;

@@ -1,6 +1,6 @@
 <* Raw terminal input with termios (macOS, Linux). *>
 module cubiq::sys @feat(!WIN32);
-import std::io, libc, libc::termios;
+import std::io, std::net::os, libc, libc::termios;
 
 <* The terminal settings of stdin, to put back with `restore`. *>
 struct Saved
@@ -43,4 +43,11 @@ fn int read_byte()
 	char c;
 	if (libc::read(0, &c, 1) != 1) return -1;
 	return c;
+}
+
+<* True when stdin has a byte within `ms` milliseconds: Esc alone sends no more bytes, an arrow key does. *>
+fn bool byte_ready(int ms)
+{
+	Posix_pollfd p = { .fd = 0, .events = os::POLLIN };
+	return os::poll(&p, 1, ms) > 0;
 }
