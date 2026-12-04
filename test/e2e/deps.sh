@@ -87,6 +87,6 @@ grep -q '"dependencies": \[ "strutil", "util" \]' project.json || fail "remove: 
 [ ! -e .c3ro/deps/twice.c3l ] || fail "remove left the link"
 
 "$c3ro" -q clean --deps || fail "clean --deps"
-[ ! -d .c3ro ] || fail ".c3ro left"
+[ "$(ls -A .c3ro)" = lock ] || fail ".c3ro holds more than its lock: $(ls -A .c3ro)"
 [ -f ../util/src/util.c3 ] && [ -d "$C3RO_CACHE/src" ] || fail "clean --deps removed a link target"
 echo "deps e2e ok"

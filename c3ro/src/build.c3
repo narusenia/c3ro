@@ -446,23 +446,31 @@ fn int cmd_clean(App* app, bool deps)
 		);
 		return 1;
 	}
+	// another c3ro may be building from these files
+	if (!s.take_lock(app)) return 1;
 	if (deps)
 	{
 		String dot = s.root().root.tconcat("/.c3ro");
-		if (file::is_dir(dot))
+		// links first: on Windows a junction could lead rmtree into what it points to
+		if (try links = path::ls(tmem, path::tnew(dot.tconcat("/deps"))!!))
 		{
-			// links first: on Windows a junction could lead rmtree into what it points to
-			if (try links = path::ls(tmem, path::tnew(dot.tconcat("/deps"))!!))
-			{
-				foreach (l : links) (void)sys::remove_link(string::tformat("%s/deps/%s", dot, (String)l));
-			}
-			if (catch err = path::rmtree(path::tnew(dot)!!))
-			{
-				app.ui.error(string::tformat("cannot remove .c3ro (%s)", err));
-				return 1;
-			}
-			app.ui.ok("removed .c3ro");
+			foreach (l : links) (void)sys::remove_link(string::tformat("%s/deps/%s", dot, (String)l));
 		}
+		// everything but the lock this process holds (Windows cannot delete an open file)
+		if (try entries = path::ls(tmem, path::tnew(dot)!!))
+		{
+			foreach (e : entries)
+			{
+				if ((String)e == "lock") continue;
+				String f = string::tformat("%s/%s", dot, (String)e);
+				if (catch err = remove_entry(f))
+				{
+					app.ui.error(string::tformat("cannot remove .c3ro/%s (%s)", (String)e, err));
+					return 1;
+				}
+			}
+		}
+		app.ui.ok("removed .c3ro");
 	}
 	foreach (i : s.chosen)
 	{
@@ -481,6 +489,12 @@ fn int cmd_clean(App* app, bool deps)
 		app.ui.ok(string::tformat("removed %s", p.tshown(p.output)));
 	}
 	return 0;
+}
+
+fn void? remove_entry(String f) @local
+{
+	if (file::is_dir(f)) return path::rmtree(path::tnew(f)!);
+	return file::delete(f);
 }
 
 fn bool safe_output_dir(String out)
