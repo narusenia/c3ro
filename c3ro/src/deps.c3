@@ -169,7 +169,7 @@ fn String? tworkspace_member(String dir, String want, bool adopt) @local
  The library inside `dir`: an unpacked .c3l (manifest.json), or a project with a source-lib target,
  built with c3c. Sets `provides`. Temp memory.
 *>
-fn String? library_in(String dir, String* provides) @local
+fn String? library_in(String dir, String* provides, bool fixed = false) @local
 {
 	String manifest_json = dir.tconcat("/manifest.json");
 	if (file::is_file(manifest_json))
@@ -202,12 +202,15 @@ fn String? library_in(String dir, String* provides) @local
 		output = pkg.output;
 		argv.push_all({ "--build-dir", output, "--output-dir", output });
 	}
+	*provides = target;
+	String lib = string::tformat("%s/%s.c3l", output, target);
+	// a git checkout in the cache never changes, and other projects may be reading the .c3l built in it
+	if (fixed && file::is_file(lib)) return lib;
 	DString out = dstring::temp();
 	int? rc = toolchain::run_capture(argv.array_view(), &out);
 	if (catch rc) return fail_dep(string::tformat("could not run '%s'", toolchain::tc3c()))~;
 	if (rc != 0) return fail_dep(string::tformat("building %s failed:\n%s", target, out.str_view().trim()))~;
-	*provides = target;
-	return string::tformat("%s/%s.c3l", output, target);
+	return lib;
 }
 
 <* `ns/name@version` (maybe after `url:`) → `name`. Temp memory. *>
@@ -449,7 +452,7 @@ fn String? materialize(
 		if (catch err = built)
 		{
 			if (err != NOT_FOUND) return err~;
-			lib = library_in(dir, &provides)!;
+			lib = library_in(dir, &provides, d.source == GIT)!;
 		}
 		else
 		{
