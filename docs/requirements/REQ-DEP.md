@@ -205,7 +205,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 - Cache layout: `git/<url>` (bare mirrors), `src/<url>-<commit>` (checked-out trees; a source-lib project is built inside it)
 - Project: `.c3ro/deps/<name>.c3l`, a symlink to the library (on Windows possibly a junction, hard link or copy, REQ-OPS-002) (in the cache, or the path dependency); `.c3ro/` is git-ignored. Symlinks only for now (macOS and Linux); a copy fallback comes with Windows
 - Several c3ro processes may run in one project at once. Each takes `.c3ro/lock` (`flock`, `LockFileEx` on Windows) before it resolves dependencies and keeps it while it builds or tests, so no build sees `.c3ro/deps` or a library member change under it; another process prints `Waiting` and goes on when the lock is free. `run` gives it up before it starts the program. On macOS and Linux a link that already points at the library is also kept, and a changed one is replaced in one step (a new link renamed over the old)
-- `c3ro clean` removes c3c's output directory; `c3ro clean --deps` also removes `.c3ro/`. The global cache is never removed implicitly
+- `c3ro clean` removes c3c's output directory; `c3ro clean --deps` also removes everything in `.c3ro/` but `lock`, holding the lock while it does. The global cache is never removed implicitly
 
 ### Acceptance criteria
 

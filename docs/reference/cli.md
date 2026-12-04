@@ -104,7 +104,7 @@ Builds and runs the test targets with `c3c test`; the exit code is 1 when a test
 c3ro clean [--deps]
 ```
 
-Removes the output directory of `project.json`. `--deps` also removes `.c3ro/` (the dependency links); the global cache is never removed. c3ro refuses an `"output"` that is absolute or contains `.` or `..`.
+Removes the output directory of `project.json`. `--deps` also empties `.c3ro/` (the dependency links), all but its `lock`; the global cache is never removed. `clean` waits for another c3ro that is building in the project. c3ro refuses an `"output"` that is absolute or contains `.` or `..`.
 
 ## fmt
 
