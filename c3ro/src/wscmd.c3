@@ -52,14 +52,17 @@ fn int cmd_workspace_init(App* app)
 		app.ui.error(m.error.len ? m.error : "cannot read c3ro.json");
 		return 1;
 	}
-	if (!existed) m.c3c = toolchain::version() ?? {};
+	if (!existed) m.c3c = toolchain::version() ?? { };
 	m.workspace = true;
 	if (catch m.save(cwd))
 	{
 		app.ui.error("cannot write c3ro.json");
 		return 1;
 	}
-	app.ui.ok(existed ? "c3ro.json is a workspace root now; its dependencies stay with the root package" : "Created a workspace root");
+	app.ui.ok(
+		existed ? "c3ro.json is a workspace root now; its dependencies stay with the root package"
+			: "Created a workspace root"
+	);
 	if (app.ui.normal()) app.ui.hint("add members with `c3ro new <dir>` or `c3ro workspace add <dir>`");
 	return 0;
 }

@@ -1,7 +1,7 @@
 module c3ro::depcmd_test;
 import c3ro, c3ro::manifest;
 
-fn Dep spec(String s, AddOptions o = {}) => c3ro::parse_spec(s, &o)!!;
+fn Dep spec(String s, AddOptions o = { }) => c3ro::parse_spec(s, &o)!!;
 
 fn void github_short_forms() @test
 {

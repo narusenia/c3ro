@@ -18,14 +18,42 @@ struct Style
 	Attrs attrs;
 }
 
-fn Style style() => {};
-fn Style Style.fg(self, Color c) { self.foreground = c; return self; }
-fn Style Style.bg(self, Color c) { self.background = c; return self; }
-fn Style Style.bold(self) { self.attrs.bold = true; return self; }
-fn Style Style.dim(self) { self.attrs.dim = true; return self; }
-fn Style Style.italic(self) { self.attrs.italic = true; return self; }
-fn Style Style.underline(self) { self.attrs.underline = true; return self; }
-fn Style Style.inverse(self) { self.attrs.inverse = true; return self; }
+fn Style style() => { };
+fn Style Style.fg(self, Color c)
+{
+	self.foreground = c;
+	return self;
+}
+fn Style Style.bg(self, Color c)
+{
+	self.background = c;
+	return self;
+}
+fn Style Style.bold(self)
+{
+	self.attrs.bold = true;
+	return self;
+}
+fn Style Style.dim(self)
+{
+	self.attrs.dim = true;
+	return self;
+}
+fn Style Style.italic(self)
+{
+	self.attrs.italic = true;
+	return self;
+}
+fn Style Style.underline(self)
+{
+	self.attrs.underline = true;
+	return self;
+}
+fn Style Style.inverse(self)
+{
+	self.attrs.inverse = true;
+	return self;
+}
 
 <* Append `text` with the style's SGR escape sequences, reduced to `level`. NONE appends `text` unchanged. *>
 fn void Style.render(self, DString* out, String text, ColorLevel level)

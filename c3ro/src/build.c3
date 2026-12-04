@@ -9,8 +9,8 @@ struct App
 	bool strict;
 	String target; // `--target`: a cross build; empty for the host
 	String member; // `-p`: one workspace member (REQ-WS-003)
-	bool all;      // `--workspace`: every member
-	int jobs;      // `-j`: members built at once; 0 for the number of CPUs (at most 8)
+	bool all; // `--workspace`: every member
+	int jobs; // `-j`: members built at once; 0 for the number of CPUs (at most 8)
 	bool keep_going; // `--keep-going`: build the other members after a failure
 }
 
@@ -19,15 +19,21 @@ struct LineCtx @local
 	Ui* ui;
 	Filter filter;
 	String root;
-	List{String} held;  // QUIET: other output, shown only if the command fails
+	List{String} held; // QUIET: other output, shown only if the command fails
 }
 
 <* c3c lines that say nothing useful at normal verbosity. *>
 fn bool is_noise(String line) @local
 {
-	foreach (n : (String[]){ "Program linked to executable", "could not parse binary Swift module", "malformed bitstream",
-		"note: while processing", "Launching ./", "Program completed with exit code",
-		"library '" })
+	foreach (n : (String[]) {
+		"Program linked to executable",
+		"could not parse binary Swift module",
+		"malformed bitstream",
+		"note: while processing",
+		"Launching ./",
+		"Program completed with exit code",
+		"library '"
+	})
 	{
 		if (line.contains(n)) return true;
 	}
@@ -184,7 +190,9 @@ fn String pick_executable(App* app, Project* p, String wanted)
 	}
 	else
 	{
-		app.ui.error(string::tformat("several executable targets, pick one: %s", string::tjoin(p.executables.array_view(), ", ")));
+		app.ui.error(
+			string::tformat("several executable targets, pick one: %s", string::tjoin(p.executables.array_view(), ", "))
+		);
 	}
 	return "";
 }
@@ -216,7 +224,7 @@ fn int cmd_build(App* app, String target)
 		}
 	}
 	if (!s.sync(app, FROZEN)) return 1;
-	return run_members(app, &s, BUILD, target, {});
+	return run_members(app, &s, BUILD, target, { });
 }
 
 <* With a target name and several members: keep the members that have it. *>
@@ -327,11 +335,16 @@ fn int cmd_run(App* app, String target, String[] program_args)
 		{
 			if (!found.len())
 			{
-				app.ui.error(target.len ? string::tformat("no member has an executable target '%s'", target) : "no member has an executable target");
+				app.ui.error(
+					target.len ? string::tformat("no member has an executable target '%s'", target)
+						: "no member has an executable target"
+				);
 			}
 			else
 			{
-				app.ui.error(string::tformat("several executable targets, pick one: %s", string::tjoin(found.array_view(), ", ")));
+				app.ui.error(
+					string::tformat("several executable targets, pick one: %s", string::tjoin(found.array_view(), ", "))
+				);
 				app.ui.hint("choose the member with -p <name>");
 			}
 			return 1;
@@ -399,11 +412,19 @@ fn int cmd_clean(App* app, bool deps)
 	Scope s;
 	defer s.free();
 	if (!open_scope(app, &s)) return 1;
-	app.ui.header("clean", s.chosen.len() == 1 ? s.projects[s.chosen[0]].output : string::tformat("%d members", s.chosen.len()));
+	app.ui.header(
+		"clean",
+		s.chosen.len() == 1 ? s.projects[s.chosen[0]].output : string::tformat("%d members", s.chosen.len())
+	);
 	foreach (i : s.chosen)
 	{
 		if (safe_output_dir(s.projects[i].output)) continue;
-		app.ui.error(string::tformat("refusing to remove output '%s': not a plain directory inside the project", s.projects[i].tshown(s.projects[i].output)));
+		app.ui.error(
+			string::tformat(
+				"refusing to remove output '%s': not a plain directory inside the project",
+				s.projects[i].tshown(s.projects[i].output)
+			)
+		);
 		return 1;
 	}
 	if (deps)
@@ -430,7 +451,9 @@ fn int cmd_clean(App* app, bool deps)
 		String dir = string::tformat("%s/%s", p.root, p.output);
 		if (!file::is_dir(dir))
 		{
-			app.ui.ok(s.chosen.len() == 1 ? "nothing to clean" : string::tformat("%s: nothing to clean", p.tshown(p.output)));
+			app.ui.ok(
+				s.chosen.len() == 1 ? "nothing to clean" : string::tformat("%s: nothing to clean", p.tshown(p.output))
+			);
 			continue;
 		}
 		if (catch err = path::rmtree(path::tnew(dir)!!))

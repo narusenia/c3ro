@@ -10,10 +10,10 @@ struct Entry
 	String name;
 	Source source;
 	String location;
-	String request;   // Dep.tref(): "tag:v1", "branch:main", ...
-	String commit;    // git: the commit; registry: the sha256 of the .c3l
-	String by;        // requested-by, comma separated: "(root)" for c3ro.json, else dependency names
-	String recipe;    // sha256 of the Lua recipe that built the library; "" without one
+	String request; // Dep.tref(): "tag:v1", "branch:main", ...
+	String commit; // git: the commit; registry: the sha256 of the .c3l
+	String by; // requested-by, comma separated: "(root)" for c3ro.json, else dependency names
+	String recipe; // sha256 of the Lua recipe that built the library; "" without one
 }
 
 struct Lock
@@ -52,8 +52,8 @@ fn Entry*? Lock.find(&self, Dep* d)
 <* `commit` may point into the entry being replaced, so the new entry is copied before the old one is freed. *>
 fn void Lock.set(&self, Dep* d, String commit, String by = "(root)", String recipe = "")
 {
-	Entry fresh = { .name = d.name.copy(mem), .source = d.source, .location = d.location.copy(mem),
-		.request = d.tref().copy(mem), .commit = commit.copy(mem), .by = by.copy(mem), .recipe = recipe.copy(mem) };
+	Entry fresh = { .name = d.name.copy(mem), .source = d.source, .location = d.location.copy(mem), .request = d.tref()
+		.copy(mem), .commit = commit.copy(mem), .by = by.copy(mem), .recipe = recipe.copy(mem) };
 	foreach (i, &e : self.entries)
 	{
 		if (e.name == d.name)
@@ -64,7 +64,7 @@ fn void Lock.set(&self, Dep* d, String commit, String by = "(root)", String reci
 		}
 	}
 	self.entries.push(fresh);
-	quicksort(self.entries.array_view(), fn int(Entry a, Entry b) => a.name.compare_to(b.name));
+	quicksort(self.entries.array_view(), fn int (Entry a, Entry b) => a.name.compare_to(b.name));
 }
 
 <* Drop entries whose name is not in `names`. *>
@@ -108,10 +108,19 @@ fn void? Lock.load(&self, String root)
 			Object* e = list.get_at(i);
 			String src = e.get_string("source") ?? INVALID_LOCK~!;
 			Source s = src == "git" ? GIT : src == "path" ? PATH : REGISTRY;
-			self.entries.push({ .name = e.get_string("name").copy(mem) ?? INVALID_LOCK~!, .source = s,
-				.location = (e.get_string("location") ?? "").copy(mem), .request = (e.get_string("request") ?? "").copy(mem),
-				.commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem), .by = tby(e).copy(mem),
-				.recipe = (e.get_string("recipe") ?? "").copy(mem) });
+			self.entries.push({ .name = e.get_string("name")
+				.copy(
+					mem
+				) ?? INVALID_LOCK~!, .source = s, .location = (e.get_string(
+					"location"
+				) ?? "").copy(
+					mem
+				), .request = (e.get_string(
+					"request"
+				) ?? "").copy(
+					mem
+				), .commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem), .by = tby(e)
+					.copy(mem), .recipe = (e.get_string("recipe") ?? "").copy(mem) });
 		}
 	};
 }
@@ -133,10 +142,18 @@ fn String Lock.tformat(&self)
 	foreach (i, e : self.entries)
 	{
 		out.append(i == 0 ? "\n" : ",\n");
-		out.appendf("    { \"name\": %s, \"source\": %s, \"location\": %s", jsonw::tquote(e.name),
-			jsonw::tquote(manifest::source_name(e.source)), jsonw::tquote(e.location));
+		out.appendf(
+			"    { \"name\": %s, \"source\": %s, \"location\": %s",
+			jsonw::tquote(e.name),
+			jsonw::tquote(manifest::source_name(e.source)),
+			jsonw::tquote(e.location)
+		);
 		if (e.request.len) out.appendf(", \"request\": %s", jsonw::tquote(e.request));
-		if (e.commit.len) out.appendf(", %s: %s", e.source == REGISTRY ? "\"sha256\"" : "\"commit\"", jsonw::tquote(e.commit));
+		if (e.commit.len) out.appendf(
+			", %s: %s",
+			e.source == REGISTRY ? "\"sha256\"" : "\"commit\"",
+			jsonw::tquote(e.commit)
+		);
 		if (e.recipe.len) out.appendf(", \"recipe\": %s", jsonw::tquote(e.recipe));
 		if (e.by.len) out.appendf(", \"requested-by\": %s", jsonw::tarray(e.by.tsplit(",")));
 		out.append(" }");

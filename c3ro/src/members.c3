@@ -13,14 +13,14 @@ enum MemberStep
 struct MemberRun
 {
 	Project* p;
-	String[] args;        // the main thread's temp memory, alive until the runs are shown
-	List{String} lines;   // heap
-	int code;             // -1: c3c could not start
+	String[] args; // the main thread's temp memory, alive until the runs are shown
+	List{String} lines; // heap
+	int code; // -1: c3c could not start
 	double secs;
 	bool ran;
-	bool skipped;         // a member it depends on failed
-	bool threaded;        // `thread` was started
-	int level;            // 0, or 1 + the highest level of the chosen members it depends on
+	bool skipped; // a member it depends on failed
+	bool threaded; // `thread` was started
+	int level; // 0, or 1 + the highest level of the chosen members it depends on
 	Thread thread;
 }
 

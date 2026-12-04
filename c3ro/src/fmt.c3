@@ -14,7 +14,10 @@ fn int cmd_fmt(App* app, bool check)
 	Scope s;
 	defer s.free();
 	if (!open_scope(app, &s)) return 1;
-	app.ui.header("fmt", check ? "check" : s.chosen.len() == 1 ? "in place" : string::tformat("%d members", s.chosen.len()));
+	app.ui.header(
+		"fmt",
+		check ? "check" : s.chosen.len() == 1 ? "in place" : string::tformat("%d members", s.chosen.len())
+	);
 	s.print_warnings(app);
 
 	String root = s.root().root;
@@ -53,7 +56,10 @@ fn int cmd_fmt(App* app, bool check)
 	base.push(tc3fmt());
 	base.push(check ? "--check" : "--in-place");
 	// the settings are c3ro's defaults and "fmt" of the root's c3ro.json, never .c3fmt files (ADR-0015)
-	if (file::is_file(root.tconcat("/.c3fmt"))) app.ui.warn(".c3fmt is not read; put its settings in \"fmt\" of c3ro.json");
+	if (file::is_file(root.tconcat("/.c3fmt")))
+	{
+		app.ui.warn(".c3fmt is not read; put its settings in \"fmt\" of c3ro.json");
+	}
 	Manifest* m = &s.manifests[0];
 	String conf = root.tconcat("/.c3ro/c3fmt.conf");
 	DString text = dstring::temp();
@@ -96,7 +102,9 @@ fn int cmd_fmt(App* app, bool check)
 		if (catch code)
 		{
 			app.ui.error(string::tformat("could not run '%s'", tc3fmt()));
-			app.ui.hint("c3fmt comes with c3c's release archives (0.8.6 and later), or from https://github.com/lmichaudel/c3fmt; C3FMT names another command");
+			app.ui.hint(
+				"c3fmt comes with c3c's release archives (0.8.6 and later), or from https://github.com/lmichaudel/c3fmt; C3FMT names another command"
+			);
 			return 1;
 		}
 		if (code) rc = code;
@@ -137,7 +145,10 @@ fn int cmd_fmt(App* app, bool check)
 		app.ui.error("c3fmt could not format every file");
 		return 1;
 	}
-	app.ui.ok(changed ? string::tformat("formatted %d of %d files", changed, files.len()) : string::tformat("%d files already formatted", files.len()));
+	app.ui.ok(
+		changed ? string::tformat("formatted %d of %d files", changed, files.len())
+			: string::tformat("%d files already formatted", files.len())
+	);
 	return 0;
 }
 

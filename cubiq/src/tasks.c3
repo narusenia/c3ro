@@ -5,9 +5,9 @@ const String[*] FRAMES @private = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "�
 
 struct TaskLine @private
 {
-	String text;   // heap
+	String text; // heap
 	String detail; // heap; shown dim after the text
-	String mark;   // heap; "" while running, else shown instead of the frame
+	String mark; // heap; "" while running, else shown instead of the frame
 	Style mark_style;
 }
 
@@ -21,16 +21,16 @@ struct Tasks
 {
 	Term* term;
 	String indent;
-	Style style;     // of the frames
+	Style style; // of the frames
 	List{TaskLine} lines;
 	Thread thread;
 	Mutex lock;
 	bool stopping;
-	bool running;    // the redraw thread is on
-	int drawn;       // lines on screen now
+	bool running; // the redraw thread is on
+	int drawn; // lines on screen now
 }
 
-fn void Tasks.start(&self, Term* term, String[] texts, String indent = "  ", Style frame_style = {})
+fn void Tasks.start(&self, Term* term, String[] texts, String indent = "  ", Style frame_style = { })
 {
 	*self = { .term = term, .indent = indent, .style = frame_style };
 	self.lines.init(mem);
@@ -47,7 +47,7 @@ fn int redraw(void* arg) @private
 	// only the main thread gets a temp allocator by itself; draw uses @pool
 	@pool_init(mem, 4096)
 	{
-		for (int frame = 0; ; frame++)
+		for (int frame = 0;; frame++)
 		{
 			bool stop;
 			t.lock.@in_lock()
@@ -112,7 +112,7 @@ fn void Tasks.set_detail(&self, sz i, String line)
 }
 
 <* Task `i` ended: show `mark` (such as ✓) instead of its frame, and drop its detail. *>
-fn void Tasks.done(&self, sz i, String mark, Style s = {})
+fn void Tasks.done(&self, sz i, String mark, Style s = { })
 {
 	if (!self.running) return;
 	self.lock.@in_lock()
@@ -122,12 +122,12 @@ fn void Tasks.done(&self, sz i, String mark, Style s = {})
 		l.mark = mark.copy(mem);
 		l.mark_style = s;
 		l.detail.free(mem);
-		l.detail = {};
+		l.detail = { };
 	};
 }
 
 <* Print a line above the tasks without corrupting them. *>
-fn void Tasks.print(&self, String line, Style s = {})
+fn void Tasks.print(&self, String line, Style s = { })
 {
 	self.lock.@in_lock()
 	{
@@ -141,7 +141,10 @@ fn void Tasks.finish(&self)
 {
 	if (self.running)
 	{
-		self.lock.@in_lock() { self.stopping = true; };
+		self.lock.@in_lock()
+		{
+			self.stopping = true;
+		};
 		(void)self.thread.join();
 		self.clear();
 		self.term.flush();

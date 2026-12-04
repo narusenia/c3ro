@@ -58,7 +58,7 @@ fn String? tsha256_dir(String dir)
 		String rel = (String)f;
 		if (!rel.starts_with(".git/") && !rel.starts_with(".c3ro/")) files.push(rel);
 	}
-	quicksort(files.array_view(), fn int(String a, String b) => a.compare_to(b));
+	quicksort(files.array_view(), fn int (String a, String b) => a.compare_to(b));
 	foreach (rel : files)
 	{
 		h.update(rel);
@@ -82,7 +82,9 @@ fn String? tcached(String built)
 	foreach (e : path::ls(tmem, path::tnew(built)!)!)
 	{
 		String n = (String)e;
-		if (n.ends_with(".c3l") && file::is_dir(string::tformat("%s/%s", built, n))) return string::tformat("%s/%s", built, n);
+		if (n.ends_with(
+			".c3l"
+		) && file::is_dir(string::tformat("%s/%s", built, n))) return string::tformat("%s/%s", built, n);
 	}
 	return NOT_FOUND~;
 }
@@ -105,7 +107,16 @@ fn void destroy() => running.destroy();
  line `task`. Recipes wait for each other. `target` (`os-arch`) is what the library is for, `cc` its C
  compiler ("" for the host's `cc`). Temp memory.
 *>
-fn String? run(String file, String shown, String source_dir, String built, Tasks* tasks, sz task, String target, String cc)
+fn String? run(
+	String file,
+	String shown,
+	String source_dir,
+	String built,
+	Tasks* tasks,
+	sz task,
+	String target,
+	String cc
+)
 {
 	running.lock();
 	defer running.unlock();
@@ -177,7 +188,12 @@ fn void set_api(lua::State* l, String source_dir, String out_dir, String target,
 	lua::set_field(l, -2, "fs");
 	lua::set_global(l, "c3ro");
 	String env = "c3ro.env = setmetatable({}, { __index = function(_, k) return os.getenv(k) end })";
-	if (lua::load_buffer(l, env.ptr, env.len, "=c3ro") != lua::OK || lua::pcall(l, 0, 0, 0) != lua::OK) unreachable("c3ro.env setup");
+	if (lua::load_buffer(
+		l,
+		env.ptr,
+		env.len,
+		"=c3ro"
+	) != lua::OK || lua::pcall(l, 0, 0, 0) != lua::OK) unreachable("c3ro.env setup");
 }
 
 // The callbacks below may raise a Lua error, which longjmps out of them: no `defer` or `@pool` around it.
@@ -277,7 +293,7 @@ fn void? copy_any(String from, String to) @local
 struct Match
 {
 	String path; // as found: the pattern's directory part, then `rel`
-	String rel;  // below the pattern's directory part
+	String rel; // below the pattern's directory part
 }
 
 <*
@@ -304,9 +320,12 @@ fn Match[]? tglob(String pattern)
 	foreach (f : path::ls(tmem, path::tnew(dir)!, true, false, "", true)!)
 	{
 		String rel = sys::tslashes((String)f);
-		if (match_segments(segs[first..], rel.tsplit("/"))) out.push({ base.len ? string::tformat("%s/%s", base, rel) : rel, rel });
+		if (match_segments(
+			segs[first..],
+			rel.tsplit("/")
+		)) out.push({ base.len ? string::tformat("%s/%s", base, rel) : rel, rel });
 	}
-	quicksort(out.array_view(), fn int(Match a, Match b) => a.path.compare_to(b.path));
+	quicksort(out.array_view(), fn int (Match a, Match b) => a.path.compare_to(b.path));
 	return out.array_view();
 }
 
@@ -372,7 +391,10 @@ fn void? read_result(lua::State* l, String shown, Result* r) @local
 	r.c_sources.tinit();
 	r.linked_libs.tinit();
 	r.link.tinit();
-	if (lua::type(l, -1) != lua::TTABLE) return fail(string::tformat("%s must return a table describing the library", shown))~;
+	if (lua::type(
+		l,
+		-1
+	) != lua::TTABLE) return fail(string::tformat("%s must return a table describing the library", shown))~;
 	lua::push_nil(l);
 	while (lua::next(l, -2) != 0)
 	{
@@ -386,7 +408,14 @@ fn void? read_result(lua::State* l, String shown, Result* r) @local
 			case "linked_libs": list_value(l, shown, key, &r.linked_libs)!;
 			case "link": list_value(l, shown, key, &r.link)!;
 			default:
-				return fail(string::tformat("%s: unknown key '%s' in the result (use %s)", shown, key, string::tjoin(&RESULT_KEYS, ", ")))~;
+				return fail(
+					string::tformat(
+						"%s: unknown key '%s' in the result (use %s)",
+						shown,
+						key,
+						string::tjoin(&RESULT_KEYS, ", ")
+					)
+				)~;
 		}
 		lua::pop(l, 1);
 	}
@@ -401,7 +430,10 @@ fn String? string_value(lua::State* l, String shown, String key) @local
 
 fn void? list_value(lua::State* l, String shown, String key, List{String}* to) @local
 {
-	if (lua::type(l, -1) != lua::TTABLE) return fail(string::tformat("%s: \"%s\" must be a list of strings", shown, key))~;
+	if (lua::type(
+		l,
+		-1
+	) != lua::TTABLE) return fail(string::tformat("%s: \"%s\" must be a list of strings", shown, key))~;
 	ulong n = lua::raw_len(l, -1);
 	for (ulong i = 1; i <= n; i++)
 	{
@@ -439,7 +471,11 @@ fn String? assemble(Result* r, String built, String target) @local
 	if (r.linked_libs.len() || r.link.len())
 	{
 		json.append(",\n  \"linklib-dir\": \"linked-libs\"");
-		json.appendf(",\n  \"targets\": { %s: { \"linked-libraries\": %s } }", jsonw::tquote(target), jsonw::tarray(r.link.array_view()));
+		json.appendf(
+			",\n  \"targets\": { %s: { \"linked-libraries\": %s } }",
+			jsonw::tquote(target),
+			jsonw::tarray(r.link.array_view())
+		);
 	}
 	json.append("\n}\n");
 	file::save(tmp.tconcat("/manifest.json"), json.str_view()) ?? fail("cannot write manifest.json")~!;
@@ -453,6 +489,9 @@ fn void? copy_matches(String[] patterns, String key, String to) @local
 	{
 		Match[] found = tglob(pat) ?? fail(string::tformat("cannot list %s", pat))~!;
 		if (!found.len) return fail(string::tformat("%s: %s matches no file", key, pat))~;
-		foreach (m : found) copy_file(m.path, string::tformat("%s/%s", to, m.rel)) ?? fail(string::tformat("cannot copy %s", m.path))~!;
+		foreach (m : found) copy_file(
+			m.path,
+			string::tformat("%s/%s", to, m.rel)
+		) ?? fail(string::tformat("cannot copy %s", m.path))~!;
 	}
 }

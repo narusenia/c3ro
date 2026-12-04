@@ -147,7 +147,7 @@ fn void Ui.raw(&self, String line)
 fn void Ui.diag(&self, Diag* d, String root) => @pool()
 {
 	String shown = d.path;
-	if (shown.starts_with(root) && shown.len > root.len + 1) shown = shown[root.len + 1 ..];
+	if (shown.starts_with(root) && shown.len > root.len + 1) shown = shown[root.len + 1..];
 	self.term.print("\n  ");
 	switch (d.severity)
 	{

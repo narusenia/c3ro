@@ -25,12 +25,12 @@ fn bool raw_mode(Saved* saved)
 	raw.c_iflag.ixon = false;
 	raw.c_iflag.icrnl = false;
 	$switch:
-	$case env::DARWIN:
-		raw.c_cc[16] = 1; // VMIN
-		raw.c_cc[17] = 0; // VTIME
-	$default:
-		raw.c_cc[6] = 1;
-		raw.c_cc[5] = 0;
+		$case env::DARWIN:
+			raw.c_cc[16] = 1; // VMIN
+			raw.c_cc[17] = 0; // VTIME
+		$default:
+			raw.c_cc[6] = 1;
+			raw.c_cc[5] = 0;
 	$endswitch
 	return raw.set_attr(0, TCSANOW) == 0;
 }

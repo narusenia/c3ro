@@ -5,16 +5,16 @@ import std::math;
 enum ColorLevel
 {
 	NONE,
-	BASIC,     // 16 colors
+	BASIC, // 16 colors
 	ANSI256,
 	TRUECOLOR,
 }
 
 enum ColorKind
 {
-	DEFAULT,   // the terminal's own color
-	BASIC,     // index 0..15
-	INDEXED,   // index 0..255
+	DEFAULT, // the terminal's own color
+	BASIC, // index 0..15
+	INDEXED, // index 0..255
 	RGB,
 }
 
@@ -27,7 +27,7 @@ struct Color
 	char b;
 }
 
-const Color DEFAULT = {};
+const Color DEFAULT = { };
 const Color BLACK = { .kind = BASIC, .index = 0 };
 const Color RED = { .kind = BASIC, .index = 1 };
 const Color GREEN = { .kind = BASIC, .index = 2 };
@@ -82,10 +82,22 @@ fn char[3] Color.to_rgb(self)
 const char[6] CUBE_LEVELS @private = { 0, 95, 135, 175, 215, 255 };
 
 const char[3][16] PALETTE_16 @private = {
-	{ 0, 0, 0 }, { 205, 0, 0 }, { 0, 205, 0 }, { 205, 205, 0 },
-	{ 0, 0, 238 }, { 205, 0, 205 }, { 0, 205, 205 }, { 229, 229, 229 },
-	{ 127, 127, 127 }, { 255, 0, 0 }, { 0, 255, 0 }, { 255, 255, 0 },
-	{ 92, 92, 255 }, { 255, 0, 255 }, { 0, 255, 255 }, { 255, 255, 255 },
+	{ 0, 0, 0 },
+	{ 205, 0, 0 },
+	{ 0, 205, 0 },
+	{ 205, 205, 0 },
+	{ 0, 0, 238 },
+	{ 205, 0, 205 },
+	{ 0, 205, 205 },
+	{ 229, 229, 229 },
+	{ 127, 127, 127 },
+	{ 255, 0, 0 },
+	{ 0, 255, 0 },
+	{ 255, 255, 0 },
+	{ 92, 92, 255 },
+	{ 255, 0, 255 },
+	{ 0, 255, 255 },
+	{ 255, 255, 255 },
 };
 
 fn char rgb_to_256(char r, char g, char b) @private

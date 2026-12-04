@@ -6,14 +6,14 @@ import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::workspace, c3ro::sys;
 struct Scope
 {
 	bool in_ws;
-	Workspace ws;              // when in_ws
-	List{Project} projects;    // per package; [0] is the root: the project, or the workspace root (maybe virtual)
-	List{Manifest} manifests;  // per package; [0] holds the settings (overrides, cc, ...)
-	List{Pkg} pkgs;            // per package, for sync_all
-	List{String} names;        // per package: the member's name, for -p and messages
-	sz current;                // the package the command runs in, or -1
-	List{sz} chosen;           // what build, run, test and clean work on, dependencies first
-	List{String} warnings;     // heap; printed after the header
+	Workspace ws; // when in_ws
+	List{Project} projects; // per package; [0] is the root: the project, or the workspace root (maybe virtual)
+	List{Manifest} manifests; // per package; [0] holds the settings (overrides, cc, ...)
+	List{Pkg} pkgs; // per package, for sync_all
+	List{String} names; // per package: the member's name, for -p and messages
+	sz current; // the package the command runs in, or -1
+	List{sz} chosen; // what build, run, test and clean work on, dependencies first
+	List{String} warnings; // heap; printed after the header
 }
 
 fn void Scope.free(&self)
@@ -35,7 +35,9 @@ fn Project* Scope.root(&self) => &self.projects[0];
 
 fn void Scope.warn(&self, String text) => self.warnings.push(text.copy(mem));
 
-<* Find the project or workspace around the current directory and what the command works on (`app.member`, `app.all`). *>
+<*
+ Find the project or workspace around the current directory and what the command works on (`app.member`, `app.all`).
+*>
 fn bool open_scope(App* app, Scope* s)
 {
 	s.projects.init(mem);
@@ -62,7 +64,9 @@ fn bool open_scope(App* app, Scope* s)
 		if (pkg_root.len && workspace::inside(pkg_root, ws_root) && !@ok(s.ws.at(pkg_root)))
 		{
 			// a package the workspace does not list stays standalone (REQ-WS-001)
-			if (app.ui.verbosity == VERBOSE) app.ui.hint(string::tformat("%s is not a member of the workspace at %s", pkg_root, ws_root));
+			if (app.ui.verbosity == VERBOSE) app.ui.hint(
+				string::tformat("%s is not a member of the workspace at %s", pkg_root, ws_root)
+			);
 			s.ws.free();
 			s.in_ws = false;
 		}
@@ -111,7 +115,13 @@ fn bool add_package(App* app, Scope* s, String dir, String rel, String name) @lo
 	Manifest m;
 	if (catch m.load(dir))
 	{
-		app.ui.error(string::tformat("%s%s", rel.len ? rel.tconcat("/c3ro.json: ") : "", m.error.len ? m.error : "cannot read c3ro.json"));
+		app.ui.error(
+			string::tformat(
+				"%s%s",
+				rel.len ? rel.tconcat("/c3ro.json: ") : "",
+				m.error.len ? m.error : "cannot read c3ro.json"
+			)
+		);
 		m.free();
 		return false;
 	}
@@ -130,12 +140,25 @@ fn void check_member(Scope* s, Manifest* m, Member* mb) @local
 	if (m.fetch_url.len) keys.push("fetch-url");
 	if (m.cc.len()) keys.push("cc");
 	if (m.fmt.len()) keys.push("fmt");
-	if (keys.len()) s.warn(string::tformat("%s/c3ro.json: %s ignored in a workspace member; set it in the root's c3ro.json", mb.rel, string::tjoin(keys.array_view(), ", ")));
+	if (keys.len()) s.warn(
+		string::tformat(
+			"%s/c3ro.json: %s ignored in a workspace member; set it in the root's c3ro.json",
+			mb.rel,
+			string::tjoin(keys.array_view(), ", ")
+		)
+	);
 	if (file::is_file(mb.dir.tconcat("/c3ro.lock")) || file::is_dir(mb.dir.tconcat("/.c3ro")))
 	{
-		s.warn(string::tformat("%s: its own c3ro.lock and .c3ro/ are not used in the workspace; they can be deleted", mb.rel));
+		s.warn(
+			string::tformat(
+				"%s: its own c3ro.lock and .c3ro/ are not used in the workspace; they can be deleted",
+				mb.rel
+			)
+		);
 	}
-	if (file::is_dir(mb.dir.tconcat("/recipes"))) s.warn(string::tformat("%s/recipes/ is not searched; recipes of a workspace go in the root's recipes/", mb.rel));
+	if (file::is_dir(
+		mb.dir.tconcat("/recipes")
+	)) s.warn(string::tformat("%s/recipes/ is not searched; recipes of a workspace go in the root's recipes/", mb.rel));
 }
 
 fn void Scope.print_warnings(&self, App* app)
@@ -186,7 +209,7 @@ fn bool choose(App* app, Scope* s) @local
 	List{sz} by_name;
 	by_name.tinit();
 	for (sz i = 0; i < s.projects.len(); i++) by_name.push(i);
-	quicksort(by_name.array_view(), fn int(sz a, sz b, Scope* sc) => sc.names[a].compare_to(sc.names[b]), s);
+	quicksort(by_name.array_view(), fn int (sz a, sz b, Scope* sc) => sc.names[a].compare_to(sc.names[b]), s);
 	List{sz} order;
 	order.tinit();
 	foreach (i : by_name) s.visit_order(i, &order, 0);
@@ -229,6 +252,7 @@ fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adop
 <* The header's detail: the optimization level of the one package, or how many members. Temp memory. *>
 fn String Scope.tdetail(&self, App* app)
 {
-	String d = self.chosen.len() == 1 ? self.projects[self.chosen[0]].opt : string::tformat("%d members", self.chosen.len());
+	String d = self.chosen.len() == 1 ? self.projects[self.chosen[0]].opt
+		: string::tformat("%d members", self.chosen.len());
 	return app.target.len ? string::tformat("%s • %s", d, app.target) : d;
 }

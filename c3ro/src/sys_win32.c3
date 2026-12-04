@@ -5,11 +5,11 @@
 module c3ro::sys @feat(WIN32);
 import std::io, std::io::file, std::io::path, std::os::win32, std::os::process;
 
-const Win32_DWORD REPARSE_POINT @local = 0x400;     // FILE_ATTRIBUTE_REPARSE_POINT
-const Win32_DWORD DIRECTORY @local = 0x10;          // FILE_ATTRIBUTE_DIRECTORY
-const Win32_DWORD NO_FILE @local = 0xFFFFFFFF;      // INVALID_FILE_ATTRIBUTES
-const ulong SYMLINK_DIR @local = 0x1;               // SYMBOLIC_LINK_FLAG_DIRECTORY
-const ulong SYMLINK_UNPRIVILEGED @local = 0x2;      // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE (developer mode)
+const Win32_DWORD REPARSE_POINT @local = 0x400; // FILE_ATTRIBUTE_REPARSE_POINT
+const Win32_DWORD DIRECTORY @local = 0x10; // FILE_ATTRIBUTE_DIRECTORY
+const Win32_DWORD NO_FILE @local = 0xFFFFFFFF; // INVALID_FILE_ATTRIBUTES
+const ulong SYMLINK_DIR @local = 0x1; // SYMBOLIC_LINK_FLAG_DIRECTORY
+const ulong SYMLINK_UNPRIVILEGED @local = 0x2; // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE (developer mode)
 
 extern fn char create_symlink(WString link, WString target, Win32_DWORD flags) @cname("CreateSymbolicLinkW") @local;
 extern fn Win32_BOOL create_hard_link(WString link, WString target, void* security) @cname("CreateHardLinkW") @local;
@@ -27,7 +27,10 @@ fn void? relink(String target, String link) => @pool()
 	if (dir)
 	{
 		// a junction needs no privilege; mklink is the plain way to make one
-		int? rc = process::run({ "cmd", "/c", "mklink", "/J", link.treplace("/", "\\"), target.treplace("/", "\\") }, INHERIT_ENV);
+		int? rc = process::run(
+			{ "cmd", "/c", "mklink", "/J", link.treplace("/", "\\"), target.treplace("/", "\\") },
+			INHERIT_ENV
+		);
 		if (try rc && rc == 0) return;
 		copy_tree(target, link)!;
 		return;

@@ -4,11 +4,11 @@ import std::math, std::collections::list;
 <*
  A framed block with an optional title (REQ-UI-004); each paragraph is wrapped to the terminal width.
 
-   ╭─ title ──────╮
-   │ text         │
-   ╰──────────────╯
+ ╭─ title ──────╮
+ │ text         │
+ ╰──────────────╯
 *>
-fn void Term.box(&self, String title, String[] paragraphs, Style border = {}, String indent = "  ") => @pool()
+fn void Term.box(&self, String title, String[] paragraphs, Style border = { }, String indent = "  ") => @pool()
 {
 	int room = math::max(self.width() - display_width(indent) - 4, 10);
 	title = truncate(title, room - 2);

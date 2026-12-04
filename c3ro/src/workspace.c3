@@ -11,15 +11,15 @@ tlocal String last_error;
 struct Member
 {
 	String name; // the directory's name; heap
-	String dir;  // absolute; heap
-	String rel;  // relative to the root, "" for the root package; heap
+	String dir; // absolute; heap
+	String rel; // relative to the root, "" for the root package; heap
 }
 
 struct Workspace
 {
-	String root;           // absolute; heap
-	Manifest m;            // the root's c3ro.json
-	List{Member} members;  // sorted by rel, so the root package comes first
+	String root; // absolute; heap
+	Manifest m; // the root's c3ro.json
+	List{Member} members; // sorted by rel, so the root package comes first
 }
 
 fn void Workspace.free(&self)
@@ -72,8 +72,8 @@ fn String trelative(String dir, String to)
 {
 	String[] a = tclean(dir).tsplit("/");
 	String[] b = tclean(to).tsplit("/");
-	if (!tclean(dir).len) a = {};
-	if (!tclean(to).len) b = {};
+	if (!tclean(dir).len) a = { };
+	if (!tclean(to).len) b = { };
 	sz common;
 	while (common < a.len && common < b.len && a[common] == b[common]) common++;
 	List{String} parts;
@@ -152,11 +152,15 @@ fn void? find_members(Workspace* ws) @local
 	foreach (pat : ws.m.members)
 	{
 		String p = tclean(pat);
-		if (p.starts_with("..") || sys::is_abs(pat)) return fail(string::tformat("member \"%s\" is outside the workspace", pat));
+		if (p.starts_with(
+			".."
+		) || sys::is_abs(pat)) return fail(string::tformat("member \"%s\" is outside the workspace", pat));
 		if (!has_wildcard(p))
 		{
 			String dir = p.len ? string::tformat("%s/%s", ws.root, p) : ws.root;
-			if (!file::is_file(dir.tconcat("/project.json"))) return fail(string::tformat("member \"%s\" has no project.json", pat));
+			if (!file::is_file(
+				dir.tconcat("/project.json")
+			)) return fail(string::tformat("member \"%s\" has no project.json", pat));
 			ws.add(dir);
 			continue;
 		}
@@ -164,13 +168,22 @@ fn void? find_members(Workspace* ws) @local
 		if (catch found) return fail(string::tformat("cannot read the directories of member \"%s\"", pat));
 		foreach (f : found) ws.add(sys::tslashes(f.path.path_tdirname()!!));
 	}
-	quicksort(ws.members.array_view(), fn int(Member a, Member b) => a.rel.compare_to(b.rel));
+	quicksort(ws.members.array_view(), fn int (Member a, Member b) => a.rel.compare_to(b.rel));
 	foreach (i, a : ws.members)
 	{
 		for (sz k = i + 1; k < ws.members.len(); k++)
 		{
-			if (ws.members[k].name == a.name) return fail(string::tformat("two members are named '%s': %s and %s", a.name, a.rel.len ? a.rel : ".", ws.members[k].rel));
+			if (ws.members[k].name == a.name) return fail(
+				string::tformat(
+					"two members are named '%s': %s and %s",
+					a.name,
+					a.rel.len ? a.rel : ".",
+					ws.members[k].rel
+				)
+			);
 		}
-		if (a.rel.len && is_root(a.dir)) return fail(string::tformat("member %s is a workspace itself; workspaces do not nest", a.rel));
+		if (a.rel.len && is_root(
+			a.dir
+		)) return fail(string::tformat("member %s is a workspace itself; workspaces do not nest", a.rel));
 	}
 }

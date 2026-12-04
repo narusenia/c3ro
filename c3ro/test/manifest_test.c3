@@ -18,12 +18,14 @@ fn void parses_every_source_and_sorts_by_name()
 {
 	Manifest m;
 	defer m.free();
-	m.parse(`{ "dependencies": {
+	m.parse(
+		`{ "dependencies": {
 		"zlib": { "git": "https://x/zlib", "rev": "51b7f2a", "build": "recipes/zlib.lua" },
 		"util": { "path": "../util" },
 		"raylib": { "registry": "c3lang/raylib6@6.0" },
 		"mylib": { "git": "https://x/mylib", "tag": "v0.3.0" },
-	} }`)!!;
+	} }`
+	)!!;
 	test::eq(m.deps.len(), 4);
 	test::eq(m.deps[0].name, "mylib");
 	assert(m.deps[0].source == GIT && m.deps[0].ref_kind == TAG);
@@ -89,7 +91,12 @@ fn void workspace_members() => @pool()
 	test::eq(m.members.len(), 2);
 	test::eq(m.members[0], "libs/*");
 	test::eq(m.tformat(), text);
-	foreach (bad : (String[]){ `{ "workspace": [] }`, `{ "workspace": { "members": "x" } }`, `{ "workspace": { "exclude": [] } }`, `{ "workspace": { "members": [1] } }` })
+	foreach (bad : (String[]) {
+		`{ "workspace": [] }`,
+		`{ "workspace": { "members": "x" } }`,
+		`{ "workspace": { "exclude": [] } }`,
+		`{ "workspace": { "members": [1] } }`
+	})
 	{
 		Manifest b;
 		defer b.free();

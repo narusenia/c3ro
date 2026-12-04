@@ -47,7 +47,7 @@ fn String? version()
 	String out = process::run_capture_stdout(&buf, targv({ tc3c(), "--version" }), INHERIT_ENV) ?? C3C_NOT_FOUND~!;
 	foreach (line : out.tsplit("\n"))
 	{
-		if (line.starts_with("C3 Compiler Version:")) return line["C3 Compiler Version:".len ..].trim().copy(mem);
+		if (line.starts_with("C3 Compiler Version:")) return line["C3 Compiler Version:".len..].trim().copy(mem);
 	}
 	return C3C_NOT_FOUND~;
 }

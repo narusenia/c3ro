@@ -6,18 +6,18 @@ excuse NO_PROJECT, BAD_PROJECT_JSON, BAD_C3RO_JSON;
 
 struct Project
 {
-	String root;              // absolute
-	String output;            // relative to root
+	String root; // absolute
+	String output; // relative to root
 	String opt;
 	List{String} executables; // executable target names
-	List{String} targets;     // all target names
-	String c3c_version;       // from c3ro.json; empty when not set
-	String fetch_url;         // "fetch-url" of c3ro.json, else of project.json; empty for c3c's default
-	String cross;             // REQ-CLI-005: target of a cross build (`--target`); empty for the host
-	String cross_cc;          // the C compiler for `cross` (a wrapper script), or empty
-	bool virtual;             // REQ-WS-001: a workspace root without project.json
-	String rel;               // in a workspace: the directory relative to the root, for messages; borrowed
-	List{String} sources;     // patterns of "sources" and "test-sources", for `fmt` (REQ-CLI-006)
+	List{String} targets; // all target names
+	String c3c_version; // from c3ro.json; empty when not set
+	String fetch_url; // "fetch-url" of c3ro.json, else of project.json; empty for c3c's default
+	String cross; // REQ-CLI-005: target of a cross build (`--target`); empty for the host
+	String cross_cc; // the C compiler for `cross` (a wrapper script), or empty
+	bool virtual; // REQ-WS-001: a workspace root without project.json
+	String rel; // in a workspace: the directory relative to the root, for messages; borrowed
+	List{String} sources; // patterns of "sources" and "test-sources", for `fmt` (REQ-CLI-006)
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -56,7 +56,9 @@ fn Project? load(String root)
 				Object*? list = o.get(key);
 				if (catch list) continue;
 				if (!list.is_array()) continue;
-				for (sz i = 0; i < list.get_len(); i++) if (try pat = list.get_string_at(i)) p.sources.push(pat.copy(mem));
+				for (sz i = 0; i < list.get_len(); i++) if (try pat = list.get_string_at(
+					i
+				)) p.sources.push(pat.copy(mem));
 			}
 			if (try targets = o.get("targets"))
 			{
@@ -87,7 +89,8 @@ fn String Project.tbinary(&self, String target)
 {
 	// ADR-0014: executables for Windows end in .exe
 	String file = sys::texe(target, self.ttarget().starts_with("windows") ? "windows" : "");
-	return self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, file) : string::tformat("%s/%s", self.output, file);
+	return self.cross.len ? string::tformat("%s/%s/%s", self.output, self.cross, file)
+		: string::tformat("%s/%s", self.output, file);
 }
 
 <* `file` (relative to the project) as shown to the user: relative to the workspace root in a workspace. Temp memory. *>

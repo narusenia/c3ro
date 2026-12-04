@@ -16,14 +16,14 @@ fn bool is_tty(File* f) => f.isatty();
 fn int width(File* f)
 {
 	$switch:
-	$case env::WIN32:
-		return console_width(f);
-	$case env::DARWIN:
-		return ioctl_width(f, 0x40087468);
-	$case env::LINUX:
-		return ioctl_width(f, 0x5413);
-	$default:
-		return 0;
+		$case env::WIN32:
+			return console_width(f);
+		$case env::DARWIN:
+			return ioctl_width(f, 0x40087468);
+		$case env::LINUX:
+			return ioctl_width(f, 0x5413);
+		$default:
+			return 0;
 	$endswitch
 }
 

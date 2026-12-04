@@ -58,9 +58,21 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 	}
 	int flags = (int)(o.tag.len > 0) + (int)(o.rev.len > 0) + (int)(o.branch.len > 0);
 	if (flags > 1 || (flags > 0 && d.source != GIT)) return manifest::INVALID_MANIFEST~;
-	if (o.tag.len) { d.ref_kind = TAG; d.ref = o.tag; }
-	if (o.rev.len) { d.ref_kind = REV; d.ref = o.rev; }
-	if (o.branch.len) { d.ref_kind = BRANCH; d.ref = o.branch; }
+	if (o.tag.len)
+	{
+		d.ref_kind = TAG;
+		d.ref = o.tag;
+	}
+	if (o.rev.len)
+	{
+		d.ref_kind = REV;
+		d.ref = o.rev;
+	}
+	if (o.branch.len)
+	{
+		d.ref_kind = BRANCH;
+		d.ref = o.branch;
+	}
 	d.location = loc;
 	d.build = o.build;
 	d.name = o.name.len ? o.name : default_name(d.source == REGISTRY ? loc[:loc.rindex_of("@")!!] : loc);
@@ -101,7 +113,9 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	if (catch d)
 	{
 		app.ui.error(string::tformat("cannot read '%s' as a dependency", spec));
-		app.ui.hint("use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version (see `c3ro info ns/name`); at most one of --tag, --rev, --branch");
+		app.ui.hint(
+			"use a path (./lib), github:user/repo[@tag|#rev], a git URL, or ns/name@version (see `c3ro info ns/name`); at most one of --tag, --rev, --branch"
+		);
 		return 2;
 	}
 	if (d.source == PATH && !sys::is_abs(d.location))
@@ -131,7 +145,7 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 	if (build == string::tformat("recipes/%s.lua", last.name))
 	{
 		last.build.free(mem);
-		last.build = {};
+		last.build = { };
 	}
 	if (catch m.save(dir))
 	{
@@ -245,7 +259,9 @@ fn int cmd_registry(App* app, String command, String arg) => @pool()
 	{
 		foreach (line : text.tsplit("\n"))
 		{
-			if (line.starts_with("Latest:")) app.ui.hint(string::tformat("add it: c3ro add %s@%s", arg, line["Latest:".len..].trim()));
+			if (line.starts_with(
+				"Latest:"
+			)) app.ui.hint(string::tformat("add it: c3ro add %s@%s", arg, line["Latest:".len..].trim()));
 		}
 	}
 	return 0;

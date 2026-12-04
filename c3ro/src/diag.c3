@@ -33,11 +33,18 @@ fn Diag? parse_diag_line(String s)
 		if (c2 <= 0) continue;
 		sz c1 = head[:c2].rindex_of(":") ?? -1;
 		if (c1 <= 0) continue;
-		int? line = head[c1 + 1 .. c2 - 1].to_int();
-		int? col = head[c2 + 1 ..].to_int();
+		int? line = head[c1 + 1..c2 - 1].to_int();
+		int? col = head[c2 + 1..].to_int();
 		if (catch line) continue;
 		if (catch col) continue;
-		return { .path = head[:c1], .line = line, .col = col, .severity = sev, .message = s[at + marker.len ..], .width = 1 };
+		return {
+			.path = head[:c1],
+			.line = line,
+			.col = col,
+			.severity = sev,
+			.message = s[at + marker.len..],
+			.width = 1
+		};
 	}
 	return NOT_FOUND~;
 }
@@ -80,8 +87,8 @@ enum ItemKind
 struct Item
 {
 	ItemKind kind;
-	String raw;   // RAW: the line
-	Diag diag;    // DIAG: strings point into `raw`
+	String raw; // RAW: the line
+	Diag diag; // DIAG: strings point into `raw`
 }
 
 <*

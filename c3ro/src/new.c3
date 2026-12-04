@@ -5,7 +5,7 @@ import cubiq, c3ro::ui, c3ro::toolchain, c3ro::manifest, c3ro::workspace, c3ro::
 
 struct NewOptions
 {
-	String kind;   // exe, static-lib, dynamic-lib, source-lib
+	String kind; // exe, static-lib, dynamic-lib, source-lib
 	bool git;
 	bool mise;
 }
@@ -30,8 +30,10 @@ fn String target_type(String kind) => kind == "exe" ? "executable" : kind;
 fn String tfill(String tpl, String name, String kind)
 {
 	// c3c 0.8.6 refuses `c3c test` on a source-lib target, so source libraries get a test target.
-	String test_target = kind == "source-lib" ? string::tformat(",\n    \"%s_test\": { \"type\": \"test\" }", name) : "";
-	return tpl.treplace("{{name}}", name).treplace("{{type}}", target_type(kind)).treplace("{{test_target}}", test_target);
+	String test_target = kind == "source-lib" ? string::tformat(",\n    \"%s_test\": { \"type\": \"test\" }", name)
+		: "";
+	return tpl.treplace("{{name}}", name).treplace("{{type}}", target_type(kind))
+		.treplace("{{test_target}}", test_target);
 }
 
 const String[*] KINDS = { "exe", "static-lib", "dynamic-lib", "source-lib", "workspace" };
@@ -129,9 +131,12 @@ fn int create_workspace(App* app, String dir, String name, NewOptions opts, bool
 	Manifest m;
 	defer m.free();
 	m.workspace = true;
-	m.c3c = toolchain::version() ?? {};
-	String readme = string::tformat("# %s\n\nA c3ro workspace. Members are listed in `c3ro.json`; create one with `c3ro new libs/<name> --kind source-lib` or `c3ro new apps/<name>`, and build them all with `c3ro build` here.\n", name);
-	foreach (f : (String[2][]){ { "c3ro.json", m.tformat() }, { ".gitignore", "/.c3ro/\n" }, { "README.md", readme } })
+	m.c3c = toolchain::version() ?? { };
+	String readme = string::tformat(
+		"# %s\n\nA c3ro workspace. Members are listed in `c3ro.json`; create one with `c3ro new libs/<name> --kind source-lib` or `c3ro new apps/<name>`, and build them all with `c3ro build` here.\n",
+		name
+	);
+	foreach (f : (String[2][]) { { "c3ro.json", m.tformat() }, { ".gitignore", "/.c3ro/\n" }, { "README.md", readme } })
 	{
 		String target = string::tformat("%s/%s", dir, f[0]);
 		if (catch err = write_file(target, f[1]))
@@ -195,7 +200,15 @@ fn bool check_new_args(App* app, String name, NewOptions opts) @local
 	}
 }
 
-fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bool header = true, bool member = false) @local
+fn int create(
+	App* app,
+	String dir,
+	String name,
+	NewOptions opts,
+	bool fresh,
+	bool header = true,
+	bool member = false
+) @local
 {
 	if (header) app.ui.header("new", opts.kind);
 	String c3c_version = toolchain::version() ?? "";
@@ -215,12 +228,23 @@ fn int create(App* app, String dir, String name, NewOptions opts, bool fresh, bo
 	files.tinit();
 	files.push({ "project.json", tfill(TPL_PROJECT, name, opts.kind) });
 	// a member takes c3c from the workspace root (REQ-WS-002)
-	files.push({ "c3ro.json", c3c_version.len && !member ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version) : "{\n  \"dependencies\": {}\n}\n" });
+	files.push(
+		{
+			"c3ro.json",
+			c3c_version.len && !member ? string::tformat(
+				"{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n",
+				c3c_version
+			)
+				: "{\n  \"dependencies\": {}\n}\n"
+		}
+	);
 	files.push({ ".gitignore", TPL_GITIGNORE });
 	files.push({ "README.md", tfill(TPL_README, name, opts.kind) });
 	files.push({ src, tfill(exe ? TPL_MAIN : TPL_LIB, name, opts.kind) });
 	files.push({ string::tformat("test/%s_test.c3", name), tfill(TPL_TEST, name, opts.kind) });
-	if (opts.mise) files.push({ "mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", c3c_version) });
+	if (opts.mise) files.push(
+		{ "mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", c3c_version) }
+	);
 	foreach (f : files)
 	{
 		String target = string::tformat("%s/%s", dir, f[0]);

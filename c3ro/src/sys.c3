@@ -29,15 +29,18 @@ fn void? rename(String from, String to) => @pool()
 	if (libc::rename(from.zstr_tcopy(), to.zstr_tcopy()) != 0) return SYS_FAILED~;
 }
 
-<* REQ-DEP-008: $C3RO_CACHE, else %LOCALAPPDATA%\c3ro on Windows, else $XDG_CACHE_HOME/c3ro, else ~/.cache/c3ro. Temp memory. *>
+<*
+ REQ-DEP-008: $C3RO_CACHE, else %LOCALAPPDATA%\c3ro on Windows, else $XDG_CACHE_HOME/c3ro, else ~/.cache/c3ro. Temp
+ memory.
+*>
 fn String? tcache_dir()
 {
 	if (try d = env::tget_var("C3RO_CACHE")) if (d.len) return tslashes(d);
 	$if env::WIN32:
 		return tslashes(env::tget_var("LOCALAPPDATA")!).tconcat("/c3ro");
 	$else
-	if (try x = env::tget_var("XDG_CACHE_HOME")) if (x.len) return x.tconcat("/c3ro");
-	String home = env::tget_var("HOME")!;
-	return home.tconcat("/.cache/c3ro");
+		if (try x = env::tget_var("XDG_CACHE_HOME")) if (x.len) return x.tconcat("/c3ro");
+		String home = env::tget_var("HOME")!;
+		return home.tconcat("/.cache/c3ro");
 	$endif
 }

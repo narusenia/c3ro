@@ -9,7 +9,7 @@ excuse NOT_AN_OBJECT;
 struct Span
 {
 	sz start;
-	sz end;   // exclusive
+	sz end; // exclusive
 }
 
 <* The text of top-level `key`'s value. *>
@@ -29,7 +29,7 @@ fn Span? find_value(String text, String key)
 		}
 		if (text[i] != '"') return NOT_AN_OBJECT~;
 		sz key_end = skip_string(text, i);
-		String k = text[i + 1 .. key_end - 2];
+		String k = text[i + 1..key_end - 2];
 		i = skip_space(text, key_end);
 		if (i >= text.len || text[i] != ':') return NOT_AN_OBJECT~;
 		i = skip_space(text, i + 1);
@@ -123,6 +123,7 @@ fn sz skip_value(String t, sz i) @local
 		}
 		return i;
 	}
-	while (i < t.len && t[i] != ',' && t[i] != '}' && t[i] != ' ' && t[i] != '\n' && t[i] != '\t' && t[i] != '\r' && t[i] != '/') i++;
+	while (i < t.len && t[i] != ',' && t[i] != '}' && t[i] != ' ' && t[i] != '\n' && t[i] != '\t' && t[i] != '\r'
+		&& t[i] != '/') i++;
 	return i;
 }

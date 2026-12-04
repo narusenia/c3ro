@@ -19,8 +19,14 @@ fn Term for_file(File* f) => @pool()
 	return {
 		.file = f,
 		.tty = tty,
-		.level = detect_level(tty, env::tget_var("NO_COLOR") ?? "", @ok(env::tget_var("FORCE_COLOR")),
-			env::tget_var("FORCE_COLOR") ?? "", env::tget_var("TERM") ?? "", env::tget_var("COLORTERM") ?? ""),
+		.level = detect_level(
+			tty,
+			env::tget_var("NO_COLOR") ?? "",
+			@ok(env::tget_var("FORCE_COLOR")),
+			env::tget_var("FORCE_COLOR") ?? "",
+			env::tget_var("TERM") ?? "",
+			env::tget_var("COLORTERM") ?? ""
+		),
 	};
 }
 
@@ -52,7 +58,7 @@ fn ColorLevel detect_level(bool tty, String no_color, bool force_set, String for
 	return BASIC;
 }
 
-fn void Term.print(&self, String text, Style s = {}) => @pool()
+fn void Term.print(&self, String text, Style s = { }) => @pool()
 {
 	(void)self.file.write(s.tpaint(text, self.level));
 }

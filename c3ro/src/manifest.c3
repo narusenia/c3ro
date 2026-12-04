@@ -24,10 +24,10 @@ struct Dep
 {
 	String name;
 	Source source;
-	String location;  // path, git URL or registry spec
+	String location; // path, git URL or registry spec
 	RefKind ref_kind; // git only
 	String ref;
-	String build;     // recipe path (M4); kept and written back
+	String build; // recipe path (M4); kept and written back
 }
 
 <* A c3fmt setting from "fmt" (REQ-CLI-006). *>
@@ -35,7 +35,7 @@ struct FmtOption
 {
 	String key;
 	String value; // as c3fmt's config file takes it: `ALLMAN`, `100`, `true`
-	bool text;    // a JSON string, written back quoted
+	bool text; // a JSON string, written back quoted
 }
 
 struct Manifest
@@ -44,11 +44,11 @@ struct Manifest
 	String fetch_url; // registry to fetch from instead of c3c's default (REQ-DEP-004)
 	List{Dep} deps;
 	List{Dep} overrides; // REQ-DEP-007: replace every request of the name in the tree; read from the root only
-	List{String[2]} cc;  // REQ-CLI-005: { target, C compiler command } for cross builds; heap
+	List{String[2]} cc; // REQ-CLI-005: { target, C compiler command } for cross builds; heap
 	List{FmtOption} fmt; // REQ-CLI-006: c3fmt settings, sorted by key; read from the root only; heap
-	bool workspace;      // REQ-WS-001: this c3ro.json is a workspace root
+	bool workspace; // REQ-WS-001: this c3ro.json is a workspace root
 	List{String} members; // paths and globs of the members; heap
-	String error;     // why parsing failed (heap), for the message
+	String error; // why parsing failed (heap), for the message
 }
 
 <* The version of a registry spec `ns/name@version`, or "". *>
@@ -66,8 +66,14 @@ fn String Dep.tref(&self) => self.ref_kind == NONE ? "" : string::tformat("%s:%s
 
 fn Dep Dep.copy(&self)
 {
-	return { .name = self.name.copy(mem), .source = self.source, .location = self.location.copy(mem),
-		.ref_kind = self.ref_kind, .ref = self.ref.copy(mem), .build = self.build.copy(mem) };
+	return {
+		.name = self.name.copy(mem),
+		.source = self.source,
+		.location = self.location.copy(mem),
+		.ref_kind = self.ref_kind,
+		.ref = self.ref.copy(mem),
+		.build = self.build.copy(mem)
+	};
 }
 
 fn void Dep.free(&self)
@@ -191,7 +197,10 @@ fn void? Manifest.parse(&self, String text)
 						String? setting = tfmt_value(v);
 						if (catch setting)
 						{
-							bad = string::tformat("\"fmt\" setting \"%s\" must be a string, an integer or a boolean", k);
+							bad = string::tformat(
+								"\"fmt\" setting \"%s\" must be a string, an integer or a boolean",
+								k
+							);
 						}
 						else
 						{
@@ -234,9 +243,9 @@ fn void? Manifest.parse(&self, String text)
 		if (!why.len) why = parse_deps(root, "overrides", &self.overrides);
 		if (why.len) return self.fail(why);
 	};
-	quicksort(self.deps.array_view(), fn int(Dep a, Dep b) => a.name.compare_to(b.name));
-	quicksort(self.overrides.array_view(), fn int(Dep a, Dep b) => a.name.compare_to(b.name));
-	quicksort(self.fmt.array_view(), fn int(FmtOption a, FmtOption b) => a.key.compare_to(b.key));
+	quicksort(self.deps.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
+	quicksort(self.overrides.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
+	quicksort(self.fmt.array_view(), fn int (FmtOption a, FmtOption b) => a.key.compare_to(b.key));
 }
 
 <* A "fmt" value as c3fmt's config file takes it. Temp memory. *>
@@ -269,7 +278,7 @@ fn String parse_deps(Object* root, String key, List{Dep}* into) @local
 	return bad;
 }
 
-String d_error @local;   // shortcut: message of the last parse_dep failure; fine while parsing is single threaded
+String d_error @local; // shortcut: message of the last parse_dep failure; fine while parsing is single threaded
 
 fn Dep? parse_dep(String name, Object* e) @local
 {
@@ -355,10 +364,18 @@ fn String Manifest.tformat(&self)
 	if (self.fmt.len())
 	{
 		out.append("  \"fmt\": {");
-		foreach (i, f : self.fmt) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(f.key), f.text ? jsonw::tquote(f.value) : f.value);
+		foreach (i, f : self.fmt) out.appendf(
+			"%s %s: %s",
+			i ? "," : "",
+			jsonw::tquote(f.key),
+			f.text ? jsonw::tquote(f.value) : f.value
+		);
 		out.append(" },\n");
 	}
-	if (self.workspace) out.appendf("  \"workspace\": { \"members\": %s },\n", jsonw::tarray(self.members.array_view()));
+	if (self.workspace) out.appendf(
+		"  \"workspace\": { \"members\": %s },\n",
+		jsonw::tarray(self.members.array_view())
+	);
 	append_deps(&out, "dependencies", self.deps.array_view(), self.overrides.len() > 0);
 	if (self.overrides.len()) append_deps(&out, "overrides", self.overrides.array_view(), false);
 	out.append("}\n");
@@ -376,7 +393,12 @@ fn void append_deps(DString* out, String key, Dep[] deps, bool more) @local
 	out.appendf("  \"%s\": {\n", key);
 	foreach (i, d : deps)
 	{
-		out.appendf("    %s: { %s: %s", jsonw::tquote(d.name), jsonw::tquote(source_name(d.source)), jsonw::tquote(d.location));
+		out.appendf(
+			"    %s: { %s: %s",
+			jsonw::tquote(d.name),
+			jsonw::tquote(source_name(d.source)),
+			jsonw::tquote(d.location)
+		);
 		if (d.ref_kind != NONE) out.appendf(", %s: %s", jsonw::tquote(ref_name(d.ref_kind)), jsonw::tquote(d.ref));
 		if (d.build.len) out.appendf(", \"build\": %s", jsonw::tquote(d.build));
 		out.append(i + 1 < deps.len ? " },\n" : " }\n");

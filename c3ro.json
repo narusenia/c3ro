@@ -1,5 +1,6 @@
 {
   "c3c": "0.8.6",
+  "fmt": { "align_assignments": false },
   "workspace": { "members": [ "c3ro", "cubiq" ] },
   "dependencies": {}
 }
