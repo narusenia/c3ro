@@ -75,6 +75,13 @@ out=$(cd apps/cli && "$c3ro" build -p core 2>&1) || fail "-p core: $out"
 echo "$out" | grep -q 'Compiling   cli' && fail "-p core built cli: $out"
 out=$(cd apps/cli && "$c3ro" build --workspace 2>&1) || fail "--workspace: $out"
 echo "$out" | grep -q 'Compiling   util' || fail "--workspace skipped util: $out"
+# two c3ro processes in one workspace share .c3ro/deps; neither sees a link missing
+for k in 1 2 3; do
+	"$c3ro" -q build -p cli >"$work/bg.log" 2>&1 & first=$!
+	out=$("$c3ro" -q build -p core 2>&1) || fail "build next to another build: $out"
+	wait "$first" || fail "build next to another build: $(cat "$work/bg.log")"
+done
+ls .c3ro/deps | grep -q '\.tmp$' && fail "a temporary link was left in .c3ro/deps"
 out=$("$c3ro" build -p nope 2>&1) && fail "-p of an unknown member"
 echo "$out" | grep -q 'members: cli, core, util' || fail "unknown member hint: $out"
 

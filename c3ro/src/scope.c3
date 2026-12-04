@@ -14,10 +14,13 @@ struct Scope
 	sz current; // the package the command runs in, or -1
 	List{sz} chosen; // what build, run, test and clean work on, dependencies first
 	List{String} warnings; // heap; printed after the header
+	File lock; // .c3ro/lock, held from the first sync until unlock() or free()
+	bool locked;
 }
 
 fn void Scope.free(&self)
 {
+	self.unlock();
 	if (self.in_ws) self.ws.free();
 	foreach (&p : self.projects) p.free();
 	self.projects.free();
@@ -257,6 +260,7 @@ fn bool Scope.depends_on(&self, sz i, sz k)
 <* Bring the dependencies of every package in line (REQ-WS-002). *>
 fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adopt = "", sz adopt_pkg = 0)
 {
+	if (!self.take_lock(app)) return false;
 	// c3c does not create the parents of --build-dir; one at a time here, before members build in parallel
 	foreach (p : self.projects)
 	{
@@ -275,4 +279,48 @@ fn String Scope.tdetail(&self, App* app)
 {
 	String d = self.chosen.len() == 1 ? self.projects[self.chosen[0]].opt : string::tformat("%d members", self.chosen.len());
 	return app.target.len ? string::tformat("%s • %s", d, app.target) : d;
+}
+
+
+<*
+ Another c3ro in the same project would change .c3ro/deps and rebuild library members under this one, so
+ syncing and building wait for it. Held until unlock() or free().
+*>
+fn bool Scope.take_lock(&self, App* app)
+{
+	if (self.locked) return true;
+	String dir = string::tformat("%s/.c3ro", self.root().root);
+	String f = dir.tconcat("/lock");
+	if (catch path::mkdir(path::tnew(dir)!!, true))
+	{
+		app.ui.error(string::tformat("cannot create %s", dir));
+		return false;
+	}
+	File? lock = file::open(f, "a");
+	if (catch lock)
+	{
+		app.ui.error(string::tformat("cannot open %s", f));
+		return false;
+	}
+	if (!sys::try_lock(lock))
+	{
+		app.ui.step("Waiting", "for another c3ro in this project");
+		if (catch sys::lock(lock))
+		{
+			(void)lock.close();
+			app.ui.error(string::tformat("cannot lock %s", f));
+			return false;
+		}
+	}
+	self.lock = lock;
+	self.locked = true;
+	return true;
+}
+
+<* Let other c3ro processes sync and build, such as while `run` runs the program. *>
+fn void Scope.unlock(&self)
+{
+	if (!self.locked) return;
+	(void)self.lock.close();
+	self.locked = false;
 }

@@ -74,3 +74,31 @@ fn void? copy_tree(String from, String to) @local
 		}
 	}
 }
+
+const Win32_DWORD LOCK_FAIL_IMMEDIATELY @local = 0x1; // LOCKFILE_FAIL_IMMEDIATELY
+const Win32_DWORD LOCK_EXCLUSIVE @local = 0x2; // LOCKFILE_EXCLUSIVE_LOCK
+
+extern fn Win32_BOOL lock_file_ex(
+	Win32_HANDLE file,
+	Win32_DWORD flags,
+	Win32_DWORD reserved,
+	Win32_DWORD bytes_low,
+	Win32_DWORD bytes_high,
+	Win32_OVERLAPPED* overlapped
+) @cname("LockFileEx") @local;
+
+<* Lock the first byte of `f`; closing `f` releases it. *>
+fn bool lock_byte(File f, Win32_DWORD flags) @local
+{
+	Win32_OVERLAPPED at;
+	return lock_file_ex((Win32_HANDLE)win32::_get_osfhandle(f.fd()), LOCK_EXCLUSIVE | flags, 0, 1, 0, &at) != 0;
+}
+
+<* Take the exclusive lock on `f` if no other process holds it. Closing `f` releases it. *>
+fn bool try_lock(File f) => lock_byte(f, LOCK_FAIL_IMMEDIATELY);
+
+<* Wait for the exclusive lock on `f`. *>
+fn void? lock(File f)
+{
+	if (!lock_byte(f, 0)) return SYS_FAILED~;
+}

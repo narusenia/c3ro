@@ -357,6 +357,7 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	if (!check_c3c(app, s.root())) return 1;
 	if (!s.sync(app, FROZEN)) return 1;
 	int code = build_target(app, p, exe, false);
+	s.unlock();
 	if (code != 0) return code;
 	String bin = string::tformat("%s/%s", p.root, p.tbinary(exe));
 	app.ui.output("running", p.tshown(p.tbinary(exe)));
