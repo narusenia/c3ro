@@ -107,7 +107,9 @@ So plain `c3c build` and editors see the dependencies after `c3ro fetch`. c3ro p
 One entry per library, sorted by name: where it comes from, what was asked (`tag:v1`, `branch:main`, …), the resolved `commit` (git) or `sha256` (registry), the sha256 of the `recipe` that built it, and `requested-by` (`(root)` for the project's own `c3ro.json`, else the dependencies or workspace members that asked). Commit it, so every machine builds the same dependencies.
 
 - `build`, `run`, `test`, `package` and `fetch` use a lock file that matches `c3ro.json` as it is, without network when the dependencies are in the cache
-- When `c3ro.json` or a recipe changed, they update the lock file and print `Updated c3ro.lock`; with `--locked` (`build`, `run`, `test`, `package`) they fail instead, which suits CI
+- When `c3ro.json` or a recipe changed (a dependency added, changed or removed anywhere in the tree), they update the lock file and print `Updated c3ro.lock`; with `--locked` (`build`, `run`, `test`, `package`) they fail instead, which suits CI
+- An entry with an unknown source, a missing or cut commit or checksum, or a repeated name makes the lock file invalid. Line ends (LF or CRLF) do not matter
+- c3ro writes `c3ro.json`, `c3ro.lock` and `project.json` through a temporary file, so an interrupted write leaves the old file
 - Another c3c version alone does not rewrite it
 - `c3ro update` resolves again on purpose
 
@@ -116,7 +118,7 @@ One entry per library, sorted by name: where it comes from, what was asked (`tag
 | Path | Contents |
 |------|----------|
 | `.c3ro/deps/<name>.c3l` | A link to each library (in the cache, or the path dependency's output). Removed by `clean --deps` |
-| `.c3ro/lock` | Held by a running c3ro, so several can run in one project |
+| `.c3ro/lock` | Held by a running c3ro, so several can run in one project. `clean --deps` keeps it |
 | `.c3ro/built/` | Libraries that recipes built from path dependencies |
-| Cache (`C3RO_CACHE`, else `$XDG_CACHE_HOME/c3ro` or `~/.cache/c3ro`, `%LOCALAPPDATA%\c3ro` on Windows) | Git mirrors (`git/`), checkouts (`src/`), recipe builds (`built/`) and registry downloads (`registry/`), shared by all projects. c3ro never removes it |
+| Cache (`C3RO_CACHE`, else `$XDG_CACHE_HOME/c3ro` or `~/.cache/c3ro`, `%LOCALAPPDATA%\c3ro` on Windows) | Git mirrors (`git/`), checkouts (`src/`), recipe builds (`built/`) and registry downloads (`registry/`), shared by all projects; `lock` there is held while a project resolves dependencies. c3ro never removes it |
 | `dist/` | `c3ro package`'s `.c3l` files (git-ignored by `new`) |

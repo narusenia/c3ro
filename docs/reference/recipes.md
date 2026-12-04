@@ -22,12 +22,12 @@ return {
 
 For a dependency named `<name>`, the first that exists:
 
-1. `"build"` of its entry in `c3ro.json` (a path relative to that `c3ro.json`)
+1. `"build"` of its entry in your `c3ro.json` (a path relative to that `c3ro.json`; `add --build` takes it relative to the current directory)
 2. `recipes/<name>.lua` in your project (in a workspace: at the root)
-3. `recipes/<name>.lua` of the package or workspace that asked for the dependency, when that is another one (a dependency of a dependency)
+3. For a dependency of a dependency: `"build"` of the entry that asks for it, then `recipes/<name>.lua` of the package or workspace that asked for it (a package nested in your project's directory counts as another one)
 4. `c3ro.build.lua` at the root of the dependency itself
 
-Before it first runs a recipe that came with a dependency (4), c3ro says which script it runs. Recipes are not sandboxed: read them as you would a build script. Registry dependencies never use recipes.
+Before it first runs a recipe that came from another package (3 or 4, or the `"build"` of a dependency's own `c3ro.json`), c3ro says which script it runs, also with `-q`. Recipes are not sandboxed: read them as you would a build script. Registry dependencies never use recipes.
 
 ## When it runs
 

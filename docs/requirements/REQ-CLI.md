@@ -60,7 +60,7 @@ For `run`, the program's own stdout, stderr and stdin are passed through unchang
 
 `clean` removes the output directory itself: c3c 0.8.6 `clean` leaves it in place. It refuses an `output` that is absolute or contains `.` / `..`.
 
-`-- args` after `run` go to the program; after `test` they go to c3c's test runner (`--test-show-output` shows what tests print and log, `--test-filter` picks tests). The optimization level comes from `project.json`'s `"opt"`; `-O0` to `-O5`, `-Os` or `-Oz` on `build`, `run` or `test` replaces it for that command in every chosen member and is passed to c3c. Named build profiles (for example a release flag) are not decided yet.
+In a workspace, `test <target>` tests only the members that have that target, as `build <target>` does. `-- args` after `run` go to the program; after `test` they go to c3c's test runner (`--test-show-output` shows what tests print and log, `--test-filter` picks tests). The optimization level comes from `project.json`'s `"opt"`; `-O0` to `-O5`, `-Os` or `-Oz` on `build`, `run` or `test` replaces it for that command in every chosen member and is passed to c3c. Named build profiles (for example a release flag) are not decided yet.
 
 ### Acceptance criteria
 
@@ -125,7 +125,7 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 
 - `-q`: errors and warnings only (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`); other c3c output is held back and shown only when the command fails
 - default: the REQ-UI-006 style
-- `-v`: also print every external command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output
+- `-v`: also print every external command c3ro runs (`c3c`, `git`, the commands of recipes) and c3c's raw output
 
 ### Acceptance criteria
 

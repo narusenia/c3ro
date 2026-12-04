@@ -99,7 +99,7 @@ Styles: bold, dim, italic, underline, inverse; foreground and background colors.
 
 ### Description
 
-`select`, `confirm` and `text` prompts in raw terminal mode (POSIX `termios`). Arrow keys and `j`/`k` in `select`; Ctrl-C, Ctrl-D and Esc cancel and restore the terminal (`c3ro` then exits with 130). Without a TTY a prompt fails with a clear error instead of waiting. A prompt ends as one line: `✓  question · answer`.
+`select`, `confirm` and `text` prompts in raw terminal mode (POSIX `termios`). Arrow keys and `j`/`k` in `select`; Ctrl-C, Ctrl-D and Esc cancel and restore the terminal (`c3ro` then exits with 130); Esc alone cancels at once on macOS and Linux, while on Windows the next key is read first. Without a TTY a prompt fails with a clear error instead of waiting. A prompt ends as one line: `✓  question · answer`.
 
 ### Acceptance criteria
 

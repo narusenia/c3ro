@@ -130,7 +130,7 @@ c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with 
 
 A flat list, one entry per library (ADR-0004): name, source kind and location, the request (`tag:v1`, `branch:main`, ...), the resolved `commit` (git) or `sha256` (registry), and `requested-by` (`(root)` for `c3ro.json`, else the names of the dependencies that asked, sorted). The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small. `recipe`: the sha256 of the Lua recipe that built the library, when one did (REQ-LUA-004). For git the commit is the integrity anchor, so the produced `.c3l` is not hashed.
 
-A lock file that matches `c3ro.json` is used as is by `build`, `run`, `test`, `package` and `fetch`; `update` resolves again. One that does not match (or a recipe that changed) is brought up to date by `fetch`, and by `build`, `run`, `test` and `package`, which report `Updated c3ro.lock` (ADR-0018). These four do not rewrite the lock file for another c3c version alone. With `--locked` they fail instead.
+A lock file that matches `c3ro.json` is used as is by `build`, `run`, `test`, `package` and `fetch`; `update` resolves again. One that does not match (or a recipe that changed) is brought up to date by `fetch`, and by `build`, `run`, `test` and `package`, which report `Updated c3ro.lock` (ADR-0018). With `--locked`, the whole resolved tree must equal the lock file, not only the direct requests. A lock file entry without a full commit or sha256, with an unknown source or a repeated name is invalid; CRLF line ends are no change. These four do not rewrite the lock file for another c3c version alone. With `--locked` they fail instead.
 
 ### Acceptance criteria
 
@@ -204,7 +204,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 - Global cache: `$XDG_CACHE_HOME/c3ro` (default `~/.cache/c3ro`), overridable with `C3RO_CACHE`. Holds git clones and built `.c3l` files keyed by sha256, shared between projects
 - Cache layout: `git/<url>` (bare mirrors), `src/<url>-<commit>` (checked-out trees; a source-lib project is built inside it)
 - Project: `.c3ro/deps/<name>.c3l`, a symlink to the library (on Windows possibly a junction, hard link or copy, REQ-OPS-002) (in the cache, or the path dependency); `.c3ro/` is git-ignored. Symlinks only for now (macOS and Linux); a copy fallback comes with Windows
-- Several c3ro processes may run in one project at once. Each takes `.c3ro/lock` (`flock`, `LockFileEx` on Windows) before it resolves dependencies and keeps it while it builds or tests, so no build sees `.c3ro/deps` or a library member change under it; another process prints `Waiting` and goes on when the lock is free. `run` gives it up before it starts the program. On macOS and Linux a link that already points at the library is also kept, and a changed one is replaced in one step (a new link renamed over the old)
+- Several c3ro processes may run in one project at once. Each takes `.c3ro/lock` (`flock`, `LockFileEx` on Windows; not inherited by the programs it starts) before it reads `c3ro.json` and keeps it while it resolves, builds or tests, so no build sees `.c3ro/deps` or a library member change under it and two `add`s do not lose one another; another process prints `Waiting` and goes on when the lock is free. `run` gives it up once the program has started. While dependencies are resolved, c3ro also holds `<cache>/lock`, so projects that share the cache do not remove each other's checkouts, downloads or recipe builds On macOS and Linux a link that already points at the library is also kept, and a changed one is replaced in one step (a new link renamed over the old)
 - `c3ro clean` removes c3c's output directory; `c3ro clean --deps` also removes everything in `.c3ro/` but `lock`, holding the lock while it does. The global cache is never removed implicitly
 
 ### Acceptance criteria
@@ -231,7 +231,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 - `c3ro add <spec> [--name n] [--build recipe.lua]`: add to `c3ro.json`, resolve, fetch, update the lock file and `project.json`
 - `c3ro remove <name>`: the reverse
 - `c3ro fetch`: make `.c3ro/deps/` match the lock file (create the lock file if missing)
-- `c3ro update [name]`: re-resolve branches and registry entries, rewrite the lock file (a registry entry takes the sha256 the repository now publishes)
+- `c3ro update [name]`: re-resolve branches and registry entries, rewrite the lock file (a registry entry takes the sha256 the repository now publishes). `name` may be any library in the lock file; the other members of its git repository are resolved again with it, so they stay on one commit
 - `c3ro search [query]`, `c3ro info <ns/name>`: browse the registry (REQ-DEP-004)
 
 Fetches of independent dependencies run in parallel and show one progress line each (REQ-UI-003).
@@ -261,7 +261,7 @@ A git or path dependency may point to a workspace root (REQ-WS-001) that has no 
 - c3ro picks the member whose source-lib target or directory has the dependency's name: `c3ro add github:user/repo@v1 --name core`. Without `--name`, the name is the repository's, so a member named like the repository is taken; else the only library member; with several, `add` fails and lists them
 - In `c3ro.json` and `c3ro.lock` the dependency is the repository, as any git dependency; the member is found again by name
 - A path dependency of such a member that points inside the same repository (its sibling members) is requested as the same repository and ref, so `c3ro.lock` records the repository, not a cache path, and the siblings come from the same commit
-- The workspace's own settings (`overrides`, `recipes/`, `"output"`) are not used
+- The workspace's own `overrides` and `"output"` are not used; its `recipes/` serves the dependencies its members ask for (REQ-LUA-002)
 
 ### Acceptance criteria
 

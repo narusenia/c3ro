@@ -35,8 +35,10 @@ For a git (or path) dependency, the recipe is chosen in this order (ADR-0006):
 
 1. `build` in the consumer's `c3ro.json` entry (any path, relative to that `c3ro.json`)
 2. `recipes/<name>.lua` in the consumer's project
-3. `recipes/<name>.lua` of the workspace or package whose `c3ro.json` asks for the dependency, when that is not the consumer's project (a transitive dependency)
+3. For a transitive dependency, the `build` of the entry in the `c3ro.json` that asks for it (relative to that file), then `recipes/<name>.lua` of the workspace or package that asks for it, when that is not the consumer's project (a package nested inside the consumer's directory counts as another one)
 4. `c3ro.build.lua` at the root of the dependency
+
+When two packages ask for the same dependency with the same request but bring different recipes, the first one found builds it (a known limitation).
 
 No recipe means the dependency must already be a library (REQ-DEP-003). Registry dependencies do not use recipes.
 
@@ -109,7 +111,7 @@ The library is `<provides>.c3l/` with `src/` (sources, kept relative to the patt
 ### Description
 
 - A recipe runs when its dependency is fetched, not on every build. It runs again only when the dependency's commit or the recipe's sha256 changes (both are in the lock file)
-- Recipes are not sandboxed (like cargo build scripts). Before the first run of a recipe from a dependency (location 3 of REQ-LUA-002), c3ro prints which script it runs
+- Recipes are not sandboxed (like cargo build scripts). Before the first run of a recipe that comes from another package (locations 3 and 4 of REQ-LUA-002, or the `build` entry of a dependency's `c3ro.json`), c3ro prints which script it runs, also with `-q`
 - Each recipe runs in a fresh Lua state; recipes run one at a time, also while dependencies are fetched in parallel
 - The built library is kept in `<cache>/built/<url>-<commit>-<recipe sha256>-<os-arch>/` (git) or `.c3ro/built/<name>-<files sha256>-<recipe sha256>-<os-arch>/` (path; the files' paths and contents, without `.git/` and `.c3ro/`, take the commit's place, so a recipe that writes into its source directory runs on every build). The lock file records the sha256 as `recipe`
 - `build`, `run` and `test` run a recipe that no longer matches the lock file again and update the lock file; with `--locked` they fail and ask for `c3ro fetch` (ADR-0018)

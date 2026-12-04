@@ -18,7 +18,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`init`](#new-and-init) | Create a project in the current directory |
 | [`build [target]`](#build) | Build the project |
 | [`run [target] [-- args]`](#run) | Build and run an executable target |
-| [`test [-- options]`](#test) | Build and run the tests |
+| [`test [target] [-- options]`](#test) | Build and run the tests |
 | [`clean`](#clean) | Remove build output |
 | [`fmt`](#fmt) | Format the sources with c3fmt |
 | [`package`](#package) | Build the source-lib targets into `dist/<name>-<version>.c3l` |
@@ -93,10 +93,10 @@ Builds, then runs the executable target. Arguments after `--` go to the program,
 ## test
 
 ```text
-c3ro test [-O<level>] [--locked] [-- runner options]
+c3ro test [target] [-O<level>] [--locked] [-- runner options]
 ```
 
-Builds and runs the test targets with `c3c test`; the exit code is 1 when a test fails. Options after `--` go to c3c's test runner, such as `--test-show-output` (show what tests print) or `--test-filter <name>`. In a workspace, members with only source-lib targets are skipped.
+Builds and runs the test targets with `c3c test`, or only `target`; the exit code is 1 when a test fails. In a workspace, `test <target>` tests the members that have that target. Options after `--` go to c3c's test runner, such as `--test-show-output` (show what tests print) or `--test-filter <name>`. In a workspace, members with only source-lib targets are skipped.
 
 ## clean
 
@@ -174,7 +174,7 @@ Makes `.c3ro/deps/` match `c3ro.lock`, without moving branches or registry entri
 c3ro update [name]
 ```
 
-Resolves the dependencies again (every one, or `name`), moves branches to their latest commit, takes the checksum a registry publishes now, and rewrites `c3ro.lock`.
+Resolves the dependencies again (every one, or `name`, which may be any library in `c3ro.lock`), moves branches to their latest commit, takes the checksum a registry publishes now, and rewrites `c3ro.lock`. The other members of `name`'s git repository move with it, so they stay on one commit.
 
 ## search and info
 
@@ -215,7 +215,7 @@ Members are built in parallel (`-j`), each after the members it depends on throu
 
 ## Several c3ro processes
 
-Several c3ro commands may run in one project or workspace at once. Each takes `.c3ro/lock` while it resolves and builds; another one prints `Waiting` until it is free. `run` gives it up before the program starts.
+Several c3ro commands may run in one project or workspace at once. Each takes `.c3ro/lock` before it reads `c3ro.json` and keeps it while it resolves and builds; another one prints `Waiting` until it is free. `run` gives it up once the program has started, so the program may run c3ro itself. Projects that share the cache also wait for each other while they resolve dependencies.
 
 ## Environment variables
 
