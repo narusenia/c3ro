@@ -66,9 +66,19 @@ fn int run_members(App* app, Scope* s, MemberStep step, String target, String[] 
 	int first;
 	if (s.chosen.len() == 1 || jobs <= 1)
 	{
+		List{sz} bad; // failed or skipped: the members that depend on them are skipped, as in parallel
+		bad.tinit();
 		foreach (i : s.chosen)
 		{
 			Project* p = &s.projects[i];
+			bool skip;
+			foreach (d : bad) if (s.depends_on(i, d)) skip = true;
+			if (skip)
+			{
+				bad.push(i);
+				failed.push(string::tformat("%s (skipped)", tdisplay_name(p, target)));
+				continue;
+			}
 			int code;
 			if (step == BUILD)
 			{
@@ -82,6 +92,7 @@ fn int run_members(App* app, Scope* s, MemberStep step, String target, String[] 
 			}
 			if (code == 0) continue;
 			if (!first) first = code;
+			bad.push(i);
 			failed.push(tdisplay_name(p, target));
 			if (!app.keep_going) break;
 		}

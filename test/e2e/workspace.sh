@@ -97,6 +97,15 @@ echo "$out" | grep -q 'Compiling   util' || fail "--keep-going stopped: $out"
 out=$("$c3ro" build 2>&1) && fail "a broken member built in parallel"
 echo "$out" | grep -q 'apps/cli/src/main.c3:4' || fail "parallel build lost the diagnostic: $out"
 cp "$work/main.c3" apps/cli/src/main.c3
+# with -j 1 too, --keep-going skips the members that depend on a failed one. A source library builds
+# whatever its sources say, so a c3c that fails only the member build of core stands in for a failure
+if [ "${OS:-}" != Windows_NT ]; then
+	printf '#!/bin/sh\ncase "$1 $2 $3" in "build --path "*/libs/core) exit 1;; esac\nexec c3c "$@"\n' > "$work/c3c-core-fails"
+	chmod +x "$work/c3c-core-fails"
+	out=$(C3C="$work/c3c-core-fails" "$c3ro" build -j 1 --keep-going 2>&1) && fail "a failed library passed"
+	echo "$out" | grep -q 'cli (skipped)' || fail "a member of a failed library was not skipped: $out"
+	echo "$out" | grep -q 'Compiling   cli' && fail "built a member of a failed library: $out"
+fi
 
 # add needs a package; a different request across members is a conflict
 out=$("$c3ro" add "file:///${work#/}/leaf@v2" 2>&1) && fail "add at a virtual root"
