@@ -136,7 +136,8 @@ fn String tsource_lib(String dir) @local
 
 <*
  REQ-DEP-010: `dir` is a workspace root without a library of its own. The member whose library (source-lib
- target) or directory is named `want`; with `adopt` (a name not chosen yet), the only library member.
+ target) or directory is named `want`, which is the repository's name when no name was given; failing that, with
+ `adopt` (a name not chosen yet), the only library member.
  Temp memory.
 *>
 fn String? tworkspace_member(String dir, String want, bool adopt) @local
