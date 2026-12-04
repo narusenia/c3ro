@@ -260,6 +260,8 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 	String dir = string::tformat("%s/registry/%s", cache, *sha);
 	mkdir_all(dir) ?? fail_dep(string::tformat("cannot create %s", dir))~!;
 	String lib = string::tformat("%s/%s.c3l", dir, name);
+	// the path is named by the sha256, so a file already there has these bytes (Windows cannot rename over it)
+	if (file::is_file(lib)) return lib;
 	sys::rename(file_path, lib) ?? fail_dep(string::tformat("cannot move %s into place", file_path))~!;
 	return lib;
 }
