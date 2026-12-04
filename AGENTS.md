@@ -4,6 +4,7 @@ c3ro is a project and package manager for C3, written in C3 (c3c 0.8.x). It ship
 
 ## Where things are
 
+- User reference: `docs/reference/` (`cli.md`, `configuration.md`, `recipes.md`; keep it in step with the help text and the requirements when commands or settings change)
 - Requirements: `docs/requirements/` (`REQ-{SCOPE}-{SEQ}`; start at `overview.md`)
 - Plan: `docs/implementation/roadmap.md`
 - Decisions: `docs/adr/`

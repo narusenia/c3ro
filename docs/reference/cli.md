@@ -1,0 +1,229 @@
+# Command-line reference
+
+```text
+c3ro <command> [options]
+```
+
+c3ro finds the project from the current directory: the nearest `project.json` upwards, or the workspace root above it (see [Workspaces](#workspaces)). Options can come before or after the command. Everything after `--` goes to the program (`run`) or to c3c's test runner (`test`).
+
+Exit codes: `0` on success; for `build`, `test` and `run`, c3c's or the program's exit code; `1` for other failures; `2` for a wrong command line.
+
+The files c3ro reads and writes are described in [configuration.md](configuration.md), Lua build recipes in [recipes.md](recipes.md).
+
+## Commands
+
+| Command | What it does |
+|---------|--------------|
+| [`new [name]`](#new-and-init) | Create a project in a new directory |
+| [`init`](#new-and-init) | Create a project in the current directory |
+| [`build [target]`](#build) | Build the project |
+| [`run [target] [-- args]`](#run) | Build and run an executable target |
+| [`test [-- options]`](#test) | Build and run the tests |
+| [`clean`](#clean) | Remove build output |
+| [`fmt`](#fmt) | Format the sources with c3fmt |
+| [`package`](#package) | Build the source-lib targets into `dist/<name>-<version>.c3l` |
+| [`add <spec>`](#add) | Add a dependency |
+| [`remove <name>`](#remove) | Remove a dependency |
+| [`fetch`](#fetch) | Get every dependency as `c3ro.lock` says |
+| [`update [name]`](#update) | Resolve dependencies again and rewrite `c3ro.lock` |
+| [`search [query]`](#search-and-info) | List registry libraries |
+| [`info <ns/name>`](#search-and-info) | Show a registry library's versions and checksums |
+| [`workspace init`](#workspace-init) | Make the current directory a workspace root |
+| [`workspace add <dir>`](#workspace-add) | Add a package to the workspace's members |
+
+## Global options
+
+| Option | Meaning |
+|--------|---------|
+| `-q`, `--quiet` | Print only errors and warnings (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`). Other c3c output is shown only when the command fails |
+| `-v`, `--verbose` | Also print every command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output |
+| `--strict` | Fail, instead of warning, when `c3c --version` differs from `"c3c"` in `c3ro.json` |
+| `--locked` | `build`, `run`, `test`, `package`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
+| `-p`, `--package <member>` | In a workspace: work on this member |
+| `--workspace` | In a workspace: work on every member |
+| `-j`, `--jobs <n>` | In a workspace: build or test `n` members at once (default: the number of CPUs, at most 8) |
+| `--keep-going` | In a workspace: go on with the other members after one fails |
+| `-V`, `--version` | Print the version of c3ro and its Lua |
+| `-h`, `--help` | Print the help |
+
+c3ro's status lines go to stderr, so `c3ro run | other` gets only the program's output.
+
+## new and init
+
+```text
+c3ro new [name] [--kind <kind>] [--vcs git|none] [--mise]
+c3ro init [--kind <kind>] [--vcs git|none] [--mise]
+```
+
+`new <name>` creates the directory `<name>` with `project.json`, `c3ro.json`, `.gitignore`, `README.md`, a source file and a test. `new` without a name asks for the name, the kind and git, and needs a terminal. `init` creates the project in the current directory, takes the name from the directory and keeps files that already exist. A directory that is not empty is never overwritten.
+
+The name must be a C3 module name: a lower case letter, then `a`–`z`, `0`–`9` or `_`, at most 31 characters.
+
+| Option | Meaning |
+|--------|---------|
+| `--kind <kind>` | `exe` (default), `static-lib`, `dynamic-lib`, `source-lib`, or `workspace` (a workspace root, see [Workspaces](#workspaces)) |
+| `--vcs git\|none` | Run `git init` (default `git`) |
+| `--mise` | Also write `mise.toml` pinning the c3c you have |
+
+Library kinds get `src/<name>.c3` instead of `src/main.c3`; a `source-lib` also gets a `<name>_test` target, because c3c cannot test a source-lib target. Inside a workspace, `new <path>` and `init` create a member and add it to `"members"`.
+
+## build
+
+```text
+c3ro build [target] [-O<level>] [--target <os-arch>] [--locked]
+```
+
+Brings the dependencies up to date (no network when `c3ro.lock` is satisfied, see [Lock file](#the-lock-file)), then runs `c3c build` for every target of `project.json`, or for `target`. c3c's errors are shown with the source lines around them.
+
+| Option | Meaning |
+|--------|---------|
+| `-O0` … `-O5`, `-Os`, `-Oz` | Optimization level for this build instead of `"opt"` in `project.json` |
+| `--target <os-arch>` | Cross-build for c3c's target name, such as `linux-x64` or `macos-aarch64`. The output goes to `<output>/<os-arch>/` |
+
+For a cross build, the C compiler (for C sources, linking and recipes) is `"cc"` of `c3ro.json` for that target, else `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets.
+
+## run
+
+```text
+c3ro run [target] [-O<level>] [--locked] [-- args]
+```
+
+Builds, then runs the executable target. Arguments after `--` go to the program, and its stdin, stdout, stderr and exit code are passed through. When the project (or the chosen workspace members) has several executable targets, name one, or use `-p` in a workspace. `--target` is refused.
+
+## test
+
+```text
+c3ro test [-O<level>] [--locked] [-- runner options]
+```
+
+Builds and runs the test targets with `c3c test`; the exit code is 1 when a test fails. Options after `--` go to c3c's test runner, such as `--test-show-output` (show what tests print) or `--test-filter <name>`. In a workspace, members with only source-lib targets are skipped.
+
+## clean
+
+```text
+c3ro clean [--deps]
+```
+
+Removes the output directory of `project.json`. `--deps` also removes `.c3ro/` (the dependency links); the global cache is never removed. c3ro refuses an `"output"` that is absolute or contains `.` or `..`.
+
+## fmt
+
+```text
+c3ro fmt [--check]
+```
+
+Formats the `.c3` and `.c3i` files of `"sources"` and `"test-sources"` in `project.json` with [c3fmt](https://github.com/lmichaudel/c3fmt), and lists the files it changed. `--check` changes nothing and fails when a file is not formatted.
+
+- c3fmt is `$C3FMT`, else `c3fmt` from `PATH` (c3c's release archives include it)
+- Settings come from `"fmt"` in `c3ro.json` ([configuration.md](configuration.md#fmt)); `.c3fmt` files are not read
+- In a workspace, members are chosen as for `build`, and `"fmt"` is read from the root
+
+## package
+
+```text
+c3ro package [--locked]
+```
+
+Builds every source-lib target and copies it to `dist/<name>-<version>.c3l` at the project or workspace root, for a release page or for users of c3c alone. `<version>` is `"version"` of `project.json`; a library without one fails. Dependencies are not bundled: c3c names them in the `.c3l`'s `manifest.json`. In a workspace, members without a source-lib target are skipped.
+
+## add
+
+```text
+c3ro add <spec> [--name <name>] [--tag|--rev|--branch <ref>] [--build <recipe.lua>]
+```
+
+Adds a dependency to `c3ro.json`, fetches it, and updates `c3ro.lock` and `project.json`. When anything fails, `c3ro.json` and `c3ro.lock` stay as they were.
+
+| Spec | Dependency |
+|------|------------|
+| `./path`, `../path` | A path dependency: a c3ro or c3c project with a source-lib target, or an unpacked `.c3l` |
+| `github:user/repo@v1.0` | A git dependency on the tag `v1.0` |
+| `github:user/repo#51b7f2a` | A git dependency on a commit |
+| `https://…`, `git@…` | A git URL; give the ref with `--tag`, `--rev` or `--branch` |
+| `ns/name@version` | A registry library (the version is required) |
+
+| Option | Meaning |
+|--------|---------|
+| `--name <name>` | The dependency's name in `c3ro.json` (default: the library's own name). For a repository that is a workspace, the member to use |
+| `--tag`, `--rev`, `--branch <ref>` | Which commit of a git dependency. A branch moves only on `update` |
+| `--build <file>` | A Lua recipe that builds the dependency ([recipes.md](recipes.md)) |
+
+When a git or path dependency is a workspace with several libraries, c3ro takes the member named like `--name`, else the one named like the repository, else the only library; otherwise `add` lists the members.
+
+In a workspace, `add` edits the `c3ro.json` of the member you are in, or of `-p <member>`.
+
+## remove
+
+```text
+c3ro remove <name>
+```
+
+Removes the dependency from `c3ro.json` and updates `c3ro.lock` and `project.json`.
+
+## fetch
+
+```text
+c3ro fetch
+```
+
+Makes `.c3ro/deps/` match `c3ro.lock`, without moving branches or registry entries. Creates the lock file when it is missing and updates it when it does not match `c3ro.json`. `build`, `run`, `test` and `package` do this themselves.
+
+## update
+
+```text
+c3ro update [name]
+```
+
+Resolves the dependencies again (every one, or `name`), moves branches to their latest commit, takes the checksum a registry publishes now, and rewrites `c3ro.lock`.
+
+## search and info
+
+```text
+c3ro search [query]
+c3ro info <ns/name>
+```
+
+Browse the registry of `"fetch-url"` (c3c's default without one). `query` is part of `ns/name`, or `tag:<tag>`. `info` lists the versions and checksums and shows the `c3ro add` line for the latest version.
+
+## workspace init
+
+```text
+c3ro workspace init
+```
+
+Makes the current directory a workspace root: adds `"workspace"` to its `c3ro.json`, or writes a new one. A package already there stays the root package.
+
+## workspace add
+
+```text
+c3ro workspace add <dir>
+```
+
+Adds an existing package to `"members"` (unless a member glob already matches it) and resolves the workspace.
+
+## Workspaces
+
+A workspace is a directory whose `c3ro.json` has a `"workspace"` key, with member packages below it that share one `c3ro.lock` and one `.c3ro/` at the root ([configuration.md](configuration.md#workspace)).
+
+Which members a command works on:
+
+- At the root: every member (and the root package, when there is one)
+- Inside a member: that member
+- `-p <member>`: that member, from anywhere in the workspace; `--workspace`: every member
+
+Members are built in parallel (`-j`), each after the members it depends on through path dependencies. The first failure stops the members that have not started, unless `--keep-going`. `add` and `remove` edit one package's `c3ro.json` (at a root without a package of its own they need `-p`); `fetch` and `update` always resolve the whole workspace.
+
+## Several c3ro processes
+
+Several c3ro commands may run in one project or workspace at once. Each takes `.c3ro/lock` while it resolves and builds; another one prints `Waiting` until it is free. `run` gives it up before the program starts.
+
+## Environment variables
+
+| Variable | Meaning |
+|----------|---------|
+| `C3C` | The c3c command (default `c3c` from `PATH`) |
+| `C3FMT` | The c3fmt command for `fmt` (default `c3fmt` from `PATH`) |
+| `C3RO_CACHE` | The global cache directory |
+| `XDG_CACHE_HOME` | Without `C3RO_CACHE`, the cache is `$XDG_CACHE_HOME/c3ro` (default `~/.cache/c3ro`; on Windows `%LOCALAPPDATA%\c3ro`) |
+| `NO_COLOR` | No colors or escape sequences |
+| `FORCE_COLOR` | Colors even when the output is not a terminal |

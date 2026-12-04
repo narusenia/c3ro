@@ -66,6 +66,12 @@ cd examples/hello && ../../c3ro/build/c3ro run -- Alice
 
 More in [examples/](examples/README.md). `mise run install` copies c3ro to `~/.local/bin`. The repository is itself a c3ro workspace: `c3ro/` (the CLI) and `cubiq/` (the styling library), see [ADR-0013](docs/adr/0013-repository-workspace.md).
 
+## Documentation
+
+- [Command-line reference](docs/reference/cli.md): every command, option and environment variable
+- [Configuration reference](docs/reference/configuration.md): `c3ro.json`, `c3ro.lock`, workspaces and what c3ro writes
+- [Recipe reference](docs/reference/recipes.md): Lua recipes that build C libraries as dependencies
+
 ## License
 
 Dual-licensed under MIT ([LICENSE-MIT](LICENSE-MIT)) or Apache-2.0 ([LICENSE-APACHE](LICENSE-APACHE)).
