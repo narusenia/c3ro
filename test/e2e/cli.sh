@@ -46,6 +46,12 @@ if [ "$(uname)" = Darwin ]; then
 	"$c3ro" -q build 2>&1 | grep -q 'ld: warning' || fail "-q hid the linker warning"
 	mv project.json.bak project.json && rm -r csrc
 fi
+if [ "${OS:-}" != Windows_NT ]; then
+	# a warning that also looks like a line c3ro hides (`library '`) is still shown
+	printf '#!/bin/sh\necho "ld: warning: library '"'"'foo'"'"' was built for a newer platform"\nexec c3c "$@"\n' > "$work/c3c-warns"
+	chmod +x "$work/c3c-warns"
+	C3C="$work/c3c-warns" "$c3ro" -q build 2>&1 | grep -q "library 'foo' was built" || fail "-q hid a warning about a library"
+fi
 
 err=$("$c3ro" build 2>&1 >/dev/null) || fail "build"
 has_esc "$err" && fail "piped status has escape sequences"

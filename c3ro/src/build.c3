@@ -27,15 +27,14 @@ struct LineCtx @local
 <* c3c lines that say nothing useful at normal verbosity. *>
 fn bool is_noise(String line) @local
 {
-	foreach (n : (String[]) {
-		"Program linked to executable",
-		"could not parse binary Swift module",
-		"malformed bitstream",
-		"note: while processing",
-		"Launching ./",
-		"Program completed with exit code",
-		"library '"
-	})
+	// the macOS linker's complaints about Xcode's Swift modules, warnings or not
+	foreach (n : (String[]) { "could not parse binary Swift module", "malformed bitstream", "note: while processing" })
+	{
+		if (line.contains(n)) return true;
+	}
+	// a warning is never noise, such as `ld: warning: library '...' was built for a newer macOS`
+	if (line.contains("warning:")) return false;
+	foreach (n : (String[]) { "Program linked to executable", "Launching ./", "Program completed with exit code", "library '" })
 	{
 		if (line.contains(n)) return true;
 	}
