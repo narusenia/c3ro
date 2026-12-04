@@ -42,14 +42,18 @@ fn Span? find_value(String text, String key)
 <* Replace top-level `key`'s value with `value`, or insert `"key": value,` as the first member. Temp memory. *>
 fn String? tset(String text, String key, String value)
 {
-	if (try s = find_value(text, key))
+	Span? found = find_value(text, key);
+	if (try s = found)
 	{
 		if (text[s.start:s.end - s.start] == value) return text;
 		return text[:s.start].tconcat(value).tconcat(text[s.end..]);
 	}
+	if (catch err = found) if (err != NOT_FOUND) return err~;
 	sz open = skip_space(text, 0);
 	if (open >= text.len || text[open] != '{') return NOT_AN_OBJECT~;
-	bool empty = text[skip_space(text, open + 1)] == '}';
+	sz first = skip_space(text, open + 1);
+	if (first >= text.len) return NOT_AN_OBJECT~; // "{" without its end
+	bool empty = text[first] == '}';
 	String member = string::tformat("\n  \"%s\": %s%s", key, value, empty ? "\n" : ",");
 	return text[:open + 1].tconcat(member).tconcat(text[open + 1..]);
 }

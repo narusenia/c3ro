@@ -37,6 +37,12 @@ fn void inserts_a_missing_key_first()
 	test::eq(projedit::tset("{}", "dependencies", "[ ]")!!, "{\n  \"dependencies\": [ ]\n}");
 }
 
+fn void refuses_a_cut_object()
+{
+	test::eq(@ok(projedit::tset("{", "dependencies", "[ ]")), false);
+	test::eq(@ok(projedit::tset("  ", "dependencies", "[ ]")), false);
+}
+
 fn void ignores_keys_inside_comments_and_nested_objects()
 {
 	String t = "{ /* \"opt\": 1 */ \"a\": { \"opt\": 2 }, \"opt\": 3 }";
