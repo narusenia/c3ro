@@ -30,6 +30,7 @@ echo "$out" | grep -q 'build.* -O2' || fail "-O2 not passed to c3c: $out"
 out=$("$c3ro" -q run -Os) || fail "run -Os"
 [ "$out" = "Hello from demo!" ] || fail "run -Os output: $out"
 "$c3ro" -v test -O1 2>&1 | grep -q 'test.* -O1' || fail "-O1 not passed to c3c test"
+"$c3ro" -v test -- --test-show-output 2>&1 | grep -q 'c3c test --test-show-output' || fail "runner options not passed to c3c test"
 "$c3ro" fmt -O2 2>/dev/null && fail "-O2 accepted by fmt"
 [ -z "$("$c3ro" -q build 2>&1)" ] || fail "-q build printed something"
 cp c3ro.json c3ro.json.bak

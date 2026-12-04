@@ -9,7 +9,7 @@ const String HELP = `
     init              Create a project in the current directory
     build [target]    Build the project
     run [target]      Build and run an executable target (program args after --)
-    test              Build and run the tests
+    test              Build and run the tests (runner options after --, such as --test-show-output)
     clean             Remove build output (--deps: also .c3ro/)
     fmt               Format the sources with c3fmt (--check: only report unformatted files)
     package           Build the source-lib targets into dist/<name>-<version>.c3l
@@ -202,7 +202,13 @@ fn int main(String[] args)
 		case "init": return cmd_init(&app, new_opts);
 		case "build": return cmd_build(&app, arg);
 		case "run": return cmd_run(&app, arg, rest);
-		case "test": return cmd_test(&app, words.array_view()[1..]);
+		case "test":
+			// `-- args` go to c3c's test runner, such as --test-show-output
+			List{String} extra;
+			extra.tinit();
+			extra.push_all(words.array_view()[1..]);
+			extra.push_all(rest);
+			return cmd_test(&app, extra.array_view());
 		case "clean": return cmd_clean(&app, clean_deps);
 		case "fmt": return cmd_fmt(&app, fmt_check);
 		case "package": return cmd_package(&app);
