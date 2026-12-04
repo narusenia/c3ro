@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end checks of workspaces (REQ-WS-001 to 004): members, one lock at the root, commands by place.
+# End-to-end checks of workspaces (REQ-WS-001 to 005, REQ-DEP-010): members, one lock at the root, commands by place.
 # Usage: test/e2e/workspace.sh <path to c3ro>
 set -eu
 c3ro="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -157,4 +157,31 @@ echo "$out" | grep -q 'output: out/app/app' || fail "output path shown: $out"
 out=$("$c3ro" clean 2>&1) || fail "clean: $out"
 echo "$out" | grep -q 'removed out/app' || fail "clean output: $out"
 [ ! -d out/app ] || fail "out/app left"
+# REQ-DEP-010: a git dependency on a workspace picks a member by name; its sibling members come from the same tag
+cd "$work"
+"$c3ro" -q new pub --kind workspace --vcs none
+cd pub
+"$c3ro" -q new libs/beta --kind source-lib --vcs none
+"$c3ro" -q new libs/alpha --kind source-lib --vcs none
+"$c3ro" -q new apps/tool --vcs none
+(cd libs/alpha && "$c3ro" -q add ../beta) || fail "alpha uses beta"
+printf 'module beta;\nfn int two() => 2;\n' > libs/beta/src/beta.c3
+printf 'module alpha;\nimport beta;\nfn int four() => beta::two() * 2;\n' > libs/alpha/src/alpha.c3
+printf '.c3ro/\nbuild/\n' > .gitignore
+git init -q -b main && git add -A && git commit -qm v1 && git tag v1
+cd "$work"
+"$c3ro" -q new user --vcs none
+cd user
+out=$("$c3ro" add "file:///${work#/}/pub@v1" 2>&1) && fail "a workspace with two libraries was added without a name"
+echo "$out" | grep -q 'several libraries (alpha, beta); choose one with --name' || fail "several libraries: $out"
+"$c3ro" -q add "file:///${work#/}/pub@v1" --name alpha || fail "add a member of a git workspace"
+grep -q '"alpha": { "git": "file://.*pub", "tag": "v1" }' c3ro.json || fail "alpha in c3ro.json: $(cat c3ro.json)"
+grep -q '"name": "beta", "source": "git", "location": "file://.*pub", "request": "tag:v1"' c3ro.lock || fail "beta not from the same tag: $(cat c3ro.lock)"
+grep -q 'cache' c3ro.lock && fail "c3ro.lock has a cache path: $(cat c3ro.lock)"
+printf 'module user;\nimport std::io, alpha;\nfn void main() => io::printfn("%%d", alpha::four());\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "4" ] || fail "run with a member of a git workspace"
+"$c3ro" -q add "file:///${work#/}/pub@v1" --name beta || fail "beta directly from the same tag"
+out=$("$c3ro" add "file:///${work#/}/pub@v1" --name gamma 2>&1) && fail "a missing member was accepted"
+echo "$out" | grep -q "no library 'gamma'; it has alpha, beta" || fail "missing member: $out"
+rm -rf .c3ro && "$c3ro" -q build || fail "build from the lock"
 echo "workspace e2e ok"
