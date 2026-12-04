@@ -1,5 +1,5 @@
 
-  [1;32mC3RO[0m v0.3.0  [2mbuild • O0[0m
+  [1;32mC3RO[0m v0.4.0  [2mbuild • O0[0m
 
 [32m  ➜  [0mCompiling   [1mdemo[0m[2m (O0)[0m
 [32m

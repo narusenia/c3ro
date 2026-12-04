@@ -1,5 +1,5 @@
 
-  [1;32mC3RO[0m v0.3.0  [2mbuild • O0[0m
+  [1;32mC3RO[0m v0.4.0  [2mbuild • O0[0m
 
 [32m  ➜  [0mResolving   [1m1 dep[0m
 [32m  ✓  [0mutil        [2m../util[0m
