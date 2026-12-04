@@ -9,6 +9,7 @@ struct Project
 	String root; // absolute
 	String output; // relative to root
 	String opt;
+	bool opt_forced; // `-O<level>` set `opt`, so c3c gets it too
 	List{String} executables; // executable target names
 	List{String} targets; // all target names
 	String c3c_version; // from c3ro.json; empty when not set

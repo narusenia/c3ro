@@ -112,6 +112,15 @@ fn bool open_scope(App* app, Scope* s)
 		s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m, s.projects[i].out_abs });
 	}
 	foreach (i, p : s.projects) if (p.root == pkg_root) s.current = i;
+	if (app.opt.len)
+	{
+		foreach (&p : s.projects)
+		{
+			p.opt.free(mem);
+			p.opt = app.opt.copy(mem);
+			p.opt_forced = true;
+		}
+	}
 	return choose(app, s);
 }
 

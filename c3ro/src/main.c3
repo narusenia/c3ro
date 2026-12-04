@@ -38,6 +38,9 @@ const String HELP = `
     --vcs <git|none>  Initialize a git repository (default git)
     --mise            Also write mise.toml pinning the current c3c
 
+  build / run / test
+    -O0 .. -O5, -Os, -Oz  Optimization level instead of project.json's "opt"
+
   build
     --target <os-arch>  Cross-build, such as linux-x64 or macos-x64 (output in <output>/<os-arch>)
 
@@ -126,6 +129,15 @@ fn int main(String[] args)
 					case "--branch": add_opts.branch = v;
 					default: add_opts.build = v;
 				}
+			case "-O0":
+			case "-O1":
+			case "-O2":
+			case "-O3":
+			case "-O4":
+			case "-O5":
+			case "-Os":
+			case "-Oz":
+				app.opt = a[1..];
 			case "--target":
 				if (i + 1 >= args.len)
 				{
@@ -175,6 +187,11 @@ fn int main(String[] args)
 	{
 		app.ui.error(string::tformat("--target works with build only, not %s", cmd));
 		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
+		return 2;
+	}
+	if (app.opt.len && cmd != "build" && cmd != "run" && cmd != "test")
+	{
+		app.ui.error(string::tformat("-%s works with build, run and test only, not %s", app.opt, cmd));
 		return 2;
 	}
 	switch (cmd)

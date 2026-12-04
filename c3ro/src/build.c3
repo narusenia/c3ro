@@ -8,6 +8,7 @@ struct App
 	Ui ui;
 	bool strict;
 	String target; // `--target`: a cross build; empty for the host
+	String opt; // `-O<level>`: overrides "opt" of every project.json; empty to keep them
 	String member; // `-p`: one workspace member (REQ-WS-003)
 	bool all; // `--workspace`: every member
 	int jobs; // `-j`: members built at once; 0 for the number of CPUs (at most 8)
@@ -255,6 +256,7 @@ fn String[] tbuild_args(Project* p, String target)
 	args.tinit();
 	args.push("build");
 	if (target.len) args.push(target);
+	if (p.opt_forced) args.push("-".tconcat(p.opt));
 	if (p.cross.len)
 	{
 		args.push_all({ "--target", p.cross, "--output-dir", string::tformat("%s/%s/%s", p.root, p.output, p.cross) });
@@ -385,11 +387,12 @@ fn int cmd_test(App* app, String[] extra)
 	return run_members(app, &s, TEST, "", extra);
 }
 
-fn String[] ttest_args(String[] extra)
+fn String[] ttest_args(Project* p, String[] extra)
 {
 	List{String} args;
 	args.tinit();
 	args.push("test");
+	if (p.opt_forced) args.push("-".tconcat(p.opt));
 	args.push_all(extra);
 	return args.array_view();
 }

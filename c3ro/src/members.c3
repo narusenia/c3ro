@@ -78,7 +78,7 @@ fn int run_members(App* app, Scope* s, MemberStep step, String target, String[] 
 			{
 				Clock c = clock::now();
 				app.ui.step("Testing", tdisplay_name(p, ""));
-				code = test_done(app, run_c3c(app, p, ttest_args(extra)), c.mark().to_sec());
+				code = test_done(app, run_c3c(app, p, ttest_args(p, extra)), c.mark().to_sec());
 			}
 			if (code == 0) continue;
 			if (!first) first = code;
@@ -104,7 +104,7 @@ fn int run_members(App* app, Scope* s, MemberStep step, String target, String[] 
 	foreach (i : s.chosen)
 	{
 		Project* p = &s.projects[i];
-		MemberRun r = { .p = p, .args = step == BUILD ? tbuild_args(p, target) : ttest_args(extra) };
+		MemberRun r = { .p = p, .args = step == BUILD ? tbuild_args(p, target) : ttest_args(p, extra) };
 		r.lines.init(mem);
 		runs.push(r);
 		labels.push(string::tformat("%-9s  %s", step_verb(step), tdisplay_name(p, target)));
