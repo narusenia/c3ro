@@ -133,6 +133,19 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 		d.free();
 		return 1;
 	}
+	// c3ro.json is written last: a file that cannot be written must stop the add before the lock changes
+	String manifest_path = dir.tconcat("/c3ro.json");
+	if (file::is_file(manifest_path))
+	{
+		File? f = file::open(manifest_path, "a");
+		if (catch f)
+		{
+			app.ui.error(string::tformat("cannot write %s", s.projects[t].tshown("c3ro.json")));
+			d.free();
+			return 1;
+		}
+		(void)f.close();
+	}
 	String added = d.name.copy(mem);
 	defer added.free(mem);
 	m.deps.push(d);

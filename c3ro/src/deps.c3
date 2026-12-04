@@ -979,6 +979,16 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		return false;
 	}
 	prune_links(deps_dir, names.array_view());
+	// project.json first: when one cannot be written, c3ro.lock is left as it was
+	foreach (pkg : pkgs)
+	{
+		if (!file::is_file(pkg.dir.tconcat("/project.json"))) continue;
+		List{String} own;
+		own.tinit();
+		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name) r.reach(n.dep.name, &own);
+		quicksort(own.array_view(), fn int (String a, String b) => a.compare_to(b));
+		if (!update_project_json(app, pkg.dir, p.root, own.array_view())) return false;
+	}
 	if (mode != FROZEN)
 	{
 		String lock_path = p.root.tconcat("/c3ro.lock");
@@ -999,15 +1009,6 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 			if (mode == AUTO && old.len) app.ui.step("Updated", "c3ro.lock", "(it did not match c3ro.json)");
 			if (mode == AUTO && !old.len) app.ui.step("Created", "c3ro.lock");
 		}
-	}
-	foreach (pkg : pkgs)
-	{
-		if (!file::is_file(pkg.dir.tconcat("/project.json"))) continue;
-		List{String} own;
-		own.tinit();
-		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name) r.reach(n.dep.name, &own);
-		quicksort(own.array_view(), fn int (String a, String b) => a.compare_to(b));
-		if (!update_project_json(app, pkg.dir, p.root, own.array_view())) return false;
 	}
 	return true;
 }

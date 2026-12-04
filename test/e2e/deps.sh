@@ -118,4 +118,14 @@ sed -i.bak '/"para"/d' c3ro.json && rm c3ro.json.bak && rm -rf .c3ro
 "$c3ro" build --locked >/dev/null 2>&1 && fail "build --locked with no dependencies left passed"
 "$c3ro" -q build || fail "build after removing the last dependency"
 grep -q '"para"' c3ro.lock && fail "the lock kept the last dependency: $(cat c3ro.lock)"
+
+# a c3ro.json that cannot be written stops add before c3ro.lock changes
+if [ "${OS:-}" != Windows_NT ] && [ "$(id -u)" != 0 ]; then
+	before=$(cat c3ro.lock)
+	chmod a-w c3ro.json
+	out=$("$c3ro" add ../parb 2>&1) && fail "add with a read-only c3ro.json passed"
+	chmod u+w c3ro.json
+	echo "$out" | grep -q 'cannot write c3ro.json' || fail "read-only c3ro.json: $out"
+	[ "$(cat c3ro.lock)" = "$before" ] || fail "a failed add changed c3ro.lock"
+fi
 echo "deps e2e ok"
