@@ -17,10 +17,22 @@ fn String[] targv(String[] argv)
 	$if env::WIN32:
 		if (!argv.len) return argv;
 		String cmd = argv[0];
+		String low = cmd.to_lower_tcopy();
+		if (low.ends_with(".cmd") || low.ends_with(".bat"))
+		{
+			// a script named with its path or extension (C3C, the cross compiler wrappers) runs through cmd too
+			List{String} out;
+			out.tinit();
+			out.push_all({ "cmd", "/c", cmd.treplace("/", "\\") });
+			out.push_all(argv[1..]);
+			return out.array_view();
+		}
 		if (cmd.contains("/") || cmd.contains("\\") || cmd.contains(".")) return argv;
 		String exts = env::tget_var("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD";
-		foreach (dir : (env::tget_var("PATH") ?? "").tsplit(";"))
+		foreach (entry : (env::tget_var("PATH") ?? "").tsplit(";"))
 		{
+			// PATH entries may be quoted ("C:\Program Files\x") or end in a backslash
+			String dir = entry.trim("\"").trim_right("\\");
 			if (!dir.len) continue;
 			foreach (ext : exts.tsplit(";"))
 			{
