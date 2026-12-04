@@ -20,7 +20,7 @@ struct LineCtx @local
 	Ui* ui;
 	Filter filter;
 	String root;
-	List{String} held; // QUIET: other output, shown only if the command fails
+	List{String} held; // QUIET: other output but warnings (of the linker, say), shown only if the command fails
 }
 
 <* c3c lines that say nothing useful at normal verbosity. *>
@@ -64,7 +64,7 @@ fn void drain(LineCtx* ctx) @local
 		{
 			ctx.ui.diag(&item.diag, ctx.root);
 		}
-		else if (ctx.ui.verbosity == QUIET)
+		else if (ctx.ui.verbosity == QUIET && !item.raw.contains("warning:"))
 		{
 			ctx.held.push(item.raw.copy(mem));
 		}

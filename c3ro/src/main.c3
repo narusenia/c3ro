@@ -23,7 +23,7 @@ const String HELP = `
     workspace add <dir>  Add a package to the workspace's members
 
   Options
-    -q, --quiet       Only print errors
+    -q, --quiet       Only print errors and warnings
     -v, --verbose     Also print every command and c3c's raw output
     --strict          Fail when c3c differs from c3ro.json
     -p <member>       In a workspace: work on this member

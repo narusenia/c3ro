@@ -31,6 +31,15 @@ out=$("$c3ro" -q run -Os) || fail "run -Os"
 [ "$out" = "Hello from demo!" ] || fail "run -Os output: $out"
 "$c3ro" -v test -O1 2>&1 | grep -q 'test.* -O1' || fail "-O1 not passed to c3c test"
 "$c3ro" fmt -O2 2>/dev/null && fail "-O2 accepted by fmt"
+[ -z "$("$c3ro" -q build 2>&1)" ] || fail "-q build printed something"
+if [ "$(uname)" = Darwin ]; then
+	# the C file is built for a newer macOS than c3c links for, so ld warns; -q still shows it
+	mkdir csrc && printf 'int one(void) { return 1; }\n' > csrc/one.c
+	cp project.json project.json.bak
+	sed -i '' 's|"sources": \[|"c-sources": [ "csrc/one.c" ], "cflags": "-mmacosx-version-min=26.0",\n  "sources": [|' project.json
+	"$c3ro" -q build 2>&1 | grep -q 'ld: warning' || fail "-q hid the linker warning"
+	mv project.json.bak project.json && rm -r csrc
+fi
 
 err=$("$c3ro" build 2>&1 >/dev/null) || fail "build"
 has_esc "$err" && fail "piped status has escape sequences"
