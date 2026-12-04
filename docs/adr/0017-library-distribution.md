@@ -10,7 +10,7 @@ A workspace (ADR-0012) often holds libraries meant for other projects, such as c
 ## Decision
 
 - Two routes: git dependencies on workspace members for c3ro users, and `.c3l` files for everyone else. The c3c registry is left for later (REQ-FUT-003)
-- A git or path dependency on a workspace root picks the member by the dependency's name (its source-lib target or directory), like cargo picks a package of a git workspace; no new key in `c3ro.json`. Without a name, the only library member, else an error listing them
+- A git or path dependency on a workspace root picks the member by the dependency's name (its source-lib target or directory), like cargo picks a package of a git workspace; no new key in `c3ro.json`. Without a name, the member named like the repository, else the only library member, else an error listing them
 - Path dependencies between members inside the fetched repository become requests for the same repository and ref, so the lock stays portable and siblings come from the same commit
 - Versions follow the repository's tags; c3ro does not tie member versions to tags. A git dependency fixes a commit of the whole repository, so a member's own tag would not pin its siblings
 - `c3ro package` builds the source-lib targets of the chosen packages into `dist/<name>-<version>.c3l` at the root; dependencies outside the workspace are not bundled, only named in the `.c3l` manifest. Uploading is left to the user's CI
