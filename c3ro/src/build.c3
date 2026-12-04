@@ -357,7 +357,6 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	if (!check_c3c(app, s.root())) return 1;
 	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	int code = build_target(app, p, exe, false);
-	s.unlock();
 	if (code != 0) return code;
 	String bin = string::tformat("%s/%s", p.root, p.tbinary(exe));
 	app.ui.output("running", p.tshown(p.tbinary(exe)));
@@ -367,7 +366,8 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	argv.push(bin);
 	argv.push_all(program_args);
 	app.ui.command(argv.array_view());
-	int? rc = toolchain::run_inherit(argv.array_view());
+	// the lock keeps another c3ro from replacing the program until it has started; then the program may run c3ro
+	int? rc = toolchain::run_inherit(argv.array_view(), fn void(void* sc) => ((Scope*)sc).unlock(), &s);
 	if (catch rc)
 	{
 		app.ui.error(string::tformat("could not start %s", bin));

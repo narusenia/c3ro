@@ -83,4 +83,17 @@ if [ "${OS:-}" != Windows_NT ]; then
 	[ -f "$work/elsewhere/keep" ] || fail "clean deleted through a link"
 	rm build
 fi
+
+# run gives the project lock up once the program runs: a build next to it does not wait for the program
+cd "$work"
+"$c3ro" -q new waits --vcs none
+cd waits
+printf 'module waits;\nimport std::io;\nfn int main(String[] args)\n{\n\t(void)io::treadline();\n\treturn 0;\n}\n' > src/main.c3
+"$c3ro" -q build || fail "build of a program that waits"
+(sleep 10; echo done) | "$c3ro" -q run >/dev/null 2>&1 & running=$!
+sleep 3
+start=$(date +%s)
+"$c3ro" -q build || fail "build next to a running program"
+[ $(( $(date +%s) - start )) -lt 6 ] || fail "build waited for a running program"
+wait "$running" || fail "run of a program that waits"
 echo "e2e ok"

@@ -80,11 +80,17 @@ fn int? run_lines(String[] argv, LineFn on_line, void* ctx)
 	return proc.join()!;
 }
 
-<* Run `argv` with the terminal (stdin, stdout, stderr) passed through. Returns the exit code. *>
-fn int? run_inherit(String[] argv)
+alias StartedFn = fn void(void* ctx);
+
+<*
+ Run `argv` with the terminal (stdin, stdout, stderr) passed through, calling `started` once it runs.
+ Returns the exit code.
+*>
+fn int? run_inherit(String[] argv, StartedFn started = null, void* ctx = null)
 {
 	Process proc = process::spawn(targv(argv), INHERIT_ENV | INHERIT_STDIO)!;
 	defer proc.destroy();
+	if (started) started(ctx);
 	return proc.join()!;
 }
 
