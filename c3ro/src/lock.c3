@@ -106,21 +106,39 @@ fn void? Lock.load(&self, String root)
 		for (sz i = 0; i < list.get_len(); i++)
 		{
 			Object* e = list.get_at(i);
-			String src = e.get_string("source") ?? INVALID_LOCK~!;
-			Source s = src == "git" ? GIT : src == "path" ? PATH : REGISTRY;
-			self.entries.push({ .name = e.get_string("name")
-				.copy(
-					mem
-				) ?? INVALID_LOCK~!, .source = s, .location = (e.get_string(
-					"location"
-				) ?? "").copy(
-					mem
-				), .request = (e.get_string(
-					"request"
-				) ?? "").copy(mem), .commit = (e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "").copy(mem), .by = tby(e)
-					.copy(mem), .recipe = (e.get_string("recipe") ?? "").copy(mem) });
+			Source s;
+			switch (e.get_string("source") ?? "")
+			{
+				case "git": s = GIT;
+				case "path": s = PATH;
+				case "registry": s = REGISTRY;
+				default: return INVALID_LOCK~;
+			}
+			String name = e.get_string("name") ?? INVALID_LOCK~!;
+			// a missing or cut pin would let a git checkout or a registry download go unchecked
+			String pin = e.get_string(s == REGISTRY ? "sha256" : "commit") ?? "";
+			if (s == GIT && !hex_of(pin, 40) && !hex_of(pin, 64)) return INVALID_LOCK~;
+			if (s == REGISTRY && !hex_of(pin, 64)) return INVALID_LOCK~;
+			foreach (&x : self.entries) if (x.name == name) return INVALID_LOCK~;
+			self.entries.push(
+				{
+					.name = name.copy(mem),
+					.source = s,
+					.location = (e.get_string("location") ?? "").copy(mem),
+					.request = (e.get_string("request") ?? "").copy(mem),
+					.commit = pin.copy(mem),
+					.by = tby(e)
+				.copy(mem), .recipe = (e.get_string("recipe") ?? "").copy(mem) });
 		}
 	};
+}
+
+<* True when `s` is `len` hex digits. *>
+fn bool hex_of(String s, usz len) @local
+{
+	if (s.len != len) return false;
+	foreach (c : s) if (!c.is_xdigit()) return false;
+	return true;
 }
 
 fn String tby(Object* e) @local

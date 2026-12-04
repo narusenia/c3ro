@@ -43,6 +43,12 @@ grep -q '"strutil": { "git": "file://.*strutil", "tag": "v1" }' c3ro.json || fai
 grep -q '"twice": { "git": ".*twice-lib", "branch": "main" }' c3ro.json || fail "library name adopted: $(cat c3ro.json)"
 grep -q '"util": { "path": "../util" }' c3ro.json || fail "c3ro.json util"
 grep -q '"commit": "[0-9a-f]\{40\}"' c3ro.lock || fail "lock commit"
+# a lock entry with a cut commit is refused, not used
+cp c3ro.lock c3ro.lock.good
+sed -i.bak 's/"commit": "\([0-9a-f]\{7\}\)[0-9a-f]*"/"commit": "\1"/' c3ro.lock && rm c3ro.lock.bak
+out=$("$c3ro" build 2>&1) && fail "a cut commit in c3ro.lock was accepted"
+echo "$out" | grep -q 'c3ro.lock is not valid' || fail "cut commit: $out"
+mv c3ro.lock.good c3ro.lock
 grep -q 'keep this comment' project.json || fail "project.json comment lost"
 grep -q '"dependencies": \[ "strutil", "twice", "util" \]' project.json || fail "project.json dependencies: $(cat project.json)"
 grep -q '"dependency-search-paths": \[ ".c3ro/deps" \]' project.json || fail "project.json search paths"
