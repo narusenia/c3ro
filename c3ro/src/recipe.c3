@@ -62,7 +62,7 @@ fn String? tsha256_dir(String dir)
 	files.tinit();
 	foreach (f : path::ls(tmem, path::tnew(dir)!, true, false, "", true)!)
 	{
-		String rel = (String)f;
+		String rel = sys::tslashes((String)f); // .git\ on Windows
 		if (!rel.starts_with(".git/") && !rel.starts_with(".c3ro/")) files.push(rel);
 	}
 	quicksort(files.array_view(), fn int (String a, String b) => a.compare_to(b));
@@ -294,6 +294,7 @@ struct Match
 *>
 fn Match[]? tglob(String pattern)
 {
+	pattern = sys::tslashes(pattern);
 	List{Match} out;
 	out.tinit();
 	String[] segs = pattern.tsplit("/");

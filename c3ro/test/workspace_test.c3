@@ -7,6 +7,8 @@ fn void relative_paths()
 	test::eq(workspace::trelative("/r/apps/cli", "/r/apps/cli/x"), "x");
 	test::eq(workspace::trelative("/r", "/r"), ".");
 	test::eq(workspace::trelative("/r/a", "/r"), "..");
+	test::eq(workspace::trelative("C:/w/app", "D:/libs/foo"), "D:/libs/foo");
+	test::eq(workspace::trelative("C:/w/app", "c:/w/lib"), "../lib");
 	test::eq(workspace::tclean("./libs//core/"), "libs/core");
 }
 

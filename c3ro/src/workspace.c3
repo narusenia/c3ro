@@ -74,6 +74,12 @@ fn String trelative(String dir, String to)
 	String[] b = tclean(to).tsplit("/");
 	if (!tclean(dir).len) a = { };
 	if (!tclean(to).len) b = { };
+	// on another Windows drive no relative path leads there
+	if (a.len && b.len && a[0].ends_with(":"))
+	{
+		if (a[0].to_lower_tcopy() != b[0].to_lower_tcopy()) return to;
+		b[0] = a[0]; // C: and c: are one drive
+	}
 	sz common;
 	while (common < a.len && common < b.len && a[common] == b[common]) common++;
 	List{String} parts;

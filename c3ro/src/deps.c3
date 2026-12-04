@@ -996,7 +996,8 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	if (mode != FROZEN)
 	{
 		String lock_path = p.root.tconcat("/c3ro.lock");
-		String old = (String)(file::load_temp(lock_path) ?? "");
+		// git may check c3ro.lock out with CRLF line ends; that alone is no change
+		String old = ((String)(file::load_temp(lock_path) ?? "")).treplace("\r\n", "\n");
 		// AUTO: another c3c version alone does not rewrite the lock file
 		if (mode != AUTO || old != l.tformat())
 		{

@@ -142,4 +142,13 @@ rc=0; "$c3ro" -q add "github:user/repo@" 2>/dev/null || rc=$?
 [ $rc -eq 2 ] || fail "an empty tag was accepted"
 rc=0; "$c3ro" -q add ns/lib@1.0 --build r.lua 2>/dev/null || rc=$?
 [ $rc -eq 2 ] || fail "a recipe for a registry library was accepted"
+
+# a lock checked out with CRLF line ends is not rewritten
+cd "$work/gone"
+"$c3ro" -q add ../para
+sed -i.bak 's/$/\r/' c3ro.lock && rm c3ro.lock.bak
+before=$(cksum < c3ro.lock)
+out=$("$c3ro" build 2>&1) || fail "build with a CRLF lock: $out"
+echo "$out" | grep -q 'Updated' && fail "a CRLF lock was taken as stale: $out"
+[ "$(cksum < c3ro.lock)" = "$before" ] || fail "a CRLF lock was rewritten"
 echo "deps e2e ok"
