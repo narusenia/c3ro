@@ -2,7 +2,7 @@
 module c3ro;
 import std::io, std::io::file, std::io::path, std::math;
 import std::collections::list;
-import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain, c3ro::workspace, c3ro::sys;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::toolchain, c3ro::workspace, c3ro::sys, c3ro::lock;
 
 struct AddOptions
 {
@@ -230,6 +230,13 @@ fn int cmd_fetch(App* app, SyncMode mode, String only)
 	{
 		direct += m.deps.len();
 		if (m.find(only) >= 0) known = true;
+	}
+	if (only.len && !known)
+	{
+		// a dependency of a dependency, or an override, is known by its entry in c3ro.lock
+		Lock l;
+		defer l.free();
+		if (try l.load(s.root().root)) foreach (&e : l.entries) if (e.name == only) known = true;
 	}
 	if (only.len && !known)
 	{

@@ -229,6 +229,7 @@ printf 'module user3;\nimport std::io, alpha;\nfn void main() => io::printfn("%%
 "$c3ro" -q update alpha || fail "update alpha"
 [ "$("$c3ro" -q run)" = "6" ] || fail "update alpha left beta on the old commit"
 [ "$(grep -o '"commit": "[0-9a-f]*"' c3ro.lock | sort -u | wc -l | tr -d ' ')" = 1 ] || fail "alpha and beta on two commits: $(cat c3ro.lock)"
+"$c3ro" -q update beta || fail "update of a dependency of a dependency"
 
 # REQ-CLI-007: package puts every library member into dist/ at the root, named by version
 cd "$work/pub"
