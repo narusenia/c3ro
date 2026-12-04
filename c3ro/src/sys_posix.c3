@@ -1,6 +1,6 @@
 <* Links with symlinks (macOS, Linux). *>
 module c3ro::sys @feat(!WIN32);
-import std::io, std::io::file, libc;
+import std::io, std::io::file, std::io::path, libc;
 
 extern fn CInt symlink(ZString target, ZString link) @local;
 extern fn CInt unlink(ZString path) @local;
@@ -28,6 +28,8 @@ fn void? relink(String target, String link) => @pool()
 	if (symlink(target.zstr_tcopy(), tmp.zstr_tcopy()) != 0) return SYS_FAILED~;
 	if (libc::rename(tmp.zstr_tcopy(), link.zstr_tcopy()) != 0)
 	{
+		// a directory in its place (an unpacked .c3l, say) cannot be renamed over: remove it, then try again
+		if (n < 0 && file::is_dir(link) && @ok(path::rmtree(path::tnew(link)!)) && libc::rename(tmp.zstr_tcopy(), link.zstr_tcopy()) == 0) return;
 		(void)unlink(tmp.zstr_tcopy());
 		return SYS_FAILED~;
 	}

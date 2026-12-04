@@ -151,4 +151,13 @@ before=$(cksum < c3ro.lock)
 out=$("$c3ro" build 2>&1) || fail "build with a CRLF lock: $out"
 echo "$out" | grep -q 'Updated' && fail "a CRLF lock was taken as stale: $out"
 [ "$(cksum < c3ro.lock)" = "$before" ] || fail "a CRLF lock was rewritten"
+
+# a directory where a link belongs is replaced by the link
+if [ "${OS:-}" != Windows_NT ]; then
+	cd "$work/gone"
+	"$c3ro" -q fetch
+	rm .c3ro/deps/para.c3l && mkdir .c3ro/deps/para.c3l
+	"$c3ro" -q fetch || fail "fetch over a directory in .c3ro/deps"
+	[ -L .c3ro/deps/para.c3l ] || fail "the directory in .c3ro/deps was not replaced by a link"
+fi
 echo "deps e2e ok"
