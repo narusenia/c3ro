@@ -946,7 +946,8 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 				app.ui.error("cannot write c3ro.lock");
 				return false;
 			}
-			if (mode == AUTO) app.ui.step("Updated", "c3ro.lock", "(it did not match c3ro.json)");
+			if (mode == AUTO && old.len) app.ui.step("Updated", "c3ro.lock", "(it did not match c3ro.json)");
+			if (mode == AUTO && !old.len) app.ui.step("Created", "c3ro.lock");
 		}
 	}
 	foreach (pkg : pkgs)
