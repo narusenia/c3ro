@@ -101,4 +101,13 @@ start=$(date +%s)
 "$c3ro" -q fetch || fail "fetch next to a running program"
 [ $(( $(date +%s) - start )) -lt 6 ] || fail "fetch waited for a running program"
 wait "$running" || fail "run of a program that waits"
+
+# new with an absolute path creates it there, not below the current directory
+mkdir -p "$work/elsewhere2" && cd "$work/elsewhere2"
+"$c3ro" -q new "$work/absproj" --vcs none || fail "new with an absolute path"
+[ -f "$work/absproj/project.json" ] || fail "new with an absolute path did not create it there"
+# a workspace needs no module name, and --mise works for it
+"$c3ro" -q new my-ws --kind workspace --vcs none --mise || fail "new workspace with a dash and --mise"
+[ -f my-ws/mise.toml ] || fail "new workspace ignored --mise"
+mkdir init-ws && (cd init-ws && "$c3ro" -q init --kind workspace) || fail "init --kind workspace in a dir with a dash"
 echo "e2e ok"

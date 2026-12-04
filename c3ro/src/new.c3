@@ -76,7 +76,9 @@ fn int cmd_new_interactive(App* app, NewOptions opts)
 <* `c3ro new <dir>`: a new directory, named after its last part. *>
 fn int cmd_new(App* app, String dir, NewOptions opts, bool header = true)
 {
-	dir = workspace::tclean(dir);
+	dir = sys::tslashes(dir);
+	// an absolute path stays one (tclean would cut its leading "/")
+	dir = sys::is_abs(dir) ? sys::tnormal(dir) ?? dir : workspace::tclean(dir);
 	String name = dir.file_tbasename() ?? dir;
 	if (!check_new_args(app, name, opts)) return 1;
 	if (file::exists(dir))
@@ -96,7 +98,7 @@ fn int create_in_place(App* app, String dir, String name, NewOptions opts, bool 
 {
 	String? cwd = current_dir(app);
 	if (catch cwd) return 1;
-	String abs = dir == "." ? cwd : sys::tnormal(string::tformat("%s/%s", cwd, dir))!!;
+	String abs = dir == "." ? cwd : sys::is_abs(dir) ? dir : sys::tnormal(string::tformat("%s/%s", cwd, dir))!!;
 	String root = tworkspace_around(cwd);
 	if (root.len && !workspace::inside(abs, root)) root = "";
 	if (root.len) root = root.tcopy();
@@ -130,11 +132,20 @@ fn int create_workspace(App* app, String dir, String name, NewOptions opts, bool
 	defer m.free();
 	m.workspace = true;
 	m.c3c = toolchain::version() ?? { };
+	if (opts.mise && !m.c3c.len)
+	{
+		c3c_missing(app);
+		return 1;
+	}
 	String readme = string::tformat(
 		"# %s\n\nA c3ro workspace. Members are listed in `c3ro.json`; create one with `c3ro new libs/<name> --kind source-lib` or `c3ro new apps/<name>`, and build them all with `c3ro build` here.\n",
 		name
 	);
-	foreach (f : (String[2][]) { { "c3ro.json", m.tformat() }, { ".gitignore", "/.c3ro/\n/dist/\n" }, { "README.md", readme } })
+	List{String[2]} files;
+	files.tinit();
+	files.push_all((String[2][]) { { "c3ro.json", m.tformat() }, { ".gitignore", "/.c3ro/\n/dist/\n" }, { "README.md", readme } });
+	if (opts.mise) files.push({ "mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", m.c3c) });
+	foreach (f : files)
 	{
 		String target = string::tformat("%s/%s", dir, f[0]);
 		if (catch err = write_file(target, f[1]))
@@ -159,6 +170,8 @@ fn int cmd_init(App* app, NewOptions opts)
 	String? cwd = current_dir(app);
 	if (catch cwd) return 1;
 	String name = path::tnew(cwd).basename() ?? "";
+	// a workspace is no module, so its directory may have any name
+	if (opts.kind == "workspace") return cmd_workspace_init(app);
 	if (!valid_name(name))
 	{
 		app.ui.error(string::tformat("the directory name '%s' is not a valid C3 module name", name));
@@ -166,7 +179,6 @@ fn int cmd_init(App* app, NewOptions opts)
 		return 1;
 	}
 	if (!check_new_args(app, name, opts)) return 1;
-	if (opts.kind == "workspace") return cmd_workspace_init(app);
 	if (file::exists("project.json"))
 	{
 		app.ui.error("project.json already exists here");
@@ -177,7 +189,7 @@ fn int cmd_init(App* app, NewOptions opts)
 
 fn bool check_new_args(App* app, String name, NewOptions opts) @local
 {
-	if (!valid_name(name))
+	if (opts.kind != "workspace" && !valid_name(name))
 	{
 		app.ui.error(string::tformat("'%s' is not a valid C3 module name", name));
 		app.ui.hint("use lower case letters, digits and '_', starting with a letter (at most 31)");
