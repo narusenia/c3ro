@@ -123,3 +123,30 @@ Several members are built and tested in parallel, up to `-j <n>` at once (defaul
 ### Dependencies
 
 - REQ-WS-001, REQ-CLI-001
+
+## REQ-WS-005: Output at the workspace root
+
+| Item | Value |
+|------|-------|
+| ID | REQ-WS-005 |
+| Priority | Could |
+| Status | Draft |
+
+### Description
+
+`"output"` in the root's `"workspace"` (`{ "members": [...], "output": "build" }`) puts the output of every member in `<root>/<output>/<member name>/` instead of the member's own `output` of `project.json` (ADR-0016). Without it, nothing changes.
+
+- c3ro passes `--build-dir` and `--output-dir` to c3c for each member, and for a member built as a path dependency of another member; `project.json` is not changed. A cross build goes to `<root>/<output>/<member>/<os-arch>/`
+- The root package, when the root is one, keeps its own `output`
+- `"output"` is a relative directory inside the root without `.` or `..` parts
+- `run` finds the program there, `clean` removes `<root>/<output>/<member>/`, and messages show paths from the root
+
+### Acceptance criteria
+
+- [x] With `"output": "out"`, `build` puts a library's `.c3l` and a program in `out/<member>/`, and no member gets its own build directory
+- [x] `run` inside a member, `test` and `clean` work with it, and c3ro keeps `"output"` when it rewrites `c3ro.json`
+- [x] An absolute path or one with `..` is rejected
+
+### Dependencies
+
+- REQ-WS-001, REQ-WS-003
