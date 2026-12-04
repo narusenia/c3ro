@@ -17,6 +17,7 @@ struct Project
 	String cross_cc;          // the C compiler for `cross` (a wrapper script), or empty
 	bool virtual;             // REQ-WS-001: a workspace root without project.json
 	String rel;               // in a workspace: the directory relative to the root, for messages; borrowed
+	List{String} sources;     // patterns of "sources" and "test-sources", for `fmt` (REQ-CLI-006)
 }
 
 <* Walk up from the absolute directory `start` to the first one with a project.json. Heap result. *>
@@ -37,6 +38,7 @@ fn Project? load(String root)
 	Project p = { .root = root.copy(mem), .output = "out", .opt = "O0" };
 	p.executables.init(mem);
 	p.targets.init(mem);
+	p.sources.init(mem);
 	@pool()
 	{
 		String fetch_url;
@@ -49,6 +51,13 @@ fn Project? load(String root)
 			if (try out = o.get_string("output")) p.output = out;
 			if (try opt = o.get_string("opt")) p.opt = opt;
 			fetch_url = o.get_string("fetch-url") ?? "";
+			foreach (String key : { "sources", "test-sources" })
+			{
+				Object*? list = o.get(key);
+				if (catch list) continue;
+				if (!list.is_array()) continue;
+				for (sz i = 0; i < list.get_len(); i++) if (try pat = list.get_string_at(i)) p.sources.push(pat.copy(mem));
+			}
 			if (try targets = o.get("targets"))
 			{
 				targets.@each_entry(; String name, Object* t)
@@ -96,8 +105,10 @@ fn void Project.free(&self)
 	self.opt.free(mem);
 	foreach (s : self.executables) s.free(mem);
 	foreach (s : self.targets) s.free(mem);
+	foreach (s : self.sources) s.free(mem);
 	self.executables.free();
 	self.targets.free();
+	self.sources.free();
 	if (self.c3c_version.len) self.c3c_version.free(mem);
 	if (self.fetch_url.len) self.fetch_url.free(mem);
 }

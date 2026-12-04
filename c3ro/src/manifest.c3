@@ -30,6 +30,14 @@ struct Dep
 	String build;     // recipe path (M4); kept and written back
 }
 
+<* A c3fmt setting from "fmt" (REQ-CLI-006). *>
+struct FmtOption
+{
+	String key;
+	String value; // as c3fmt's config file takes it: `ALLMAN`, `100`, `true`
+	bool text;    // a JSON string, written back quoted
+}
+
 struct Manifest
 {
 	String c3c;
@@ -37,6 +45,7 @@ struct Manifest
 	List{Dep} deps;
 	List{Dep} overrides; // REQ-DEP-007: replace every request of the name in the tree; read from the root only
 	List{String[2]} cc;  // REQ-CLI-005: { target, C compiler command } for cross builds; heap
+	List{FmtOption} fmt; // REQ-CLI-006: c3fmt settings, sorted by key; read from the root only; heap
 	bool workspace;      // REQ-WS-001: this c3ro.json is a workspace root
 	List{String} members; // paths and globs of the members; heap
 	String error;     // why parsing failed (heap), for the message
@@ -81,6 +90,12 @@ fn void Manifest.free(&self)
 		c[1].free(mem);
 	}
 	self.cc.free();
+	foreach (f : self.fmt)
+	{
+		f.key.free(mem);
+		f.value.free(mem);
+	}
+	self.fmt.free();
 	foreach (s : self.members) s.free(mem);
 	self.members.free();
 	self.c3c.free(mem);
@@ -114,6 +129,7 @@ fn void? Manifest.load(&self, String root)
 	self.deps.init(mem);
 	self.overrides.init(mem);
 	self.cc.init(mem);
+	self.fmt.init(mem);
 	self.members.init(mem);
 	String p = root.tconcat("/c3ro.json");
 	if (!file::is_file(p)) return;
@@ -125,6 +141,7 @@ fn void? Manifest.parse(&self, String text)
 	if (!self.deps.allocator) self.deps.init(mem);
 	if (!self.overrides.allocator) self.overrides.init(mem);
 	if (!self.cc.allocator) self.cc.init(mem);
+	if (!self.fmt.allocator) self.fmt.init(mem);
 	if (!self.members.allocator) self.members.init(mem);
 	@pool()
 	{
@@ -161,6 +178,24 @@ fn void? Manifest.parse(&self, String text)
 						else
 						{
 							self.cc.push({ target.copy(mem), command.s.copy(mem) });
+						}
+					};
+				case "fmt":
+					if (!value.is_map())
+					{
+						bad = "\"fmt\" must be an object of c3fmt settings";
+						break;
+					}
+					value.@each_entry(; String k, Object* v)
+					{
+						String? setting = tfmt_value(v);
+						if (catch setting)
+						{
+							bad = string::tformat("\"fmt\" setting \"%s\" must be a string, an integer or a boolean", k);
+						}
+						else
+						{
+							self.fmt.push({ k.copy(mem), setting.copy(mem), v.is_string() });
 						}
 					};
 				case "workspace":
@@ -201,6 +236,17 @@ fn void? Manifest.parse(&self, String text)
 	};
 	quicksort(self.deps.array_view(), fn int(Dep a, Dep b) => a.name.compare_to(b.name));
 	quicksort(self.overrides.array_view(), fn int(Dep a, Dep b) => a.name.compare_to(b.name));
+	quicksort(self.fmt.array_view(), fn int(FmtOption a, FmtOption b) => a.key.compare_to(b.key));
+}
+
+<* A "fmt" value as c3fmt's config file takes it. Temp memory. *>
+fn String? tfmt_value(Object* v) @local
+{
+	if (v.is_string()) return v.s;
+	if (v.is_bool()) return v.b ? "true" : "false";
+	if (v.is_int()) return string::tformat("%d", (long)v.i);
+	if (v.is_float() && v.f == (double)(long)v.f) return string::tformat("%d", (long)v.f);
+	return NOT_FOUND~;
 }
 
 <* Parse the entries of `root.<key>` into `into`. Returns why one failed, or "". *>
@@ -304,6 +350,12 @@ fn String Manifest.tformat(&self)
 	{
 		out.append("  \"cc\": {");
 		foreach (i, c : self.cc) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(c[0]), jsonw::tquote(c[1]));
+		out.append(" },\n");
+	}
+	if (self.fmt.len())
+	{
+		out.append("  \"fmt\": {");
+		foreach (i, f : self.fmt) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(f.key), f.text ? jsonw::tquote(f.value) : f.value);
 		out.append(" },\n");
 	}
 	if (self.workspace) out.appendf("  \"workspace\": { \"members\": %s },\n", jsonw::tarray(self.members.array_view()));

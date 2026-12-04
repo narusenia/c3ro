@@ -11,6 +11,7 @@ const String HELP = `
     run [target]      Build and run an executable target (program args after --)
     test              Build and run the tests
     clean             Remove build output (--deps: also .c3ro/)
+    fmt               Format the sources with c3fmt (--check: only report unformatted files)
     add <spec>        Add a dependency: ./path, github:user/repo[@tag|#rev], a git URL, or ns/name@version
     remove <name>     Remove a dependency
     fetch             Get every dependency as c3ro.lock says (creates it when missing)
@@ -51,6 +52,7 @@ fn int main(String[] args)
 	NewOptions new_opts = { .kind = "exe", .git = true };
 	AddOptions add_opts;
 	bool clean_deps;
+	bool fmt_check;
 	List{String} words;
 	words.tinit();
 	String[] rest;
@@ -102,6 +104,8 @@ fn int main(String[] args)
 				new_opts.mise = true;
 			case "--deps":
 				clean_deps = true;
+			case "--check":
+				fmt_check = true;
 			case "--name":
 			case "--tag":
 			case "--rev":
@@ -182,6 +186,7 @@ fn int main(String[] args)
 		case "run": return cmd_run(&app, arg, rest);
 		case "test": return cmd_test(&app, words.array_view()[1..]);
 		case "clean": return cmd_clean(&app, clean_deps);
+		case "fmt": return cmd_fmt(&app, fmt_check);
 		case "add":
 			if (!arg.len)
 			{
