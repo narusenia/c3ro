@@ -293,7 +293,8 @@ fn int build_done(App* app, Project* p, String target, int code, double secs, bo
 	app.ui.ready(secs);
 	if (show_output)
 	{
-		String exe = target.len ? target : (p.executables.len() == 1 ? p.executables[0] : "");
+		// a named library target has no program to show
+		String exe = target.len ? (p.executables.contains(target) ? target : "") : (p.executables.len() == 1 ? p.executables[0] : "");
 		app.ui.output("output", p.tshown(exe.len ? p.tbinary(exe) : p.output));
 	}
 	return 0;
