@@ -130,12 +130,13 @@ c3ro does not re-implement the registry protocol; it only runs `c3c fetch` with 
 
 A flat list, one entry per library (ADR-0004): name, source kind and location, the request (`tag:v1`, `branch:main`, ...), the resolved `commit` (git) or `sha256` (registry), and `requested-by` (`(root)` for `c3ro.json`, else the names of the dependencies that asked, sorted). The c3c version used is recorded at the top. JSON, sorted by name, so diffs stay small. `recipe`: the sha256 of the Lua recipe that built the library, when one did (REQ-LUA-004). For git the commit is the integrity anchor, so the produced `.c3l` is not hashed.
 
-`build`, `run`, `test` and `fetch` use the lock file as is. Only `add`, `remove` and `update` change it. A lock file that does not match `c3ro.json` is updated by `fetch` and reported.
+A lock file that matches `c3ro.json` is used as is by `build`, `run`, `test`, `package` and `fetch`; `update` resolves again. One that does not match (or a recipe that changed) is brought up to date by `fetch`, and by `build`, `run`, `test` and `package`, which report `Updated c3ro.lock` (ADR-0018). These four do not rewrite the lock file for another c3c version alone. With `--locked` they fail instead.
 
 ### Acceptance criteria
 
 - [ ] Two machines with the same lock file and c3c version produce the same `.c3ro/deps/`
-- [x] `c3ro build` never changes the lock file
+- [x] `c3ro build` does not change a lock file that matches, even with another c3c version
+- [x] `c3ro build` updates a lock file that does not match and reports it; `c3ro build --locked` fails instead
 
 ### Dependencies
 
