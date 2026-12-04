@@ -7,7 +7,8 @@ excuse DEP_FAILED;
 
 enum SyncMode
 {
-	FROZEN, // build, run, test: use the lock file as is
+	FROZEN, // build, run, test, package with --locked: use the lock file as is
+	AUTO, // build, run, test, package: like SYNC, but write the lock file only when its entries change
 	SYNC, // fetch, add, remove: keep locked entries, resolve the rest, write the lock file
 	UPDATE, // update: resolve again
 }
@@ -292,13 +293,15 @@ fn String? recipe_lib(
 	if (catch err = file)
 	{
 		if (err != NOT_FOUND) return fail_dep(recipe::last_error)~;
-		if (mode == FROZEN && locked && locked.recipe.len) return fail_dep("its recipe is gone since c3ro.lock was written; run `c3ro fetch`")~;
+		if (mode == FROZEN && locked && locked.recipe.len) return fail_dep(
+			"its recipe is gone since c3ro.lock was written; run `c3ro fetch`, or build without --locked"
+		)~;
 		return NOT_FOUND~;
 	}
 	String shown = tshown(p, file);
 	*sha = recipe::tsha256(file) ?? fail_dep(string::tformat("cannot read %s", shown))~!;
 	if (mode == FROZEN && locked && locked.recipe != *sha) return fail_dep(
-		string::tformat("%s changed since c3ro.lock was written; run `c3ro fetch`", shown)
+		string::tformat("%s changed since c3ro.lock was written; run `c3ro fetch`, or build without --locked", shown)
 	)~;
 	String built;
 	if (d.source == GIT)
@@ -355,7 +358,7 @@ fn String? materialize(
 	String provides;
 	String lib;
 	Entry*? locked = l.find(d);
-	if (mode == FROZEN && d.source != PATH && !@ok(locked)) return fail_dep("not in c3ro.lock; run `c3ro fetch`")~;
+	if (mode == FROZEN && d.source != PATH && !@ok(locked)) return fail_dep("not in c3ro.lock; run `c3ro fetch`, or build without --locked")~;
 	bool refresh = mode == UPDATE && (only.len == 0 || only == d.name);
 	switch (d.source)
 	{
@@ -863,7 +866,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	String deps_dir = string::tformat("%s/%s", p.root, DEPS_DIR);
 	sz direct;
 	foreach (pkg : pkgs) direct += pkg.m.deps.len();
-	if (mode == FROZEN && direct == 0 && !file::is_dir(deps_dir)) return true;
+	if ((mode == FROZEN || mode == AUTO) && direct == 0 && !file::is_dir(deps_dir)) return true;
 	if (mode == FROZEN)
 	{
 		foreach (pkg : pkgs)
@@ -884,7 +887,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 			}
 			if (ok) continue;
 			app.ui.error("c3ro.lock does not match c3ro.json");
-			app.ui.hint("run `c3ro fetch`");
+			app.ui.hint("run `c3ro fetch`, or build without --locked");
 			return false;
 		}
 	}
@@ -930,9 +933,10 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	prune_links(deps_dir, names.array_view());
 	if (mode != FROZEN)
 	{
-		l.c3c = (toolchain::version() ?? "").copy(mem);
 		String lock_path = p.root.tconcat("/c3ro.lock");
 		String old = (String)(file::load_temp(lock_path) ?? "");
+		// AUTO: another c3c version alone does not rewrite the lock file
+		if (mode != AUTO || old != l.tformat()) l.c3c = (toolchain::version() ?? "").copy(mem);
 		if (old != l.tformat())
 		{
 			if (catch l.save(p.root))
@@ -940,6 +944,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 				app.ui.error("cannot write c3ro.lock");
 				return false;
 			}
+			if (mode == AUTO) app.ui.step("Updated", "c3ro.lock", "(it did not match c3ro.json)");
 		}
 	}
 	foreach (pkg : pkgs)

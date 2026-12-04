@@ -26,6 +26,7 @@ const String HELP = `
     -q, --quiet       Only print errors and warnings
     -v, --verbose     Also print every command and c3c's raw output
     --strict          Fail when c3c differs from c3ro.json
+    --locked          build, run, test, package: fail when c3ro.lock does not match instead of updating it
     -p <member>       In a workspace: work on this member
     --workspace       In a workspace: work on every member
     -j <n>            In a workspace: build or test n members at once (default: CPUs, at most 8)
@@ -76,6 +77,8 @@ fn int main(String[] args)
 				app.ui.verbosity = VERBOSE;
 			case "--strict":
 				app.strict = true;
+			case "--locked":
+				app.locked = true;
 			case "--workspace":
 				app.all = true;
 			case "--keep-going":
@@ -187,6 +190,11 @@ fn int main(String[] args)
 	{
 		app.ui.error(string::tformat("--target works with build only, not %s", cmd));
 		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
+		return 2;
+	}
+	if (app.locked && cmd != "build" && cmd != "run" && cmd != "test" && cmd != "package")
+	{
+		app.ui.error(string::tformat("--locked works with build, run, test and package only, not %s", cmd));
 		return 2;
 	}
 	if (app.opt.len && cmd != "build" && cmd != "run" && cmd != "test")

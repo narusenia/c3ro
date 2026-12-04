@@ -62,11 +62,18 @@ rm -rf .c3ro
 [ "$("$c3ro" -q run)" = "1 8 11" ] || fail "restore from cache without the remote"
 mv "$work/strutil.off" "$work/strutil"
 
-# a changed request needs fetch; update moves a branch
+# a changed request: build --locked fails, a plain build updates the lock; update moves a branch
 sed -i.bak 's/"tag": "v1"/"branch": "main"/' c3ro.json
-if "$c3ro" -q build 2>/dev/null; then fail "build with a stale lock should fail"; fi
+out=$("$c3ro" build --locked 2>&1) && fail "build --locked with a stale lock passed"
+echo "$out" | grep -q 'c3ro.lock does not match c3ro.json' || fail "stale lock message: $out"
+out=$("$c3ro" build 2>&1) || fail "build with a stale lock: $out"
+echo "$out" | grep -q 'Updated .*c3ro.lock' || fail "lock update not reported: $out"
+grep -q '"branch:main"' c3ro.lock || fail "lock not updated: $(cat c3ro.lock)"
+[ "$("$c3ro" -q run --locked)" = "2 8 11" ] || fail "branch main"
+sed -i.bak 's/"c3c": "[^"]*"/"c3c": "0.0.1"/' c3ro.lock
+"$c3ro" -q build || fail "build with another c3c in the lock"
+grep -q '"c3c": "0.0.1"' c3ro.lock || fail "build rewrote the lock for the c3c version alone"
 "$c3ro" -q fetch || fail "fetch"
-[ "$("$c3ro" -q run)" = "2 8 11" ] || fail "branch main"
 
 # failures leave files unchanged
 before=$(sum c3ro.json c3ro.lock project.json)

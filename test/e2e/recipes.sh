@@ -70,11 +70,11 @@ rm -rf .c3ro
 "$c3ro" -q build || fail "build from the cache"
 [ "$(runs)" = 1 ] || fail "build ran the recipe again"
 
-# an edited recipe needs fetch, which runs it again
+# an edited recipe: build --locked fails, a plain build runs it again
 echo "-- edited" >> recipes/cmath.lua
-if "$c3ro" -q build 2>/dev/null; then fail "build with an edited recipe should fail"; fi
+if "$c3ro" -q build --locked 2>/dev/null; then fail "build --locked with an edited recipe should fail"; fi
 old=$(grep -o '"recipe": "[0-9a-f]*"' c3ro.lock)
-"$c3ro" -q fetch || fail "fetch after editing the recipe"
+"$c3ro" -q build || fail "build after editing the recipe"
 [ "$(runs)" = 2 ] || fail "edited recipe did not run again"
 [ "$(grep -o '"recipe": "[0-9a-f]*"' c3ro.lock)" != "$old" ] || fail "lock kept the old recipe sha256"
 [ "$("$c3ro" -q run)" = "15 2" ] || fail "run after the recipe ran again"

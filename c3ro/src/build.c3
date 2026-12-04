@@ -8,6 +8,7 @@ struct App
 	Ui ui;
 	bool strict;
 	String target; // `--target`: a cross build; empty for the host
+	bool locked; // `--locked`: build, run, test and package use c3ro.lock as is
 	String opt; // `-O<level>`: overrides "opt" of every project.json; empty to keep them
 	String member; // `-p`: one workspace member (REQ-WS-003)
 	bool all; // `--workspace`: every member
@@ -228,7 +229,7 @@ fn int cmd_build(App* app, String target)
 			s.projects[i].cross_cc = s.root().cross_cc.copy(mem);
 		}
 	}
-	if (!s.sync(app, FROZEN)) return 1;
+	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	return run_members(app, &s, BUILD, target, { });
 }
 
@@ -355,7 +356,7 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	}
 	Project* p = &s.projects[which];
 	if (!check_c3c(app, s.root())) return 1;
-	if (!s.sync(app, FROZEN)) return 1;
+	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	int code = build_target(app, p, exe, false);
 	s.unlock();
 	if (code != 0) return code;
@@ -384,7 +385,7 @@ fn int cmd_test(App* app, String[] extra)
 	app.ui.header("test", s.tdetail(app));
 	s.print_warnings(app);
 	if (!check_c3c(app, s.root())) return 1;
-	if (!s.sync(app, FROZEN)) return 1;
+	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	// c3c tests an executable or test target; a member of source libraries only has nothing to run
 	List{sz} keep;
 	keep.tinit();

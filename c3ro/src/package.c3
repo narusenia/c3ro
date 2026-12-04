@@ -30,7 +30,7 @@ fn int cmd_package(App* app)
 		return 1;
 	}
 	if (!check_c3c(app, s.root())) return 1;
-	if (!s.sync(app, FROZEN)) return 1;
+	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 
 	Clock c = clock::now();
 	String dist = string::tformat("%s/%s", s.root().root, DIST_DIR);
