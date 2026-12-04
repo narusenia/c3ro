@@ -30,6 +30,7 @@ c3ro's own settings live in `c3ro.json` next to `project.json` (ADR-0002). `proj
 - `fetch-url`: optional registry for registry dependencies (REQ-DEP-004)
 - `dependencies.<name>`: exactly one of `registry`, `git`, `path`; `git` takes exactly one of `tag`, `rev`, `branch`; `build` is an optional recipe path (REQ-LUA-002); `registry` must name a version (`ns/name@version`, ADR-0004)
 - `overrides`: same shape as `dependencies`; replaces any dependency of that name anywhere in the tree (REQ-DEP-007)
+- `fmt`: settings for c3fmt, used by `c3ro fmt` (REQ-CLI-006)
 - The key is the library name c3c sees (`provides` of the `.c3l`)
 
 Parsed with the C3 standard library JSON parser. Unknown keys are an error naming the key and the entry (the parser gives no file positions). When c3ro writes the file (`add`, `remove`), dependencies and overrides are sorted by name and each entry is on one line.

@@ -25,6 +25,7 @@ Each stage leaves c3ro usable.
 - M6 done on 2026-12-04, released as v0.2.0: workspaces with one lock at the root, commands by place with `-p` and `--workspace`, `new` and `workspace init` / `add` for members. Afterwards: parallel member builds by dependency level (`-j`), `--keep-going`, diagnostics paths from the workspace root, and a workspace cross build in CI on macOS and Linux.
 - After M6 (2026-12-04): the repository became a c3ro workspace with the members `c3ro/` and `cubiq/`, built by c3ro itself (ADR-0013).
 - M7 done on 2026-12-04, released as v0.3.0: Windows x64. CI runs the unit and end-to-end tests in Git Bash (without the pseudo-terminal tests), the raylib example builds on Windows, and the release workflow builds and checks a Windows zip. The prompts in a Windows console were checked by hand on a real machine (console input is read with `ReadFile`, since the C runtime's text mode held Enter back). Not covered by CI: the prompts in a Windows console, cross builds from Windows, and `.c3ro/deps` without developer mode on a real machine (CI runners may allow symlinks).
+- After M7 (2026-12-04): `c3ro fmt` with c3fmt (REQ-CLI-006, ADR-0015); c3ro and cubiq are formatted with it and CI checks them (`mise run check:fmt`).
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.

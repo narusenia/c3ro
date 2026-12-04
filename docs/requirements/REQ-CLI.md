@@ -158,3 +158,33 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 ### Dependencies
 
 - REQ-CLI-002, REQ-LUA-003
+
+## REQ-CLI-006: `c3ro fmt`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-CLI-006 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+`c3ro fmt` formats the C3 sources of the project with c3fmt; `c3ro fmt --check` changes nothing and fails when a file is not formatted, showing c3fmt's diff (ADR-0015).
+
+- c3fmt is `$C3FMT`, else `c3fmt` from `PATH` (c3c's release archives ship it). When it cannot run, the error says where to get it
+- The files: those of `"sources"` and `"test-sources"` in `project.json` that end in `.c3` or `.c3i`
+- Settings: `"fmt"` in `c3ro.json`, an object of c3fmt's settings (`{ "max_line_length": 100, "brace_style": "K&R" }`) with strings, integers and booleans. c3ro adds `newline_at_eof: true` unless it is set. `.c3fmt` files are not read; c3ro warns about one at the root
+- In a workspace, packages are chosen as for `build` (`-p`, `--workspace`, the member you are in), and `"fmt"` is read from the root only; a member's `"fmt"` is ignored with a warning
+- `fmt` lists the files it changed and how many of all; `--check` says how many files are not formatted
+
+### Acceptance criteria
+
+- [x] `fmt` formats only the source files of `project.json`, and lists them
+- [x] `fmt --check` fails on an unformatted file and passes after `fmt`
+- [x] `"fmt"` settings are used, kept when c3ro rewrites `c3ro.json`, and rejected when not a string, integer or boolean
+- [x] In a workspace, `-p` formats one member and a member's `"fmt"` is warned about
+- [x] c3ro's own sources pass `c3ro fmt --check` in CI
+
+### Dependencies
+
+- REQ-CLI-002, REQ-DEP-001, REQ-WS-003

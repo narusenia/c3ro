@@ -6,6 +6,7 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 - Dependencies from the c3c registry, git and local paths, pinned in `c3ro.lock`
 - Lua recipes for libraries that need a special build
 - Cross builds: `c3ro build --target linux-x64`
+- Formatting with c3fmt: `c3ro fmt`
 - Workspaces: several packages in one repository with one `c3ro.lock`, built in parallel
 - Ships **cubiq**, a terminal styling library for C3
 
@@ -22,6 +23,16 @@ Compile errors come with the source line:
 Two different requests for one library fail with the dependency tree:
 
 <img src="docs/images/conflict.png" alt="c3ro add failing with a conflict tree for leaf" width="600">
+
+## Formatting
+
+`c3ro fmt` formats the project's sources with [c3fmt](https://github.com/lmichaudel/c3fmt), which comes with c3c's release archives; `c3ro fmt --check` only reports. Settings go in `c3ro.json`:
+
+```json
+{ "fmt": { "max_line_length": 100, "brace_style": "K&R" } }
+```
+
+See [REQ-CLI-006](docs/requirements/REQ-CLI.md).
 
 ## Workspaces
 

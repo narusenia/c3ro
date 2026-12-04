@@ -14,7 +14,7 @@ c3ro is a project and package manager for C3, written in C3 (c3c 0.8.x). It ship
 ## Rules
 
 - **Tools and tasks** are managed with mise (`mise.toml`). Run `mise install` once, then `mise run <task>`; add new tools and repeatable commands there, not in ad hoc scripts. `c3c` is pinned there (`github:c3lang/c3c`).
-- **C3 code**: read the `c3` skill before writing C3. Do not guess syntax or APIs from C or other languages; check the skill references or `lib/std` of the installed c3c. Verify with `c3c` after writing.
+- **C3 code**: read the `c3` skill before writing C3. Do not guess syntax or APIs from C or other languages; check the skill references or `lib/std` of the installed c3c. Verify with `c3c` after writing, and format with `c3ro/build/c3ro fmt` (CI runs `mise run check:fmt`).
 - **cubiq boundary**: code under `cubiq/` must not import anything from `c3ro/`; c3ro uses it as a path dependency, so it can move to its own repository later.
 - **Building c3ro**: `mise run build` builds `c3ro/build/c3ro` with c3ro itself (bootstrapping with c3c on a fresh checkout); keep `c3ro.json`, `c3ro.lock` and the members' `project.json` as c3ro writes them.
 - **Edit `.agents/`**, not `.claude/`: `.claude/` only holds symlinks.
