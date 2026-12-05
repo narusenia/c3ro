@@ -40,7 +40,7 @@ Your own recipes (1 and 2) always run. A recipe from another package runs only w
 | `policy` | Recipes of dependencies |
 |----------|-------------------------|
 | `ask` (default) | Run when their sha256 is in `trusted`. Otherwise c3ro asks in a terminal and, on yes, adds the entry; without a terminal (CI) it fails and prints the entry to add |
-| `allow` | Always run (c3ro before v0.6) |
+| `allow` | Always run (as c3ro up to v0.5 did) |
 | `deny` | Never run; such a dependency fails |
 
 A changed recipe has a new sha256 and is asked about again. A library a recipe built earlier is used from the cache without asking.

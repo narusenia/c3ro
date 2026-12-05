@@ -141,7 +141,7 @@ A recipe that comes from another package (as in REQ-LUA-004) runs only when the 
 "recipes": { "policy": "ask", "trusted": { "sdl3": "<sha256 of the recipe>" } }
 ```
 
-- `"policy"`: `ask` (the default), `allow` (run every recipe, as before v0.6) or `deny` (run none; such a dependency fails)
+- `"policy"`: `ask` (the default), `allow` (run every recipe, as c3ro up to v0.5 did) or `deny` (run none; such a dependency fails)
 - With `ask`, a recipe whose sha256 is listed for its dependency in `"trusted"` runs. Any other stops resolution. In a terminal, c3ro asks `Run <recipe> for <dependency>? It is not sandboxed`; yes adds it to `"trusted"` in the root's `c3ro.json` and resolves again, no stops. Without a terminal (CI) it fails, and the hint gives the `"trusted"` entry to add. A changed recipe has another sha256 and is asked about again
 - Only running is checked: a library a recipe built before (in the cache) is used without asking
 - `add` that fails after a trusted recipe leaves its dependency out of `c3ro.json`; the trust stays
