@@ -48,6 +48,7 @@ Not planned:
 | REQ-CLI-007 | `c3ro package` | Should | Draft |
 | REQ-CLI-008 | `c3ro check` | Could | Draft |
 | REQ-CLI-009 | Shell completions | Could | Draft |
+| REQ-CLI-010 | Tasks (`c3ro x`) | Could | Draft |
 | REQ-DEP-001 | `c3ro.json` manifest | Must | Draft |
 | REQ-DEP-002 | Path dependencies | Must | Draft |
 | REQ-DEP-003 | Git dependencies | Must | Draft |

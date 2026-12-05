@@ -33,6 +33,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`cache [list\|clean\|prune]`](#cache) | Show or empty the shared cache |
 | [`search [query]`](#search-and-info) | List registry libraries |
 | [`info <ns/name>`](#search-and-info) | Show a registry library's versions and checksums |
+| [`x [task] [-- args]`](#x) | Run a task of `c3ro.json`'s `"tasks"`, or list them |
 | [`completions <shell>`](#completions) | Print a completion script for bash, zsh, fish or PowerShell |
 | [`workspace init`](#workspace-init) | Make the current directory a workspace root |
 | [`workspace add <dir>`](#workspace-add) | Add a package to the workspace's members |
@@ -236,6 +237,14 @@ c3ro info <ns/name>
 ```
 
 Browse the registry of `"fetch-url"` (c3c's default without one). `query` is part of `ns/name`, or `tag:<tag>`. `info` lists the versions and checksums and shows the `c3ro add` line for the latest version.
+
+## x
+
+```text
+c3ro x [task] [-- args]
+```
+
+Runs a task of `"tasks"` in `c3ro.json` ([configuration.md](configuration.md#tasks)) in the directory of that file, with `args` added; without a task, lists them. In a workspace it looks in the member you are in (or `-p`), then at the root. c3ro lets go of the project lock first, so a task may run c3ro itself. The exit code is the task's.
 
 ## completions
 

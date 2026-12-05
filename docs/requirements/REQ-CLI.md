@@ -266,3 +266,32 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 ### Dependencies
 
 - None
+
+## REQ-CLI-010: Tasks (`c3ro x`)
+
+| Item | Value |
+|------|-------|
+| ID | REQ-CLI-010 |
+| Priority | Could |
+| Status | Draft |
+
+### Description
+
+`"tasks"` in `c3ro.json` names commands; `c3ro x <task> [-- args]` runs one in the directory of that `c3ro.json`, with the arguments after `--` (or after the task's name) added.
+
+- A list of words (`[ "c3c", "compile-run", "tools/gen.c3" ]`) runs without a shell, the same on every OS
+- A string runs through the shell (`sh -c` on macOS and Linux, `cmd /c` on Windows); the arguments are quoted for it
+- `"lua:<file>"` runs a Lua script with the recipe API (REQ-LUA-003: `c3ro.run`, `c3ro.fs`, `c3ro.env`, `c3ro.target`, `c3ro.cc`) and `c3ro.args`; the commands' output is shown as it comes, and `c3ro.out_dir` is `.c3ro/task`
+- In a workspace, the task is looked up in the member the command runs in (or `-p`), then in the root
+- c3ro gives up the project lock before it runs the task, so a task may run c3ro. The exit code is the task's; a failing Lua task exits 1
+- `c3ro x` alone lists the tasks; an unknown task fails and lists them
+
+### Acceptance criteria
+
+- [x] A command list, a shell string with arguments and a Lua task with `c3ro.args` run
+- [x] A failing Lua task fails with its error; a task that runs `c3ro build` works from a subdirectory
+- [x] `add` keeps `"tasks"` when it rewrites `c3ro.json`
+
+### Dependencies
+
+- REQ-LUA-003

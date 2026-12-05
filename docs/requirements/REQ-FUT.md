@@ -46,7 +46,6 @@ ccu-lsp already sees dependencies through `project.json` (REQ-DEP-006). Further 
 ### Description
 
 - `c3ro publish` to the c3c library registry
-- A task runner (`c3ro x <task>`)
 - `--json` machine-readable output
 - External templates (`c3ro new --template github:user/tpl`)
 - A shared recipe repository (like vcpkg ports)
@@ -69,19 +68,12 @@ ccu-lsp already sees dependencies through `project.json` (REQ-DEP-006). Further 
 
 ### Description
 
-Features a review of v0.5.1 found missing (semver ranges are REQ-FUT-001):
+Features a review of v0.5.1 found missing (semver ranges are REQ-FUT-001). Built since: `--offline`, `tree`/`why`/`outdated`, `cache`, dependencies per platform, hand-written `project.json` dependencies, `--exclude`, recipe trust, `check`, completions and tasks (after v0.5.1). Still open:
 
-- `--offline`: resolve and build from the cache and `.c3ro/deps/` only, and fail instead of fetching
-- `c3ro tree`, `c3ro why <name>` and `c3ro outdated`: show the resolved tree, why a library is in it, and newer tags or registry versions
-- Cache management: `c3ro cache list|clean|prune` for checkouts, registry files and recipe builds
 - Development dependencies: libraries used only by `c3ro test`
 - Build profiles: named sets of options (`-O`, defines) in `c3ro.json`
-- Dependencies per OS or target
 - Git submodules in git dependencies
-- Keeping dependencies written by hand in `project.json` instead of replacing the list c3ro manages
-- `--exclude <member>` for workspace commands
-- A trust policy for recipes of dependencies (ask, allow or refuse before running another package's `"build"` or `recipes/`)
-- `c3ro check` (type check without building), `c3ro vendor` (copy dependencies into the project), and shell completions
+- `c3ro vendor`: copy dependencies into the project
 
 ### Dependencies
 

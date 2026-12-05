@@ -42,6 +42,7 @@ Every key is optional; a project without `c3ro.json` has no dependencies. An unk
 | `cc` | The C compiler command per cross target, `{ "<os-arch>": "<command>" }`, for `build --target` and recipes |
 | `fmt` | c3fmt settings for `c3ro fmt` ([below](#fmt)) |
 | `recipes` | Whether recipes of dependencies run: `{ "policy": "ask" \| "allow" \| "deny", "trusted": { "<dependency>": "<sha256>" } }` ([recipes.md](recipes.md#trusting-recipes-of-dependencies)). Root only |
+| `tasks` | Commands for `c3ro x` ([below](#tasks)) |
 | `workspace` | Makes the directory a workspace root ([below](#workspace)) |
 
 ### dependencies
@@ -61,6 +62,22 @@ The key is the library's name as c3c sees it (`provides` of the `.c3l`). Each en
 Versions are exact: there are no ranges. A dependency's own `c3ro.json` brings its dependencies; when two requests for one name differ, c3ro shows the tree with the conflicting requests, and an entry in `overrides` settles it.
 
 A git or path dependency may be a workspace with several libraries: the member is found by the dependency's name (see `add --name` in [cli.md](cli.md#add)).
+
+### tasks
+
+```json
+"tasks": {
+  "gen": [ "c3c", "compile-run", "tools/gen.c3" ],
+  "serve": "python3 -m http.server -d build",
+  "assets": "lua:tools/assets.lua"
+}
+```
+
+| Value | Runs |
+|-------|------|
+| A list of words | That command, without a shell (the same on every OS) |
+| A string | A shell line: `sh -c` on macOS and Linux, `cmd /c` on Windows |
+| `"lua:<file>"` | A Lua script with the [recipe API](recipes.md#api) and `c3ro.args`; `c3ro.out_dir` is `.c3ro/task` |
 
 ### fmt
 
