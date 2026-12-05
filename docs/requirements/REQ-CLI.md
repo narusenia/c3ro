@@ -26,6 +26,8 @@ Library kinds get `src/<name>.c3` instead of `src/main.c3`. A `source-lib` proje
 
 The name must be a valid C3 module name (lower case letter, then `[a-z0-9_]`, at most 31 characters). `init` takes the name from the directory and keeps files that already exist.
 
+`init` where a `project.json` already is (a project made with `c3c init` or by hand) adds only `c3ro.json` and `/.c3ro/` in `.gitignore` (and `mise.toml` with `--mise`). `project.json`, its sources and the dependencies it lists stay as they are (REQ-DEP-006); the directory name need not be a module name. With `c3ro.json` already there, it fails.
+
 Options:
 
 - `--kind exe|static-lib|dynamic-lib|source-lib` (default `exe`)
