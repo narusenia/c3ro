@@ -205,7 +205,8 @@ fn int adopt_c3c_project(App* app, NewOptions opts) @local
 	String c3c_version = toolchain::version() ?? "";
 	defer if (c3c_version.len) c3c_version.free(mem);
 	if (!c3c_version.len) app.ui.warn("c3c not found; c3ro.json will not name a c3c version");
-	String c3ro_json = c3c_version.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version) : "{\n  \"dependencies\": {}\n}\n";
+	String c3ro_json = c3c_version.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version)
+		: "{\n  \"dependencies\": {}\n}\n";
 	if (catch err = write_file("c3ro.json", c3ro_json))
 	{
 		app.ui.error(string::tformat("cannot write c3ro.json (%s)", err));
