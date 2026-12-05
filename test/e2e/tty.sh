@@ -25,7 +25,7 @@ cat > app/recipes/slow.lua <<'EOF'
 c3ro.run("sh", { "-c", "for i in 1 2 3 4; do echo step $i; sleep 0.2; done" })
 return { provides = "slow", sources = { "c3/**" } }
 EOF
-printf '{\n  "dependencies": {\n    "slow": { "git": "file://%s/slow", "branch": "main" },\n    "owned": { "git": "file://%s/owned", "branch": "main" }\n  }\n}\n' "$work" "$work" > app/c3ro.json
+printf '{\n  "recipes": { "policy": "allow" },\n  "dependencies": {\n    "slow": { "git": "file://%s/slow", "branch": "main" },\n    "owned": { "git": "file://%s/owned", "branch": "main" }\n  }\n}\n' "$work" "$work" > app/c3ro.json
 
 # the final screen of a terminal that received the bytes in $1
 render() {
