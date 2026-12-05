@@ -8,6 +8,7 @@ const String HELP = `
     new [name]        Create a project in a new directory (asks when the name is left out)
     init              Create a project in the current directory
     build [target]    Build the project
+    check [target]    Check the sources as build would, without writing output
     run [target]      Build and run an executable target (program args after --)
     test              Build and run the tests (runner options after --, such as --test-show-output)
     clean             Remove build output (--deps: also .c3ro/)
@@ -22,9 +23,10 @@ const String HELP = `
     outdated          List dependencies with newer tags, versions or branch commits
     cache [list]      Show what the shared cache holds
     cache clean       Remove everything in the cache
-    cache prune       Remove cache entries no build used for 30 days (--days <n>)
+    cache prune       Remove cache entries no build used lately (see below)
     search [query]    List registry libraries (query: part of ns/name, or tag:<tag>)
     info <ns/name>    Show a registry library's versions and checksums
+    completions <shell>  Print a completion script for bash, zsh, fish or powershell
     workspace init    Make the current directory a workspace root
     workspace add <dir>  Add a package to the workspace's members
 
@@ -56,6 +58,9 @@ const String HELP = `
   package
     --bundle          Pack one library and every library it needs into dist/bundle/<name>.c3l
     --name <name>     With --bundle: name of the library (default: the source-lib target's)
+
+  cache prune
+    --days <n>        Remove entries no build used for n days (default 30)
 
   add
     --name <name>     Name in c3ro.json (default: the library's own name)
@@ -221,15 +226,16 @@ fn int main(String[] args)
 	}
 	String cmd = words[0];
 	String arg = words.len() > 1 ? words[1] : "";
-	if (app.target.len && cmd != "build")
+	if (app.target.len && cmd != "build" && cmd != "check")
 	{
 		app.ui.error(string::tformat("--target works with build only, not %s", cmd));
 		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
 		return 2;
 	}
-	if (app.locked && cmd != "build" && cmd != "run" && cmd != "test" && cmd != "package" && cmd != "tree" && cmd != "why" && cmd != "outdated")
+	if (app.locked && cmd != "build" && cmd != "check" && cmd != "run" && cmd != "test" && cmd != "package" && cmd != "tree" && cmd != "why"
+		&& cmd != "outdated")
 	{
-		app.ui.error(string::tformat("--locked works with build, run, test, package, tree, why and outdated only, not %s", cmd));
+		app.ui.error(string::tformat("--locked works with build, check, run, test, package, tree, why and outdated only, not %s", cmd));
 		return 2;
 	}
 	if (offline && (cmd == "search" || cmd == "info"))
@@ -237,7 +243,7 @@ fn int main(String[] args)
 		app.ui.error(string::tformat("%s asks the registry, so it does not work with --offline", cmd));
 		return 2;
 	}
-	if (app.opt.len && cmd != "build" && cmd != "run" && cmd != "test")
+	if (app.opt.len && cmd != "build" && cmd != "check" && cmd != "run" && cmd != "test")
 	{
 		app.ui.error(string::tformat("-%s works with build, run and test only, not %s", app.opt, cmd));
 		return 2;
@@ -256,6 +262,8 @@ fn int main(String[] args)
 			return cmd_new(&app, arg, new_opts);
 		case "init": return cmd_init(&app, new_opts);
 		case "build": return cmd_build(&app, arg);
+		case "check": return cmd_check(&app, arg);
+		case "completions": return cmd_completions(&app, arg);
 		case "run": return cmd_run(&app, arg, rest);
 		case "test":
 			// `-- args` go to c3c's test runner, such as --test-show-output

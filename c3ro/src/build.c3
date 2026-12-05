@@ -218,13 +218,20 @@ fn String tdisplay_name(Project* p, String target)
 	return path::tnew(p.root).basename() ?? p.root;
 }
 
-fn int cmd_build(App* app, String target)
+<* `check`: `build` without output (REQ-CLI-008). *>
+fn int cmd_check(App* app, String target)
+{
+	check_only = true;
+	return cmd_build(app, target, "check");
+}
+
+fn int cmd_build(App* app, String target, String name = "build")
 {
 	Scope s;
 	defer s.free();
 	if (!open_scope(app, &s)) return 1;
 	if (target.len && !s.only_with_target(app, target)) return 1;
-	app.ui.header("build", s.tdetail(app));
+	app.ui.header(name, s.tdetail(app));
 	s.print_warnings(app);
 	if (!check_c3c(app, s.root())) return 1;
 	if (app.target.len)
@@ -258,6 +265,9 @@ fn bool Scope.only_with_target(&self, App* app, String target)
 	return true;
 }
 
+<* `check`: c3c only lexes, parses and checks (`-C`); nothing is written (REQ-CLI-008). *>
+bool check_only;
+
 <* c3c's arguments to build `target` (or every target) of `p`. Temp memory. *>
 fn String[] tbuild_args(Project* p, String target)
 {
@@ -265,6 +275,7 @@ fn String[] tbuild_args(Project* p, String target)
 	args.tinit();
 	args.push("build");
 	if (target.len) args.push(target);
+	if (check_only) args.push("-C");
 	if (p.opt_forced) args.push("-".tconcat(p.opt));
 	if (p.cross.len)
 	{
@@ -278,7 +289,7 @@ fn String[] tbuild_args(Project* p, String target)
 fn int build_target(App* app, Project* p, String target, bool show_output)
 {
 	Clock c = clock::now();
-	app.ui.step("Compiling", tdisplay_name(p, target), string::tformat("(%s)", p.opt));
+	app.ui.step(check_only ? "Checking" : "Compiling", tdisplay_name(p, target), check_only ? "" : string::tformat("(%s)", p.opt));
 	int code = run_c3c(app, p, tbuild_args(p, target));
 	return build_done(app, p, target, code, c.mark().to_sec(), show_output);
 }
@@ -292,7 +303,7 @@ fn int build_done(App* app, Project* p, String target, int code, double secs, bo
 		return code;
 	}
 	app.ui.ready(secs);
-	if (show_output)
+	if (show_output && !check_only)
 	{
 		// a named library target has no program to show
 		String exe = target.len ? (p.executables.contains(target) ? target : "") : (p.executables.len() == 1 ? p.executables[0] : "");

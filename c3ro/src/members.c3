@@ -50,7 +50,7 @@ fn int member_thread(void* arg) @local
 	return 0;
 }
 
-fn String step_verb(MemberStep step) @local => step == BUILD ? "Compiling" : "Testing";
+fn String step_verb(MemberStep step) @local => step == BUILD ? (check_only ? "Checking" : "Compiling") : "Testing";
 
 <*
  Build or test the chosen packages of `s`. One at a time when there is one (output as it comes) or with
