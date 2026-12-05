@@ -41,6 +41,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | `--locked` | `build`, `run`, `test`, `package`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
 | `-p`, `--package <member>` | In a workspace: work on this member |
 | `--workspace` | In a workspace: work on every member |
+| `--exclude <member>` | In a workspace: work on every member but this one; repeat it or give `a,b`. Not with `-p` |
 | `-j`, `--jobs <n>` | In a workspace: build or test `n` members at once (default: the number of CPUs, at most 8) |
 | `--keep-going` | In a workspace: go on with the other members after one fails |
 | `-V`, `--version` | Print the version of c3ro and its Lua |

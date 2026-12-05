@@ -80,7 +80,7 @@ A `c3ro.json` with a `workspace` key makes its directory a workspace root:
 
 - At the root: every member (and the root package)
 - Inside a member: that member only
-- `-p <name>` picks one member anywhere in the workspace; `--workspace` picks all of them
+- `-p <name>` picks one member anywhere in the workspace; `--workspace` picks all of them; `--exclude <name>` (repeated, or `a,b`) picks all but those, from anywhere, and does not go with `-p`
 
 Several members are built and tested in parallel, up to `-j <n>` at once (default: the number of CPUs, at most 8; `-j 1` runs them one at a time with output as it comes). A member starts only after the members it has path dependencies on, since building a library member repacks the `.c3l` its users read. `build` also builds members with a source-lib target one at a time before every other member, because c3c opens every `.c3l` in `.c3ro/deps`, used or not; each member's output is shown after the runs, in dependency order, then by name. The first failure stops members that have not started (and the members that depend on the failed one); `--keep-going` builds the rest. Afterwards c3ro lists the failed members, and the exit code is the first failure's. Diagnostics show paths relative to the workspace root. `run` needs one executable target: if the chosen members have several, c3ro lists them as `<member>/<target>` and asks for `-p` (or the target name when it is unique). `test` skips members with only source-lib targets (c3c has nothing to run there) and says so; when no chosen member is left, it fails with a hint to add a `test` target. `clean --deps` removes the root's `.c3ro/`. `--target` (REQ-CLI-005) applies to every chosen member, with the root's `cc`.
 
@@ -90,6 +90,7 @@ Several members are built and tested in parallel, up to `-j <n>` at once (defaul
 
 - [x] `c3ro build` at the root builds every member, libraries before the programs that use them
 - [x] `c3ro build` in a member builds only it; `-p` and `--workspace` override that
+- [x] `--exclude util` and `--exclude cli,util` leave those members out; an unknown name fails, and `-p` with `--exclude` exits 2
 - [x] `c3ro add` at a virtual root without `-p` fails with a hint
 - [x] `c3ro test` stops at the first member whose tests fail, with its exit code
 - [x] `c3ro test` skips a member with only source-lib targets; `-p` on that member fails with a hint
