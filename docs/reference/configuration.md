@@ -49,7 +49,7 @@ The key is the library's name as c3c sees it (`provides` of the `.c3l`). Each en
 
 | Entry | Source |
 |-------|--------|
-| `{ "path": "../util" }` | A directory relative to this `c3ro.json`: a project with a source-lib target (c3ro builds it on every build, so edits show at once) or an unpacked `.c3l` |
+| `{ "path": "../util" }` | A directory relative to this `c3ro.json`: a project with a source-lib target (c3ro builds it on every build, so edits show at once) an unpacked `.c3l`, or a packed `.c3l` file such as `vendor/foo-1.2.0.c3l` |
 | `{ "git": "<url>", "tag": "v1" }` | A git repository at a tag, a commit (`"rev"`) or a branch (`"branch"`); exactly one of the three. A branch moves only on `c3ro update` |
 | `{ "registry": "ns/name@version" }` | A library from the registry, fetched with `c3c fetch`; the version is required |
 

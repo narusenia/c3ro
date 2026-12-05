@@ -148,7 +148,7 @@ Adds a dependency to `c3ro.json`, fetches it, and updates `c3ro.lock` and `proje
 
 | Spec | Dependency |
 |------|------------|
-| `./path`, `../path` | A path dependency: a c3ro or c3c project with a source-lib target, or an unpacked `.c3l` |
+| `./path`, `../path` | A path dependency: a c3ro or c3c project with a source-lib target, an unpacked `.c3l`, or a `.c3l` file (`./vendor/foo-1.2.0.c3l` is named `foo`) |
 | `github:user/repo@v1.0` | A git dependency on the tag `v1.0` |
 | `github:user/repo#51b7f2a` | A git dependency on a commit |
 | `https://…`, `git@…` | A git URL; give the ref with `--tag`, `--rev` or `--branch` |

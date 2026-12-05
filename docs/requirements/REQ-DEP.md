@@ -56,7 +56,7 @@ Parsed with the C3 standard library JSON parser. Unknown keys are an error namin
 
 ### Description
 
-`{ "path": "../util" }` points to a directory relative to `c3ro.json`. The directory is either an unpacked `.c3l` (has `manifest.json`) or a c3ro/c3c project with a `source-lib` target, which c3ro builds into a `.c3l`. A path dependency is not copied into the cache; changes are picked up on the next build (a project is rebuilt with c3c on every build). The lock file records the path but no hash.
+`{ "path": "../util" }` points to a directory relative to `c3ro.json`. The directory is either an unpacked `.c3l` (has `manifest.json`) or a c3ro/c3c project with a `source-lib` target, which c3ro builds into a `.c3l`. The path may also name a packed `.c3l` file (a zip, as c3c or a release makes it), whose file name may carry a version (`vendor/foo-1.2.0.c3l`); `add` then names the dependency `foo`, and `.c3ro/deps/foo.c3l` points to the file. A path dependency is not copied into the cache; changes are picked up on the next build (a project is rebuilt with c3c on every build). The lock file records the path but no hash.
 
 ### Acceptance criteria
 
