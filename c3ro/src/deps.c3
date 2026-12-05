@@ -418,7 +418,8 @@ fn String? materialize(
 	sz task,
 	String* detail,
 	String* src,
-	String* recipe_sha
+	String* recipe_sha,
+	bool skip = false
 ) @local
 {
 	String dir;
@@ -452,6 +453,7 @@ fn String? materialize(
 				dir = (String)(path::tnew(dir)!!.parent() ?? path::tnew(".")!!);
 				break;
 			}
+			if (skip && !file::exists(dir)) break; // another platform's path need not be here
 			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is neither a directory nor a .c3l file", dir))~;
 		case GIT:
 			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
@@ -485,6 +487,14 @@ fn String? materialize(
 				*detail = string::tformat("%s  %s", commit[:7], d.tref());
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
+	}
+	if (skip)
+	{
+		// REQ-DEP-013: resolved and locked like the others, so every machine writes the same c3ro.lock; not built
+		*src = file::is_dir(dir) ? dir : "";
+		if (try e = locked) *recipe_sha = e.recipe;
+		*detail = detail.tconcat("  (not for this target)");
+		return commit;
 	}
 	if (d.source != REGISTRY && !lib.len && !file::is_file(dir.tconcat("/manifest.json")) && !tsource_lib(dir).len && workspace::is_root(dir))
 	{
@@ -531,6 +541,7 @@ struct Node
 	String owner; // the package whose c3ro.json led here: "(root)" or a member's name; borrowed
 	int depth;
 	bool repeat; // the name was requested before; not resolved again
+	bool skip; // REQ-DEP-013: for another platform (itself or what asked for it); locked, not built
 	bool conflict; // ... with a different request
 }
 
@@ -574,6 +585,7 @@ struct Job
 	Dep* req; // what c3ro.json holds, for depth 0
 	bool overridden;
 	bool adopt;
+	bool skip;
 	String base; // borrowed
 	Tasks* tasks;
 	sz task;
@@ -614,7 +626,8 @@ fn void Job.work(&self)
 		self.task,
 		&detail,
 		&dir,
-		&recipe_sha
+		&recipe_sha,
+		self.skip
 	);
 	if (catch err = commit)
 	{
@@ -725,7 +738,8 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		}
 		sz first = -1;
 		foreach (i, n : self.nodes) if (first < 0 && !n.repeat && n.dep.name == d.name) first = i;
-		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0, .owner = self.owner });
+		bool skip = (parent >= 0 && self.nodes[parent].skip) || !d.applies(self.p.ttarget());
+		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0, .owner = self.owner, .skip = skip });
 		sz me = self.nodes.len() - 1;
 		if (first >= 0)
 		{
@@ -743,7 +757,8 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 				.req = req,
 				.overridden = overridden,
 				.base = base,
-				.adopt = depth == 0 && d.name == self.adopt,
+				.adopt = depth == 0 && d.name == self.adopt && !skip,
+				.skip = skip,
 				.task = jobs.len()
 			}
 		);
@@ -1069,14 +1084,17 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		app.ui.hint("run `c3ro fetch`, or build without --locked");
 		return false;
 	}
-	prune_links(deps_dir, names.array_view());
+	List{String} linked;
+	linked.tinit();
+	foreach (&n : r.nodes) if (!n.repeat && !n.skip) linked.push(n.dep.name);
+	prune_links(deps_dir, linked.array_view());
 	// project.json first: when one cannot be written, c3ro.lock is left as it was
 	foreach (pkg : pkgs)
 	{
 		if (!file::is_file(pkg.dir.tconcat("/project.json"))) continue;
 		List{String} own;
 		own.tinit();
-		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name) r.reach(n.dep.name, &own);
+		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name && !n.skip) r.reach(n.dep.name, &own);
 		quicksort(own.array_view(), fn int (String a, String b) => a.compare_to(b));
 		if (!update_project_json(app, pkg.dir, p.root, own.array_view(), before.array_view())) return false;
 	}
@@ -1113,7 +1131,7 @@ fn void Resolver.reach(&self, String name, List{String}* out)
 	foreach (i, n : self.nodes)
 	{
 		if (n.repeat || n.dep.name != name) continue;
-		foreach (c : self.nodes) if (c.parent == (sz)i) self.reach(c.dep.name, out);
+		foreach (c : self.nodes) if (c.parent == (sz)i && !c.skip) self.reach(c.dep.name, out);
 	}
 }
 

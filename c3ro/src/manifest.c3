@@ -28,6 +28,7 @@ struct Dep
 	RefKind ref_kind; // git only
 	String ref;
 	String build; // recipe path (M4); kept and written back
+	String platforms; // REQ-DEP-013: "platforms", comma separated (`windows,linux-x64`); empty for every platform
 }
 
 <* A c3fmt setting from "fmt" (REQ-CLI-006). *>
@@ -73,7 +74,8 @@ fn Dep Dep.copy(&self)
 		.location = self.location.copy(mem),
 		.ref_kind = self.ref_kind,
 		.ref = self.ref.copy(mem),
-		.build = self.build.copy(mem)
+		.build = self.build.copy(mem),
+		.platforms = self.platforms.copy(mem)
 	};
 }
 
@@ -83,6 +85,16 @@ fn void Dep.free(&self)
 	self.location.free(mem);
 	self.ref.free(mem);
 	self.build.free(mem);
+	self.platforms.free(mem);
+}
+
+<* REQ-DEP-013: the dependency is for `target` (`macos-aarch64`): no "platforms", or one naming its OS or the target. *>
+fn bool Dep.applies(&self, String target)
+{
+	if (!self.platforms.len) return true;
+	String os = target[:target.index_of("-") ?? target.len];
+	foreach (p : self.platforms.tsplit(",")) if (p == target || p == os) return true;
+	return false;
 }
 
 fn void Manifest.free(&self)
@@ -311,10 +323,27 @@ fn Dep? parse_dep(String name, Object* e) @local
 	String? bad = NOT_FOUND~;
 	e.@each_entry(; String key, Object* v)
 	{
+		if (key == "platforms")
+		{
+			List{String} list;
+			list.tinit();
+			for (sz i = 0; v.is_array() && i < v.get_len(); i++)
+			{
+				String p = v.get_string_at(i) ?? "";
+				if (!p.len || p.contains(",")) bad = string::tformat("\"platforms\" of dependency \"%s\" must list OS or target names", name);
+				list.push(p);
+			}
+			if (!v.is_array() || !list.len()) bad = string::tformat(
+				"\"platforms\" of dependency \"%s\" must be a list such as [ \"windows\" ]",
+				name
+			);
+			replace(&d.platforms, string::tjoin(list.array_view(), ","));
+		}
 		String s = v.is_string() ? v.s : "";
-		if (!v.is_string()) bad = string::tformat("\"%s\" of dependency \"%s\" must be a string", key, name);
+		if (!v.is_string() && key != "platforms") bad = string::tformat("\"%s\" of dependency \"%s\" must be a string", key, name);
 		switch (key)
 		{
+			case "platforms": break;
 			case "path": d.source = PATH; replace(&d.location, s); sources++;
 			case "git": d.source = GIT; replace(&d.location, s); sources++;
 			case "registry": d.source = REGISTRY; replace(&d.location, s); sources++;
@@ -411,6 +440,7 @@ fn void append_deps(DString* out, String key, Dep[] deps, bool more) @local
 		out.appendf("    %s: { %s: %s", jsonw::tquote(d.name), jsonw::tquote(source_name(d.source)), jsonw::tquote(d.location));
 		if (d.ref_kind != NONE) out.appendf(", %s: %s", jsonw::tquote(ref_name(d.ref_kind)), jsonw::tquote(d.ref));
 		if (d.build.len) out.appendf(", \"build\": %s", jsonw::tquote(d.build));
+		if (d.platforms.len) out.appendf(", \"platforms\": %s", jsonw::tarray(d.platforms.tsplit(",")));
 		out.append(i + 1 < deps.len ? " },\n" : " }\n");
 	}
 	out.appendf("  }%s", end);
