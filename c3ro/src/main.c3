@@ -17,6 +17,9 @@ const String HELP = `
     remove <name>     Remove a dependency
     fetch             Get every dependency as c3ro.lock says (creates it when missing)
     update [name]     Resolve dependencies again and rewrite c3ro.lock
+    tree              Show the resolved dependency tree
+    why <name>        Show which packages and libraries ask for a library
+    outdated          List dependencies with newer tags, versions or branch commits
     search [query]    List registry libraries (query: part of ns/name, or tag:<tag>)
     info <ns/name>    Show a registry library's versions and checksums
     workspace init    Make the current directory a workspace root
@@ -213,9 +216,9 @@ fn int main(String[] args)
 		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
 		return 2;
 	}
-	if (app.locked && cmd != "build" && cmd != "run" && cmd != "test" && cmd != "package")
+	if (app.locked && cmd != "build" && cmd != "run" && cmd != "test" && cmd != "package" && cmd != "tree" && cmd != "why" && cmd != "outdated")
 	{
-		app.ui.error(string::tformat("--locked works with build, run, test and package only, not %s", cmd));
+		app.ui.error(string::tformat("--locked works with build, run, test, package, tree, why and outdated only, not %s", cmd));
 		return 2;
 	}
 	if (offline && (cmd == "search" || cmd == "info"))
@@ -270,6 +273,15 @@ fn int main(String[] args)
 		case "fetch": return cmd_fetch(&app, SYNC, "");
 		case "update": return cmd_fetch(&app, UPDATE, arg);
 		case "search": return cmd_registry(&app, cmd, arg);
+		case "tree": return cmd_tree(&app);
+		case "outdated": return cmd_outdated(&app);
+		case "why":
+			if (!arg.len)
+			{
+				app.ui.error("missing library: c3ro why <name>");
+				return 2;
+			}
+			return cmd_why(&app, arg);
 		case "workspace":
 			switch (arg)
 			{

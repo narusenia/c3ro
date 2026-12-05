@@ -29,7 +29,7 @@ fn fault fail_dep(String why) @local
 }
 
 <* Run git; on failure keep its output in dep_error. *>
-fn void? git(String[] args) @local
+fn void? git(String[] args)
 {
 	List{String} argv;
 	argv.tinit();
@@ -42,7 +42,7 @@ fn void? git(String[] args) @local
 	if (rc != 0) return fail_dep(string::tformat("git %s failed:\n%s", args[0], out.str_view().trim()))~;
 }
 
-fn String? git_output(String[] args) @local
+fn String? git_output(String[] args)
 {
 	List{String} argv;
 	argv.tinit();
@@ -77,7 +77,7 @@ fn void? mkdir_all(String dir) @local
 }
 
 <* Clone the mirror, or fetch into it. *>
-fn void? git_fetch(String url, String mirror) @local
+fn void? git_fetch(String url, String mirror)
 {
 	if (offline)
 	{
