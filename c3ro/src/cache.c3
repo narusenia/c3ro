@@ -8,12 +8,13 @@ const String[] CACHE_KINDS = { "git", "src", "built", "registry" };
 <* Record that a build used the cache entry holding `p` (`<kind>/<entry>/...`); outside the cache, nothing. *>
 fn void mark_used(String p) => @pool()
 {
-	String cache = sys::tcache_dir() ?? "";
+	String cache = (sys::tcache_dir() ?? "").trim_right("/");
 	if (!cache.len || !p.starts_with(cache.tconcat("/"))) return;
 	String[] parts = p[cache.len + 1..].tsplit("/");
 	if (parts.len < 2 || parts[0] == "used") return;
 	String dir = string::tformat("%s/used/%s", cache, parts[0]);
-	if (catch path::mkdir(path::tnew(dir)!!, true)) return;
+	// worker threads mark at once: mkdir_all copes with a parent another one just made
+	if (catch mkdir_all(dir)) return;
 	(void)file::save(string::tformat("%s/%s", dir, parts[1]), "");
 }
 
@@ -48,7 +49,8 @@ fn String[] tentries(String dir) @local
 
 fn bool remove_any(String p) @local
 {
-	if (!file::is_dir(p) || sys::is_link(p)) return @ok(file::delete(p));
+	if (sys::is_link(p)) return @ok(sys::remove_link(p));
+	if (!file::is_dir(p)) return @ok(file::delete(p));
 	if (@ok(path::rmtree(path::tnew(p)!!))) return true;
 	// git keeps its packs read-only, and Windows does not delete read-only files
 	PathList? all = path::ls(tmem, path::tnew(p)!!, true, true, "", true);
@@ -101,6 +103,7 @@ fn int cmd_cache(App* app, String sub, int days)
 	foreach (kind : CACHE_KINDS)
 	{
 		String dir = string::tformat("%s/%s", cache, kind);
+		// shortcut: paths stay in the temp allocator until the command ends; fine for a cache of thousands of files
 		foreach (name : tentries(dir))
 		{
 			String entry = string::tformat("%s/%s", dir, name);
