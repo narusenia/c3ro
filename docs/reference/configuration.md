@@ -41,6 +41,7 @@ Every key is optional; a project without `c3ro.json` has no dependencies. An unk
 | `overrides` | Entries shaped like `dependencies` that replace every request of that name in the whole tree, including the project's own. Used to settle a conflict. Ignored in dependencies |
 | `cc` | The C compiler command per cross target, `{ "<os-arch>": "<command>" }`, for `build --target` and recipes |
 | `fmt` | c3fmt settings for `c3ro fmt` ([below](#fmt)) |
+| `recipes` | Whether recipes of dependencies run: `{ "policy": "ask" \| "allow" \| "deny", "trusted": { "<dependency>": "<sha256>" } }` ([recipes.md](recipes.md#trusting-recipes-of-dependencies)). Root only |
 | `workspace` | Makes the directory a workspace root ([below](#workspace)) |
 
 ### dependencies

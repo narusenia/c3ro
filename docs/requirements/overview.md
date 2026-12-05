@@ -70,6 +70,7 @@ Not planned:
 | REQ-LUA-002 | Recipe discovery | Must | Draft |
 | REQ-LUA-003 | Recipe API and result | Must | Draft |
 | REQ-LUA-004 | Recipe execution policy | Must | Draft |
+| REQ-LUA-005 | Trusting recipes of dependencies | Should | Draft |
 | REQ-UI-001 | cubiq module boundary | Must | Draft |
 | REQ-UI-002 | Colors, styles and terminal detection | Must | Draft |
 | REQ-UI-003 | Spinners and multi-line progress | Must | Draft |

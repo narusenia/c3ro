@@ -29,6 +29,22 @@ For a dependency named `<name>`, the first that exists:
 
 Before it first runs a recipe that came from another package (3 or 4, or the `"build"` of a dependency's own `c3ro.json`), c3ro says which script it runs, also with `-q`. Recipes are not sandboxed: read them as you would a build script. Registry dependencies never use recipes.
 
+## Trusting recipes of dependencies
+
+Your own recipes (1 and 2) always run. A recipe from another package runs only when the root's `c3ro.json` allows it:
+
+```json
+"recipes": { "policy": "ask", "trusted": { "sdl3": "4f1c…(sha256 of the recipe)" } }
+```
+
+| `policy` | Recipes of dependencies |
+|----------|-------------------------|
+| `ask` (default) | Run when their sha256 is in `trusted`. Otherwise c3ro asks in a terminal and, on yes, adds the entry; without a terminal (CI) it fails and prints the entry to add |
+| `allow` | Always run (c3ro before v0.6) |
+| `deny` | Never run; such a dependency fails |
+
+A changed recipe has a new sha256 and is asked about again. A library a recipe built earlier is used from the cache without asking.
+
 ## When it runs
 
 - When the dependency is fetched, not on every build. Again only when the dependency's commit or the recipe's contents change; both are recorded in `c3ro.lock`. `build --locked` fails instead of running a changed recipe
