@@ -110,4 +110,16 @@ mkdir -p "$work/elsewhere2" && cd "$work/elsewhere2"
 "$c3ro" -q new my-ws --kind workspace --vcs none --mise || fail "new workspace with a dash and --mise"
 [ -f my-ws/mise.toml ] || fail "new workspace ignored --mise"
 mkdir init-ws && (cd init-ws && "$c3ro" -q init --kind workspace) || fail "init --kind workspace in a dir with a dash"
+# init in a project that c3c made: only c3ro's files are added, and it builds as c3c built it
+cd "$work"
+c3c init plainc3c >/dev/null || fail "c3c init"
+cd plainc3c
+before=$(cksum < project.json)
+out=$("$c3ro" init --vcs none 2>&1) || fail "init in a c3c project: $out"
+[ -f c3ro.json ] || fail "init in a c3c project wrote no c3ro.json"
+[ "$(cksum < project.json)" = "$before" ] || fail "init changed c3c's project.json"
+grep -qx '/.c3ro/' .gitignore || fail "init did not ignore .c3ro/"
+"$c3ro" -q build || fail "build of the c3c project"
+out=$("$c3ro" init 2>&1) && fail "a second init passed"
+echo "$out" | grep -q 'c3ro.json already exists' || fail "second init: $out"
 echo "e2e ok"
