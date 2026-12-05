@@ -44,6 +44,11 @@ fn String[] thelp_options()
 			w = w.trim(",");
 			if (w.starts_with("-") && w.len > 1 && !out.contains(w)) out.push(w);
 		}
+		// `-O0 .. -O5` stands for each level
+		if (words.contains("-O0 .. -O5"))
+		{
+			foreach (o : (String[]) { "-O1", "-O2", "-O3", "-O4" }) if (!out.contains(o)) out.push(o);
+		}
 	}
 	return out.array_view();
 }

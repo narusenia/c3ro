@@ -18,7 +18,20 @@ fn void help_lists_commands_once() @test
 fn void help_lists_options() @test
 {
 	String[] opts = c3ro::thelp_options();
-	foreach (want : (String[]) { "-q", "--quiet", "--offline", "--exclude", "--bundle", "--days", "-Os" })
+	foreach (want : (String[]) {
+		"-q",
+		"--quiet",
+		"--offline",
+		"--exclude",
+		"--bundle",
+		"--days",
+		"-Os",
+		"-O2",
+		"--package",
+		"--jobs",
+		"--deps",
+		"--check"
+	})
 	{
 		bool found;
 		foreach (o : opts) if (o == want) found = true;

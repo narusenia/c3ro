@@ -37,10 +37,10 @@ const String HELP = `
     --strict          Fail when c3c differs from c3ro.json
     --locked          build, run, test, package: fail when c3ro.lock does not match instead of updating it
     --offline         Use only dependencies in the cache; fail instead of fetching
-    -p <member>       In a workspace: work on this member
+    -p, --package <m> In a workspace: work on this member
     --workspace       In a workspace: work on every member
     --exclude <m>     In a workspace: every member but these (repeat it, or a,b)
-    -j <n>            In a workspace: build or test n members at once (default: CPUs, at most 8)
+    -j, --jobs <n>    In a workspace: build or test n members at once (default: CPUs, at most 8)
     --keep-going      In a workspace: go on with the other members after a failure
     -V, --version     Print the version
     -h, --help        Print this help
@@ -52,6 +52,12 @@ const String HELP = `
 
   build / run / test
     -O0 .. -O5, -Os, -Oz  Optimization level instead of project.json's "opt"
+
+  clean
+    --deps            Also remove .c3ro/
+
+  fmt
+    --check           Only report files that are not formatted
 
   build
     --target <os-arch>  Cross-build, such as linux-x64 or macos-x64 (output in <output>/<os-arch>)
@@ -229,7 +235,7 @@ fn int main(String[] args)
 	String arg = words.len() > 1 ? words[1] : "";
 	if (app.target.len && cmd != "build" && cmd != "check")
 	{
-		app.ui.error(string::tformat("--target works with build only, not %s", cmd));
+		app.ui.error(string::tformat("--target works with build and check only, not %s", cmd));
 		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
 		return 2;
 	}
@@ -246,7 +252,7 @@ fn int main(String[] args)
 	}
 	if (app.opt.len && cmd != "build" && cmd != "check" && cmd != "run" && cmd != "test")
 	{
-		app.ui.error(string::tformat("-%s works with build, run and test only, not %s", app.opt, cmd));
+		app.ui.error(string::tformat("-%s works with build, check, run and test only, not %s", app.opt, cmd));
 		return 2;
 	}
 	app.exclude = exclude.array_view();
@@ -265,7 +271,12 @@ fn int main(String[] args)
 		case "build": return cmd_build(&app, arg);
 		case "check": return cmd_check(&app, arg);
 		case "completions": return cmd_completions(&app, arg);
-		case "x": return cmd_task(&app, arg, rest.len ? rest : words.len() > 2 ? words.array_view()[2..] : (String[]) { });
+		case "x":
+			List{String} task_args;
+			task_args.tinit();
+			if (words.len() > 2) task_args.push_all(words.array_view()[2..]);
+			task_args.push_all(rest);
+			return cmd_task(&app, arg, task_args.array_view());
 		case "run": return cmd_run(&app, arg, rest);
 		case "test":
 			// `-- args` go to c3c's test runner, such as --test-show-output
