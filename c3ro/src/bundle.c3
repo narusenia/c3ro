@@ -207,7 +207,9 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 	bool any_linked;
 	foreach (&l : libs)
 	{
-		String dir = l.manifest.get_string("linklib-dir") ?? "";
+		String dir = (l.manifest.get_string("linklib-dir") ?? "").trim_right("/");
+		if (dir.starts_with("./")) dir = dir[2..];
+		if (dir == ".") return string::tformat("%s: \"linklib-dir\" \".\" cannot be bundled", l.name);
 		if (dir.len) any_linked = true;
 		List{String} mods;
 		mods.tinit();
@@ -247,6 +249,13 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 	foreach (&l : libs)
 	{
 		add_prefixed(&sources, l.name, tstrings(l.manifest, "sources"));
+		// without "sources", c3c reads the .c3 and .c3i files at the library's top
+		if (!l.manifest.has_key("sources"))
+		{
+			foreach (f : l.files) if (!f.path.contains(
+				"/"
+			) && (f.path.ends_with(".c3") || f.path.ends_with(".c3i"))) sources.push(string::tformat("%s/%s", l.name, f.path));
+		}
 		add_prefixed(&c_sources, l.name, tstrings(l.manifest, "c-sources"));
 		add_prefixed(&includes, l.name, tstrings(l.manifest, "c-include-dirs"));
 		foreach (d : tstrings(l.manifest, "dependencies")) if (!names.contains(d) && !deps.contains(d)) deps.push(d);
@@ -313,7 +322,8 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 				add_prefixed(&t_c, l.name, tstrings(entry, "c-sources"));
 				add_prefixed(&t_inc, l.name, tstrings(entry, "c-include-dirs"));
 				add_unique(&t_libs, tstrings(entry, "linked-libraries"));
-				add_unique(&t_args, tstrings(entry, "link-args"));
+				// flags may come in pairs (`-framework Cocoa`), so nothing is dropped
+				t_args.push_all(tstrings(entry, "link-args"));
 				foreach (d : tstrings(entry, "dependencies")) if (!names.contains(d) && !t_deps.contains(d)) t_deps.push(d);
 			}
 			DString e = dstring::temp();
