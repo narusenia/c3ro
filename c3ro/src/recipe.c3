@@ -102,6 +102,7 @@ Mutex running @local;
 Tasks* progress @local;
 sz progress_task @local;
 DString output @local; // heap: output of the last c3ro.run
+bool echo_output @local; // a task (REQ-CLI-010): the commands' output goes to the terminal as it comes
 
 <* Before recipes may run on several threads. *>
 fn void? init() => running.init();
@@ -148,6 +149,44 @@ fn String? run(String file, String shown, String source_dir, String built, Tasks
 	Result r;
 	read_result(l, shown, &r)!;
 	return assemble(&r, built, target);
+}
+
+<*
+ REQ-CLI-010: run the Lua task `file` in `dir` with the recipe API (`c3ro.run`, `c3ro.fs`, `c3ro.env`, ...) and
+ `c3ro.args`; the commands' output is shown as it comes, and `c3ro.out_dir` is `<dir>/.c3ro/task`. On failure
+ `last_error` says why. Temp memory.
+*>
+fn void? run_task(String file, String shown, String dir, String[] args, String target, String cc)
+{
+	String text = (String)file::load_temp(file) ?? fail(string::tformat("cannot read %s", file))~!;
+	String out_dir = dir.tconcat("/.c3ro/task");
+	path::mkdir(path::tnew(out_dir)!, true) ?? fail(string::tformat("cannot create %s", out_dir))~!;
+	lua::State* l = lua::new_state();
+	if (!l) return fail("cannot create a Lua state")~;
+	defer lua::close(l);
+	lua::open_libs(l);
+	set_api(l, dir, out_dir, target, cc);
+	(void)lua::get_global(l, "c3ro");
+	lua::create_table(l);
+	foreach (i, a : args)
+	{
+		lua::push_string(l, a);
+		lua::raw_seti(l, -2, (long)i + 1);
+	}
+	lua::set_field(l, -2, "args");
+	lua::pop(l, 1);
+	output.init(mem);
+	defer output.free();
+	echo_output = true;
+	defer echo_output = false;
+	String cwd = (String)path::tcwd()!;
+	path::chdir(dir) ?? fail(string::tformat("cannot enter %s", dir))~!;
+	defer (void)path::chdir(cwd);
+	if (lua::load_buffer(l, text.ptr, text.len, string::tformat("@%s", shown).zstr_tcopy()) != lua::OK)
+	{
+		return fail(lua::to_string(l, -1).tcopy())~;
+	}
+	if (lua::pcall(l, 0, 0, 0) != lua::OK) return fail(lua::to_string(l, -1).tcopy())~;
 }
 
 fn fault fail(String why) @local
@@ -223,6 +262,7 @@ fn CInt l_run(lua::State* l) @local
 
 fn void on_line(void* ctx, String line) @local
 {
+	if (echo_output) io::printn(line);
 	output.append(line);
 	output.append("\n");
 	String shown = ui::strip_ansi(line).trim();

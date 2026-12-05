@@ -26,6 +26,7 @@ const String HELP = `
     cache prune       Remove cache entries no build used lately (see below)
     search [query]    List registry libraries (query: part of ns/name, or tag:<tag>)
     info <ns/name>    Show a registry library's versions and checksums
+    x [task]          Run a task of c3ro.json's "tasks" (args after --); without one, list them
     completions <shell>  Print a completion script for bash, zsh, fish or powershell
     workspace init    Make the current directory a workspace root
     workspace add <dir>  Add a package to the workspace's members
@@ -264,6 +265,7 @@ fn int main(String[] args)
 		case "build": return cmd_build(&app, arg);
 		case "check": return cmd_check(&app, arg);
 		case "completions": return cmd_completions(&app, arg);
+		case "x": return cmd_task(&app, arg, rest.len ? rest : words.len() > 2 ? words.array_view()[2..] : (String[]) { });
 		case "run": return cmd_run(&app, arg, rest);
 		case "test":
 			// `-- args` go to c3c's test runner, such as --test-show-output

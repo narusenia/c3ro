@@ -35,6 +35,7 @@ extern fn CInt next(State* l, CInt idx) @cname("lua_next");
 extern fn CInt get_field(State* l, CInt idx, ZString k) @cname("lua_getfield");
 extern fn void set_field(State* l, CInt idx, ZString k) @cname("lua_setfield");
 extern fn void set_global(State* l, ZString name) @cname("lua_setglobal");
+extern fn CInt get_global(State* l, ZString name) @cname("lua_getglobal");
 extern fn void create_table(State* l, CInt narr = 0, CInt nrec = 0) @cname("lua_createtable");
 extern fn void push_nil(State* l) @cname("lua_pushnil");
 extern fn void push_boolean(State* l, CInt b) @cname("lua_pushboolean");

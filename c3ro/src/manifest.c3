@@ -31,6 +31,14 @@ struct Dep
 	String platforms; // REQ-DEP-013: "platforms", comma separated (`windows,linux-x64`); empty for every platform
 }
 
+<* A task of "tasks" (REQ-CLI-010). *>
+struct TaskDef
+{
+	String name;
+	String value; // a shell command or `lua:<file>`; for a command list, its words joined by "\n"
+	bool list; // a command list, run without a shell
+}
+
 <* A c3fmt setting from "fmt" (REQ-CLI-006). *>
 struct FmtOption
 {
@@ -53,6 +61,7 @@ struct Manifest
 	String error; // why parsing failed (heap), for the message
 	String recipe_policy; // REQ-LUA-005: "policy" of "recipes": ask (also when empty), allow or deny; root only; heap
 	List{String[2]} trusted; // REQ-LUA-005: { dependency, sha256 } of recipes of dependencies allowed to run; heap
+	List{TaskDef} tasks; // REQ-CLI-010, by name; heap
 }
 
 <* REQ-LUA-005: the recipe with this sha256 may run for dependency `name`. *>
@@ -133,6 +142,12 @@ fn void Manifest.free(&self)
 	}
 	self.trusted.free();
 	self.recipe_policy.free(mem);
+	foreach (t : self.tasks)
+	{
+		t.name.free(mem);
+		t.value.free(mem);
+	}
+	self.tasks.free();
 	self.c3c.free(mem);
 	self.ws_output.free(mem);
 	self.fetch_url.free(mem);
@@ -180,6 +195,7 @@ fn void? Manifest.parse(&self, String text)
 	if (!self.fmt.allocator) self.fmt.init(mem);
 	if (!self.members.allocator) self.members.init(mem);
 	if (!self.trusted.allocator) self.trusted.init(mem);
+	if (!self.tasks.allocator) self.tasks.init(mem);
 	@pool()
 	{
 		Object*? root = json::tparse(text);
@@ -233,6 +249,36 @@ fn void? Manifest.parse(&self, String text)
 						else
 						{
 							self.fmt.push({ k.copy(mem), setting.copy(mem), v.is_string() });
+						}
+					};
+				case "tasks":
+					if (!value.is_map())
+					{
+						bad = "\"tasks\" must be an object of name: command";
+						break;
+					}
+					value.@each_entry(; String name, Object* v)
+					{
+						if (v.is_string() && v.s.len)
+						{
+							self.tasks.push({ name.copy(mem), v.s.copy(mem), false });
+						}
+						else if (v.is_array() && v.get_len())
+						{
+							// shortcut: words are joined by "\n", so a word cannot hold a line break
+							List{String} words;
+							words.tinit();
+							for (sz i = 0; i < v.get_len(); i++)
+							{
+								String w = v.get_string_at(i) ?? "\n";
+								if (w.contains("\n")) bad = string::tformat("task \"%s\" must be a list of words", name);
+								if (!w.contains("\n")) words.push(w);
+							}
+							self.tasks.push({ name.copy(mem), string::tjoin(words.array_view(), "\n").copy(mem), true });
+						}
+						else
+						{
+							bad = string::tformat("task \"%s\" must be a command: a string, a list of words or \"lua:<file>\"", name);
 						}
 					};
 				case "recipes":
@@ -328,6 +374,7 @@ fn void? Manifest.parse(&self, String text)
 	quicksort(self.overrides.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
 	quicksort(self.fmt.array_view(), fn int (FmtOption a, FmtOption b) => a.key.compare_to(b.key));
 	quicksort(self.trusted.array_view(), fn int (String[2] a, String[2] b) => a[0].compare_to(b[0]));
+	quicksort(self.tasks.array_view(), fn int (TaskDef a, TaskDef b) => a.name.compare_to(b.name));
 }
 
 <* A relative path without "." or ".." segments. *>
@@ -473,6 +520,15 @@ fn String Manifest.tformat(&self)
 		out.append("  \"fmt\": {");
 		foreach (i, f : self.fmt) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(f.key), f.text ? jsonw::tquote(f.value) : f.value);
 		out.append(" },\n");
+	}
+	if (self.tasks.len())
+	{
+		out.append("  \"tasks\": {");
+		foreach (i, t : self.tasks)
+		{
+			out.appendf("%s\n    %s: %s", i ? "," : "", jsonw::tquote(t.name), t.list ? jsonw::tarray(t.value.tsplit("\n")) : jsonw::tquote(t.value));
+		}
+		out.append("\n  },\n");
 	}
 	if (self.recipe_policy.len || self.trusted.len())
 	{
