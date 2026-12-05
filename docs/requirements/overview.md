@@ -58,6 +58,7 @@ Not planned:
 | REQ-DEP-010 | Dependencies on workspace members | Should | Draft |
 | REQ-DEP-011 | `tree`, `why`, `outdated` | Should | Draft |
 | REQ-DEP-012 | `cache` | Could | Draft |
+| REQ-DEP-013 | Dependencies for some platforms | Could | Draft |
 | REQ-WS-001 | Workspace root and members | Should | Draft |
 | REQ-WS-002 | Shared dependencies | Should | Draft |
 | REQ-WS-003 | Commands in a workspace | Should | Draft |

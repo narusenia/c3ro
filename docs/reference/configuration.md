@@ -49,11 +49,13 @@ The key is the library's name as c3c sees it (`provides` of the `.c3l`). Each en
 
 | Entry | Source |
 |-------|--------|
-| `{ "path": "../util" }` | A directory relative to this `c3ro.json`: a project with a source-lib target (c3ro builds it on every build, so edits show at once) an unpacked `.c3l`, or a packed `.c3l` file such as `vendor/foo-1.2.0.c3l` |
+| `{ "path": "../util" }` | A directory relative to this `c3ro.json`: a project with a source-lib target (c3ro builds it on every build, so edits show at once), an unpacked `.c3l`, or a packed `.c3l` file such as `vendor/foo-1.2.0.c3l` |
 | `{ "git": "<url>", "tag": "v1" }` | A git repository at a tag, a commit (`"rev"`) or a branch (`"branch"`); exactly one of the three. A branch moves only on `c3ro update` |
 | `{ "registry": "ns/name@version" }` | A library from the registry, fetched with `c3c fetch`; the version is required |
 
 `"build": "<file.lua>"` (git and path) names a recipe that builds the library ([recipes.md](recipes.md)). Without a recipe, a git dependency must be an unpacked `.c3l` (with `manifest.json`) or a project with a source-lib target.
+
+`"platforms": [ "windows", "linux-x64" ]` limits a dependency to these OSes (`macos`, `linux`, `windows`) or targets (`macos-aarch64`, `linux-x64`, …), matched against the host or `build --target`. Elsewhere it is still resolved and recorded in `c3ro.lock`, so every machine writes the same lock file, but it is not built, linked or listed in `project.json`, and neither are the libraries it alone asks for. A path for another platform need not exist.
 
 Versions are exact: there are no ranges. A dependency's own `c3ro.json` brings its dependencies; when two requests for one name differ, c3ro shows the tree with the conflicting requests, and an entry in `overrides` settles it.
 

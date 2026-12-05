@@ -330,3 +330,30 @@ The cache (REQ-DEP-008) is shared by every project and grows; c3ro removes from 
 ### Dependencies
 
 - REQ-DEP-008
+
+## REQ-DEP-013: Dependencies for some platforms
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-013 |
+| Priority | Could |
+| Status | Draft |
+
+### Description
+
+A dependency entry may carry `"platforms": [ ... ]`: OS names (`macos`, `linux`, `windows`) or targets (`macos-aarch64`, `linux-x64`). It applies when one of them is the OS or the target being built (the host, or `build --target`).
+
+- A dependency that does not apply is resolved as usual (git fetched and checked out, registry file downloaded) and recorded in `c3ro.lock`, so the lock file is the same on every machine and `--locked` passes everywhere. It is not built by its recipe, not linked in `.c3ro/deps` and not listed in `project.json`; its recipe checksum in the lock is kept as recorded by a machine where it applies. The libraries it asks for are treated the same way
+- A path dependency that does not apply need not exist
+- The status line says `(not for this target)`
+- Limitation: when a library is asked for first by a dependency that does not apply and then by one that does, it is not built
+
+### Acceptance criteria
+
+- [x] With a git dependency for `beos` and one for the host OS, `build` locks both and links and lists only the host's; `--locked` passes
+- [x] A path dependency for `beos-x64` that does not exist does not fail
+- [x] `"platforms"` that is not a list fails with a message
+
+### Dependencies
+
+- REQ-DEP-001, REQ-DEP-005, REQ-DEP-006
