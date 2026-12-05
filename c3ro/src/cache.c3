@@ -48,8 +48,13 @@ fn String[] tentries(String dir) @local
 
 fn bool remove_any(String p) @local
 {
-	if (file::is_dir(p) && !sys::is_link(p)) return @ok(path::rmtree(path::tnew(p)!!));
-	return @ok(file::delete(p));
+	if (!file::is_dir(p) || sys::is_link(p)) return @ok(file::delete(p));
+	if (@ok(path::rmtree(path::tnew(p)!!))) return true;
+	// git keeps its packs read-only, and Windows does not delete read-only files
+	PathList? all = path::ls(tmem, path::tnew(p)!!, true, true, "", true);
+	if (catch all) return false;
+	foreach (f : all) (void)file::chmod(string::tformat("%s/%s", p, (String)f), FilePermission.USER_READ | FilePermission.USER_WRITE);
+	return @ok(path::rmtree(path::tnew(p)!!));
 }
 
 fn int cmd_cache(App* app, String sub, int days)
