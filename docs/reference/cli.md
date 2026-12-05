@@ -17,6 +17,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`new [name]`](#new-and-init) | Create a project in a new directory |
 | [`init`](#new-and-init) | Create a project in the current directory |
 | [`build [target]`](#build) | Build the project |
+| [`check [target]`](#check) | Check the sources as `build` would, without writing output |
 | [`run [target] [-- args]`](#run) | Build and run an executable target |
 | [`test [target] [-- options]`](#test) | Build and run the tests |
 | [`clean`](#clean) | Remove build output |
@@ -32,6 +33,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`cache [list\|clean\|prune]`](#cache) | Show or empty the shared cache |
 | [`search [query]`](#search-and-info) | List registry libraries |
 | [`info <ns/name>`](#search-and-info) | Show a registry library's versions and checksums |
+| [`completions <shell>`](#completions) | Print a completion script for bash, zsh, fish or PowerShell |
 | [`workspace init`](#workspace-init) | Make the current directory a workspace root |
 | [`workspace add <dir>`](#workspace-add) | Add a package to the workspace's members |
 
@@ -42,7 +44,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | `-q`, `--quiet` | Print only errors and warnings (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`). Other c3c output is shown only when the command fails |
 | `-v`, `--verbose` | Also print every command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output |
 | `--strict` | Fail, instead of warning, when `c3c --version` differs from `"c3c"` in `c3ro.json` |
-| `--locked` | `build`, `run`, `test`, `package`, `tree`, `why`, `outdated`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
+| `--locked` | `build`, `check`, `run`, `test`, `package`, `tree`, `why`, `outdated`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
 | `--offline` | Use only what the cache holds: no `git fetch` or clone, no registry download (also for `update`, which then resolves from the mirrors). A dependency not in the cache fails. Not with `search` or `info`; commands that a recipe runs are not checked |
 | `-p`, `--package <member>` | In a workspace: work on this member |
 | `--workspace` | In a workspace: work on every member |
@@ -89,6 +91,14 @@ Brings the dependencies up to date (no network when `c3ro.lock` is satisfied, se
 | `--target <os-arch>` | Cross-build for c3c's target name, such as `linux-x64` or `macos-aarch64`. The output goes to `<output>/<os-arch>/` |
 
 For a cross build, the C compiler (for C sources, linking and recipes) is `"cc"` of `c3ro.json` for that target, else `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets.
+
+## check
+
+```text
+c3ro check [target] [--target <os-arch>] [--locked]
+```
+
+Does what `build` does, dependencies and workspace members included, but c3c only checks the sources (`c3c build -C`): errors and warnings show as for `build`, and nothing is written.
 
 ## run
 
@@ -226,6 +236,21 @@ c3ro info <ns/name>
 ```
 
 Browse the registry of `"fetch-url"` (c3c's default without one). `query` is part of `ns/name`, or `tag:<tag>`. `info` lists the versions and checksums and shows the `c3ro add` line for the latest version.
+
+## completions
+
+```text
+c3ro completions bash|zsh|fish|powershell
+```
+
+Prints a completion script, built from the help text:
+
+| Shell | Load it |
+|-------|---------|
+| bash | `eval "$(c3ro completions bash)"` in `~/.bashrc` |
+| zsh | `source <(c3ro completions zsh)` in `~/.zshrc`, or save it as `_c3ro` in a directory of `$fpath` |
+| fish | `c3ro completions fish > ~/.config/fish/completions/c3ro.fish` |
+| PowerShell | `c3ro completions powershell \| Out-String \| Invoke-Expression` in `$PROFILE` |
 
 ## workspace init
 

@@ -223,3 +223,46 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 ### Dependencies
 
 - REQ-CLI-002, REQ-WS-003
+
+## REQ-CLI-008: `c3ro check`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-CLI-008 |
+| Priority | Could |
+| Status | Draft |
+
+### Description
+
+`c3ro check [target]` works as `build` (dependencies, workspace members, `--target`, `--locked`, diagnostics), but c3c only lexes, parses and checks the sources (`c3c build -C`): nothing is compiled or written. The status lines say `Checking`, and no output path is shown.
+
+### Acceptance criteria
+
+- [x] `check` of a new project passes and writes no program
+- [x] `check` of a broken source fails with the error formatted as for `build`
+
+### Dependencies
+
+- REQ-CLI-002, REQ-CLI-003
+
+## REQ-CLI-009: Shell completions
+
+| Item | Value |
+|------|-------|
+| ID | REQ-CLI-009 |
+| Priority | Could |
+| Status | Draft |
+
+### Description
+
+`c3ro completions <shell>` prints a completion script for `bash`, `zsh`, `fish` or `powershell` to stdout. The commands, their descriptions and the options come from the help text, so the scripts list what `--help` lists; the subcommands of `workspace`, `cache` and `completions` are completed too. Another shell exits 2.
+
+### Acceptance criteria
+
+- [x] Every command and option of the help is in the lists (unit test), and each shell gets a script
+- [x] The bash script completes `out` to `outdated` and `--off` to `--offline`
+- [x] `completions tcsh` exits 2
+
+### Dependencies
+
+- None
