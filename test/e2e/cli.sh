@@ -137,4 +137,30 @@ out=$(bash -c 'eval "$("$0" completions bash)"; COMP_WORDS=(c3ro out); COMP_CWOR
 [ "$out" = "$(printf 'outdated\n--offline')" ] || fail "bash completions: $out"
 rc=0; "$c3ro" completions tcsh >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || fail "completions tcsh: exit $rc"
+# x: tasks of c3ro.json (REQ-CLI-010): a command list, a shell line, a Lua script; args after --
+cd "$work"
+"$c3ro" -q new tasked --vcs none
+cd tasked
+mkdir tools
+cat > tools/stamp.lua <<'EOF'
+local f = io.open("stamp.txt", "w"); f:write(table.concat(c3ro.args, ","), " ", c3ro.target.os); f:close()
+c3ro.run("git", { "--version" })
+EOF
+printf 'error("boom")\n' > tools/fail.lua
+printf '{\n  "tasks": {\n    "ver": [ "git", "--version" ],\n    "greet": "echo hi",\n    "stamp": "lua:tools/stamp.lua",\n    "boom": "lua:tools/fail.lua",\n    "inner": [ "%s", "-q", "build" ]\n  },\n  "dependencies": {}\n}\n' "$c3ro" > c3ro.json
+"$c3ro" -q x ver | grep -q '^git version' || fail "task with a command list"
+[ "$("$c3ro" -q x greet -- there "two words")" = "hi there two words" ] || fail "shell task with args: $("$c3ro" -q x greet -- there "two words")"
+out=$("$c3ro" -q x stamp -- a b) || fail "lua task: $out"
+echo "$out" | grep -q '^git version' || fail "lua task output: $out"
+grep -Eq '^a,b (macos|linux|windows)$' stamp.txt || fail "lua task args: $(cat stamp.txt)"
+out=$("$c3ro" x boom 2>&1) && fail "a failing lua task passed"
+echo "$out" | grep -q 'boom' || fail "lua task error: $out"
+mkdir -p sub && (cd sub && "$c3ro" -q x inner) || fail "a task that runs c3ro (the lock is given up)"
+[ -e build/tasked ] || [ -e build/tasked.exe ] || fail "inner build did not run in the project"
+"$c3ro" -q x | grep -q '^greet  *echo hi$' || fail "task list: $("$c3ro" -q x)"
+out=$("$c3ro" x nope 2>&1) && fail "an unknown task passed"
+echo "$out" | grep -q "no task named 'nope'" || fail "unknown task: $out"
+(cd .. && "$c3ro" -q new tlib --kind source-lib --vcs none)
+"$c3ro" -q add ../tlib || fail "add next to tasks"
+grep -q '"greet": "echo hi"' c3ro.json && grep -q '"ver": \[ "git", "--version" \]' c3ro.json || fail "add dropped the tasks: $(cat c3ro.json)"
 echo "e2e ok"
