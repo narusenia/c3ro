@@ -56,6 +56,15 @@ echo "$out" | grep -q '3 members' || fail "header: $out"
 [ "$(echo "$out" | grep -n 'Compiling   core' | cut -d: -f1)" -lt "$(echo "$out" | grep -n 'Compiling   cli' | cut -d: -f1)" ] || fail "order: $out"
 echo "$out" | grep -q 'apps/cli/build/cli' || fail "output path: $out"
 [ "$("$c3ro" -q run)" = "11" ] || fail "run at the root"
+# --exclude: every member but these, from anywhere in the workspace
+out=$("$c3ro" build --exclude util 2>&1) || fail "build --exclude: $out"
+echo "$out" | grep -q '2 members' && ! echo "$out" | grep -q 'Compiling   util' || fail "--exclude util: $out"
+out=$(cd apps/cli && "$c3ro" build --exclude cli,util 2>&1) || fail "build --exclude a,b in a member: $out"
+echo "$out" | grep -q 'Compiling   core' && ! echo "$out" | grep -q 'Compiling   cli' || fail "--exclude cli,util: $out"
+out=$("$c3ro" build --exclude nope 2>&1) && fail "--exclude of an unknown member"
+echo "$out" | grep -q "no member named 'nope'" || fail "--exclude nope: $out"
+rc=0; "$c3ro" build -p cli --exclude util >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] || fail "-p with --exclude: exit $rc"
 # a cross build from the root: every member for the target, with the root's .c3ro/cc
 cross=""
 if [ "$(uname)" = Darwin ]; then
