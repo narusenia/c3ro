@@ -15,7 +15,7 @@ struct Ui
 	Verbosity verbosity;
 }
 
-const String VERSION = "0.5.1";
+const String VERSION = "0.6.0";
 
 fn Ui new(Verbosity v) => { .term = cubiq::err(), .verbosity = v };
 

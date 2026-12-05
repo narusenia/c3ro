@@ -1,5 +1,5 @@
 
-  C3RO v0.5.1  add • ../util
+  C3RO v0.6.0  add • ../util
 
   ➜  Resolving   1 dep
   ✓  util        ../util
