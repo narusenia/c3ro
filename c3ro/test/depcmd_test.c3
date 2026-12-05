@@ -69,4 +69,6 @@ fn void versions_compare_by_number() @test
 	test::eq(c3ro::compare_versions("v1", "v1.5"), -1);
 	test::eq(c3ro::compare_versions("2.0.0-rc1", "1.9"), 1);
 	test::eq(c3ro::compare_versions("main", "v1"), -2);
+	test::eq(c3ro::compare_versions("v1.0.0-rc1", "v1.0.0"), -1);
+	test::eq(c3ro::compare_versions("v1.0.0-rc2", "v1.0.0-rc1"), 1);
 }

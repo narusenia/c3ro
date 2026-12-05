@@ -75,9 +75,11 @@ fn int cmd_tree(App* app)
 }
 
 <* Every chain of requests from a package to `name`, as `app → core → leaf`. *>
-fn void chains(Scope* s, Lock* l, String name, String tail, List{String}* out, int depth) @local
+fn void chains(Scope* s, Lock* l, String name, String tail, List{String}* out, int depth, List{String}* on_path) @local
 {
-	if (depth > 64) return;
+	if (depth > 64 || on_path.contains(name)) return;
+	on_path.push(name);
+	defer on_path.pop()!!;
 	Entry*? e = null;
 	foreach (&x : l.entries) if (x.name == name) e = x;
 	if (catch e) return;
@@ -95,7 +97,7 @@ fn void chains(Scope* s, Lock* l, String name, String tail, List{String}* out, i
 		// a member's name may also be a library someone asked for: follow both
 		bool library;
 		foreach (&x : l.entries) if (x.name == who) library = true;
-		if (library) chains(s, l, who, chain, out, depth + 1);
+		if (library) chains(s, l, who, chain, out, depth + 1, on_path);
 		if (!package && !library) out.push(chain);
 	}
 }
@@ -116,7 +118,9 @@ fn int cmd_why(App* app, String name)
 	}
 	List{String} out;
 	out.tinit();
-	chains(&s, &l, name, name, &out, 0);
+	List{String} on_path;
+	on_path.tinit();
+	chains(&s, &l, name, name, &out, 0, &on_path);
 	foreach (c : out) io::printn(c);
 	return 0;
 }
@@ -133,6 +137,11 @@ fn int compare_versions(String a, String b)
 		long q = i < y.len ? leading_number(y[i]) : 0;
 		if (p != q) return p < q ? -1 : 1;
 	}
+	// the same numbers: a pre-release (`1.0.0-rc1`) comes before the release
+	bool pa = a.contains("-");
+	bool pb = b.contains("-");
+	if (pa != pb) return pa ? -1 : 1;
+	if (pa) return a.compare_to(b) < 0 ? -1 : a.compare_to(b) > 0 ? 1 : 0;
 	return 0;
 }
 
@@ -191,7 +200,15 @@ fn int cmd_outdated(App* app)
 	Lock l;
 	defer l.free();
 	if (!open_lock(app, &s, &l, "outdated", "")) return 1;
-	String cache = sys::tcache_dir() ?? "";
+	String? cache = sys::tcache_dir();
+	if (catch cache)
+	{
+		app.ui.error("cannot find a cache directory: set C3RO_CACHE");
+		return 1;
+	}
+	// the mirrors are fetched: projects resolving at the same time share them
+	File? cache_lock = lock_cache(app);
+	defer if (try cache_lock) (void)cache_lock.close();
 	List{String[3]} rows; // { name, current, newer }
 	rows.tinit();
 	foreach (&e : l.entries)
