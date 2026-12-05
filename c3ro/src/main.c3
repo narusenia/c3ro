@@ -12,7 +12,7 @@ const String HELP = `
     test              Build and run the tests (runner options after --, such as --test-show-output)
     clean             Remove build output (--deps: also .c3ro/)
     fmt               Format the sources with c3fmt (--check: only report unformatted files)
-    package           Build the source-lib targets into dist/<name>-<version>.c3l
+    package           Build the source-lib targets into dist/<name>-<version>.c3l (--bundle: see below)
     add <spec>        Add a dependency: ./path, github:user/repo[@tag|#rev], a git URL, or ns/name@version
     remove <name>     Remove a dependency
     fetch             Get every dependency as c3ro.lock says (creates it when missing)
@@ -45,6 +45,10 @@ const String HELP = `
   build
     --target <os-arch>  Cross-build, such as linux-x64 or macos-x64 (output in <output>/<os-arch>)
 
+  package
+    --bundle          Pack one library and every library it needs into dist/bundle/<name>.c3l
+    --name <name>     With --bundle: name of the library (default: the source-lib target's)
+
   add
     --name <name>     Name in c3ro.json (default: the library's own name)
     --tag, --rev, --branch <ref>   Which commit of a git dependency
@@ -59,6 +63,7 @@ fn int main(String[] args)
 	AddOptions add_opts;
 	bool clean_deps;
 	bool fmt_check;
+	bool bundle;
 	List{String} words;
 	words.tinit();
 	String[] rest;
@@ -114,6 +119,8 @@ fn int main(String[] args)
 				clean_deps = true;
 			case "--check":
 				fmt_check = true;
+			case "--bundle":
+				bundle = true;
 			case "--name":
 			case "--tag":
 			case "--rev":
@@ -221,7 +228,7 @@ fn int main(String[] args)
 			return cmd_test(&app, arg, extra.array_view());
 		case "clean": return cmd_clean(&app, clean_deps);
 		case "fmt": return cmd_fmt(&app, fmt_check);
-		case "package": return cmd_package(&app);
+		case "package": return cmd_package(&app, bundle, add_opts.name);
 		case "add":
 			if (!arg.len)
 			{
