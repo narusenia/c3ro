@@ -29,6 +29,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`tree`](#tree-why-and-outdated) | Show the resolved dependency tree |
 | [`why <name>`](#tree-why-and-outdated) | Show which packages and libraries ask for a library |
 | [`outdated`](#tree-why-and-outdated) | List dependencies with newer tags, versions or branch commits |
+| [`cache [list\|clean\|prune]`](#cache) | Show or empty the shared cache |
 | [`search [query]`](#search-and-info) | List registry libraries |
 | [`info <ns/name>`](#search-and-info) | Show a registry library's versions and checksums |
 | [`workspace init`](#workspace-init) | Make the current directory a workspace root |
@@ -206,6 +207,16 @@ They first update `c3ro.lock` as `build` would, then print to stdout.
 - `tree`: each package, then the libraries it asks for, nested, with where each comes from. A library already shown is marked `(*)`
 - `why <name>`: every chain from a package to the library, such as `cli → core → leaf`
 - `outdated`: git dependencies on a tag that has a higher version-like tag (`v1.10` is higher than `v1.9`), git dependencies on a branch that moved, and registry libraries with a newer version. It changes nothing: move a branch with `update <name>`, and change the tag or version in `c3ro.json`
+
+## cache
+
+```text
+c3ro cache [list]
+c3ro cache clean
+c3ro cache prune [--days <n>]
+```
+
+`list` (the default) prints the cache directory and how many entries and bytes `git/`, `src/`, `built/` and `registry/` hold. c3ro marks the entries a build uses; `prune` removes those no build used for 30 days (or `--days <n>`), and `clean` removes them all. Both wait for projects that are resolving dependencies. What is removed comes back on the next build that needs it; until then, plain `c3c build` in such a project needs `c3ro fetch`.
 
 ## search and info
 

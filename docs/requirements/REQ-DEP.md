@@ -302,3 +302,31 @@ The three commands first bring `c3ro.lock` in line with `c3ro.json` as `build` d
 ### Dependencies
 
 - REQ-DEP-005, REQ-DEP-007
+
+## REQ-DEP-012: `cache`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-012 |
+| Priority | Could |
+| Status | Draft |
+
+### Description
+
+The cache (REQ-DEP-008) is shared by every project and grows; c3ro removes from it only when asked.
+
+- `c3ro cache` or `cache list` prints the cache directory and, for `git/`, `src/`, `built/` and `registry/`, the number of entries and their size
+- Each time a dependency resolves, c3ro marks the entries it used (the mirror, the checkout, the recipe build, the registry file) in `<cache>/used/<kind>/<entry>`
+- `cache prune` removes entries not marked for 30 days (`--days <n>`); an entry without a mark counts from its own time. `cache clean` removes every entry and the marks
+- Both hold `<cache>/lock`, so no project resolves meanwhile. Removed entries come back on the next build of a project that needs them; `.c3ro/deps` links point nowhere until then, so plain `c3c build` needs `c3ro fetch` first
+
+### Acceptance criteria
+
+- [x] `cache list` counts the mirrors and checkouts of a project
+- [x] `cache prune` keeps entries used now; with their marks dated 2000, `--days 7` removes them and keeps the mirrors still in use
+- [x] `cache clean` empties the cache but its lock, and the next build fetches again
+- [x] An unknown `cache` command exits 2
+
+### Dependencies
+
+- REQ-DEP-008

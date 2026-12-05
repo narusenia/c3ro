@@ -120,5 +120,5 @@ One entry per library, sorted by name: where it comes from, what was asked (`tag
 | `.c3ro/deps/<name>.c3l` | A link to each library (in the cache, or the path dependency's output). Removed by `clean --deps` |
 | `.c3ro/lock` | Held by a running c3ro, so several can run in one project. `clean --deps` keeps it |
 | `.c3ro/built/` | Libraries that recipes built from path dependencies |
-| Cache (`C3RO_CACHE`, else `$XDG_CACHE_HOME/c3ro` or `~/.cache/c3ro`, `%LOCALAPPDATA%\c3ro` on Windows) | Git mirrors (`git/`), checkouts (`src/`), recipe builds (`built/`) and registry downloads (`registry/`), shared by all projects; `lock` there is held while a project resolves dependencies. c3ro never removes it |
+| Cache (`C3RO_CACHE`, else `$XDG_CACHE_HOME/c3ro` or `~/.cache/c3ro`, `%LOCALAPPDATA%\c3ro` on Windows) | Git mirrors (`git/`), checkouts (`src/`), recipe builds (`built/`) and registry downloads (`registry/`), shared by all projects; `lock` there is held while a project resolves dependencies, and `used/` records when a build last used each entry. Only `c3ro cache clean` and `cache prune` remove anything |
 | `dist/` | `c3ro package`'s `.c3l` files, and `dist/bundle/` for `--bundle` (git-ignored by `new`) |
