@@ -169,6 +169,25 @@ echo "$out" | grep -q 'git .*fetch\|git clone --quiet --mirror' && fail "--offli
 out=$(C3RO_CACHE="$work/empty" "$c3ro" --offline fetch 2>&1) && fail "--offline fetch with an empty cache passed"
 echo "$out" | grep -q 'is not in the cache, and --offline does not fetch it' || fail "--offline git message: $out"
 
+# REQ-DEP-011: tree, why and outdated read c3ro.lock
+cd "$work"
+"$c3ro" -q new insp --vcs none
+cd insp
+"$c3ro" -q add "file:///${work#/}/strutil@v1" && "$c3ro" -q add "file:///${work#/}/twice-lib" || fail "add for tree"
+out=$("$c3ro" -q tree) || fail "tree"
+echo "$out" | head -1 | grep -qx 'insp' || fail "tree root: $out"
+echo "$out" | grep -q '── strutil  git tag:v1 ' || fail "tree strutil: $out"
+echo "$out" | grep -q '── twice  git branch:main ' || fail "tree twice: $out"
+[ "$("$c3ro" -q why strutil)" = "insp → strutil" ] || fail "why strutil: $("$c3ro" -q why strutil)"
+"$c3ro" -q why nope 2>/dev/null && fail "why of an unknown library"
+out=$("$c3ro" outdated 2>&1) || fail "outdated: $out"
+echo "$out" | grep -q 'every dependency is up to date' || fail "outdated when up to date: $out"
+(cd "$work/strutil" && git tag v1.5 && git tag not-a-version)
+(cd "$work/twice-lib" && echo x >> src/twice.c3 && git commit -qam more)
+out=$("$c3ro" -q outdated) || fail "outdated with newer ones"
+echo "$out" | grep -Eq '^strutil +v1 +v1.5$' || fail "outdated tag: $out"
+echo "$out" | grep -Eq '^twice +main [0-9a-f]{7} +main [0-9a-f]{7}$' || fail "outdated branch: $out"
+
 # -v shows the git commands for dependencies too
 cd "$work/app"
 rm -rf .c3ro

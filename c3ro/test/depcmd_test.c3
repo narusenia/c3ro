@@ -61,3 +61,12 @@ fn void packed_library_names_drop_the_version() @test
 	defer k.free();
 	test::eq(k.name, "my_kit");
 }
+
+fn void versions_compare_by_number() @test
+{
+	test::eq(c3ro::compare_versions("v1.10", "v1.9"), 1);
+	test::eq(c3ro::compare_versions("1.2", "1.2.0"), 0);
+	test::eq(c3ro::compare_versions("v1", "v1.5"), -1);
+	test::eq(c3ro::compare_versions("2.0.0-rc1", "1.9"), 1);
+	test::eq(c3ro::compare_versions("main", "v1"), -2);
+}

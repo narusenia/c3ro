@@ -65,6 +65,11 @@ out=$("$c3ro" build --exclude nope 2>&1) && fail "--exclude of an unknown member
 echo "$out" | grep -q "no member named 'nope'" || fail "--exclude nope: $out"
 rc=0; "$c3ro" build -p cli --exclude util >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || fail "-p with --exclude: exit $rc"
+# why lists every chain, through members and libraries; tree shows each member
+out=$("$c3ro" -q why leaf) || fail "why leaf"
+[ "$(echo "$out" | sort | tr '\n' ';')" = "cli → core → leaf;cli → leaf;core → leaf;" ] || fail "why leaf: $out"
+out=$("$c3ro" -q tree) || fail "tree in a workspace"
+echo "$out" | grep -qx 'cli' && echo "$out" | grep -qx 'core' && echo "$out" | grep -q '── leaf  git tag:v1 .* (\*)' || fail "workspace tree: $out"
 # a cross build from the root: every member for the target, with the root's .c3ro/cc
 cross=""
 if [ "$(uname)" = Darwin ]; then
