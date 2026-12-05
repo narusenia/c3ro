@@ -88,7 +88,7 @@ An object of [c3fmt](https://github.com/lmichaudel/c3fmt)'s settings with string
 c3ro reads `project.json` (targets, `sources`, `test-sources`, `output`, `version`, `opt`) and changes only two keys, as a text edit that keeps comments, trailing commas and formatting:
 
 - `dependency-search-paths` gets `.c3ro/deps` (in a workspace member, the root's, such as `../../.c3ro/deps`)
-- `dependencies` lists the resolved libraries
+- `dependencies` lists the resolved libraries. Names you wrote there yourself, such as a library in `lib/`, stay in front: c3ro changes only the names it put there (those in `c3ro.lock` or `.c3ro/deps/`)
 
 So plain `c3c build` and editors see the dependencies after `c3ro fetch`. c3ro prints `project.json updated` when it changes the file.
 

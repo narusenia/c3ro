@@ -155,7 +155,7 @@ A lock file that matches `c3ro.json` is used as is by `build`, `run`, `test`, `p
 So that plain `c3c build` and editors (ccu-lsp) see dependencies, c3ro writes two keys of `project.json` (ADR-0007):
 
 - `dependency-search-paths` contains `.c3ro/deps`
-- `dependencies` lists the names of all resolved libraries
+- `dependencies` lists the names of all resolved libraries, after the names written there by hand. A name is c3ro's when it was in `c3ro.lock` or `.c3ro/deps/` before the run; the others (such as a library in `lib/` of a c3c project) stay
 
 The change is a text edit of those two values only. Comments, trailing commas, key order and formatting elsewhere stay byte-identical. When a key is missing it is inserted as the first member of the object (always valid JSON, whatever follows). c3ro prints `project.json updated` when it changes the file.
 
@@ -164,6 +164,7 @@ The change is a text edit of those two values only. Comments, trailing commas, k
 - [x] A `project.json` with comments and trailing commas keeps them after `c3ro add`
 - [x] `c3c build` works without c3ro after `c3ro fetch`
 - [x] No write happens when the values are already correct
+- [x] A dependency written by hand (`lib/handlib.c3l`) stays through `add` and `remove` of c3ro dependencies
 
 ### Dependencies
 
