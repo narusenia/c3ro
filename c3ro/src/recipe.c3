@@ -153,13 +153,12 @@ fn String? run(String file, String shown, String source_dir, String built, Tasks
 
 <*
  REQ-CLI-010: run the Lua task `file` in `dir` with the recipe API (`c3ro.run`, `c3ro.fs`, `c3ro.env`, ...) and
- `c3ro.args`; the commands' output is shown as it comes, and `c3ro.out_dir` is `<dir>/.c3ro/task`. On failure
+ `c3ro.args`; the commands' output is shown as it comes, and `c3ro.out_dir` is `out_dir`. On failure
  `last_error` says why. Temp memory.
 *>
-fn void? run_task(String file, String shown, String dir, String[] args, String target, String cc)
+fn void? run_task(String file, String shown, String dir, String out_dir, String[] args, String target, String cc)
 {
 	String text = (String)file::load_temp(file) ?? fail(string::tformat("cannot read %s", file))~!;
-	String out_dir = dir.tconcat("/.c3ro/task");
 	path::mkdir(path::tnew(out_dir)!, true) ?? fail(string::tformat("cannot create %s", out_dir))~!;
 	lua::State* l = lua::new_state();
 	if (!l) return fail("cannot create a Lua state")~;

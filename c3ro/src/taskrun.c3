@@ -6,8 +6,30 @@ import c3ro::ui, c3ro::manifest, c3ro::recipe, c3ro::toolchain, c3ro::sys;
 <* `word` quoted for the shell that runs string tasks. Temp memory. *>
 fn String tshell_quote(String word) @local
 {
-	if (env::WIN32) return word.contains(" ") || word.contains("\"") ? string::tformat("\"%s\"", word.treplace("\"", "\\\"")) : word;
+	if (env::WIN32) return !word.len || word.contains(" ") || word.contains("\t") ? string::tformat("\"%s\"", word) : word;
 	return string::tformat("'%s'", word.treplace("'", "'\\''"));
+}
+
+<* cmd cannot be given these safely inside an argument (it expands or acts on them even in quotes). *>
+fn bool cmd_special(String word) @local
+{
+	foreach (c : word)
+	{
+		switch (c)
+		{
+			case '"':
+			case '&':
+			case '|':
+			case '<':
+			case '>':
+			case '^':
+			case '%':
+			case '!':
+			case '(':
+			case ')': return true;
+		}
+	}
+	return false;
 }
 
 fn int cmd_task(App* app, String name, String[] args)
@@ -53,7 +75,9 @@ fn int cmd_task(App* app, String name, String[] args)
 		String file = found.value[4..];
 		String abs = sys::is_abs(file) ? file : string::tformat("%s/%s", p.root, file);
 		app.ui.command({ "lua", file });
-		if (catch recipe::run_task(abs, p.tshown(abs), p.root, args, recipe::ttarget(), ""))
+		// .c3ro/ is the root's only, also in a workspace member (REQ-WS-002)
+		String out = s.root().root.tconcat("/.c3ro/task");
+		if (catch recipe::run_task(abs, sys::is_abs(file) ? file : p.tshown(file), p.root, out, args, recipe::ttarget(), ""))
 		{
 			app.ui.error(string::tformat("task %s failed:\n%s", name, recipe::last_error));
 			return 1;
@@ -69,6 +93,16 @@ fn int cmd_task(App* app, String name, String[] args)
 	}
 	else
 	{
+		if (env::WIN32)
+		{
+			foreach (a : args)
+			{
+				if (!cmd_special(a)) continue;
+				app.ui.error(string::tformat("'%s' cannot be passed to cmd safely", a));
+				app.ui.hint("write the task as a list of words, which runs without a shell");
+				return 2;
+			}
+		}
 		DString line = dstring::temp();
 		line.append(found.value);
 		foreach (a : args) line.appendf(" %s", tshell_quote(a));
