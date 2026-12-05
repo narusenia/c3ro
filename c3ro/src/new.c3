@@ -202,10 +202,25 @@ fn int adopt_c3c_project(App* app, NewOptions opts) @local
 		return 1;
 	}
 	p.free();
+	String? cwd = current_dir(app);
+	if (catch cwd) return 1;
+	// inside a workspace it becomes a member: c3c comes from the root (REQ-WS-002)
+	String ws_root = tworkspace_around(cwd);
+	if (ws_root.len && ws_root == cwd)
+	{
+		app.ui.error("this is a workspace root; add the package from its own directory");
+		return 1;
+	}
+	if (ws_root.len) ws_root = ws_root.tcopy();
 	String c3c_version = toolchain::version() ?? "";
 	defer if (c3c_version.len) c3c_version.free(mem);
+	if (!c3c_version.len && opts.mise)
+	{
+		c3c_missing(app);
+		return 1;
+	}
 	if (!c3c_version.len) app.ui.warn("c3c not found; c3ro.json will not name a c3c version");
-	String c3ro_json = c3c_version.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version)
+	String c3ro_json = c3c_version.len && !ws_root.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version)
 		: "{\n  \"dependencies\": {}\n}\n";
 	if (catch err = write_file("c3ro.json", c3ro_json))
 	{
@@ -225,10 +240,15 @@ fn int adopt_c3c_project(App* app, NewOptions opts) @local
 			return 1;
 		}
 	}
-	if (opts.mise && c3c_version.len && !file::exists("mise.toml"))
+	if (opts.mise && !file::exists("mise.toml"))
 	{
-		(void)write_file("mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", c3c_version));
+		if (catch err = write_file("mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", c3c_version)))
+		{
+			app.ui.error(string::tformat("cannot write mise.toml (%s)", err));
+			return 1;
+		}
 	}
+	if (ws_root.len && !register_member(app, ws_root, cwd)) return 1;
 	app.ui.ok("Created c3ro.json for the c3c project; project.json and its dependencies are kept");
 	if (app.ui.normal())
 	{
