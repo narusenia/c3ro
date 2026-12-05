@@ -21,7 +21,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`test [target] [-- options]`](#test) | Build and run the tests |
 | [`clean`](#clean) | Remove build output |
 | [`fmt`](#fmt) | Format the sources with c3fmt |
-| [`package`](#package) | Build the source-lib targets into `dist/<name>-<version>.c3l` |
+| [`package`](#package) | Build the source-lib targets into `dist/<name>-<version>.c3l`, or one library with everything it needs into `dist/bundle/<name>.c3l` (`--bundle`) |
 | [`add <spec>`](#add) | Add a dependency |
 | [`remove <name>`](#remove) | Remove a dependency |
 | [`fetch`](#fetch) | Get every dependency as `c3ro.lock` says |
