@@ -181,4 +181,19 @@ printf 'module hand;\nimport std::io, handlib;\nfn void main() { io::printn(hand
 "$c3ro" -q remove util || fail "remove next to a hand-written dependency"
 grep -q '"dependencies": \[ "handlib" \]' project.json || fail "remove changed the hand-written dependency: $(cat project.json)"
 [ "$("$c3ro" -q run)" = "5" ] || fail "run with the hand-written dependency only"
+# a packed .c3l file is a path dependency; its file name may carry the version
+cd "$work"
+"$c3ro" -q new seven --kind source-lib --vcs none
+printf 'module seven;\nfn int seven() => 7;\n' > seven/src/seven.c3
+(cd seven && "$c3ro" -q package) || fail "package seven"
+"$c3ro" -q new packed --vcs none
+cd packed
+mkdir vendor && cp ../seven/dist/seven-0.1.0.c3l vendor/
+"$c3ro" -q add ./vendor/seven-0.1.0.c3l || fail "add a .c3l file"
+grep -q '"seven": { "path": "vendor/seven-0.1.0.c3l" }' c3ro.json || fail "c3l file in c3ro.json: $(cat c3ro.json)"
+printf 'module packed;\nimport std::io, seven;\nfn void main() { io::printn(seven::seven()); }\n' > src/main.c3
+[ "$("$c3ro" -q run)" = "7" ] || fail "run with a .c3l file dependency"
+printf 'not a zip' > vendor/bad.c3l
+out=$("$c3ro" add ./vendor/bad.c3l 2>&1) && fail "a broken .c3l was added"
+echo "$out" | grep -q 'is not a .c3l (zip) file' || fail "broken .c3l: $out"
 echo "deps e2e ok"

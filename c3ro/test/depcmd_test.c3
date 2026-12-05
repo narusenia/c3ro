@@ -47,3 +47,17 @@ fn void rejects_conflicting_refs() @test
 	assert(!@ok(c3ro::parse_spec("word", &none)));
 	assert(!@ok(c3ro::parse_spec("c3lang/raylib6", &none)));
 }
+
+fn void packed_library_names_drop_the_version() @test
+{
+	foreach (s : (String[]) { "./vendor/foo-0.1.0.c3l", "./foo-v2.c3l", "./foo.c3l" })
+	{
+		Dep d = spec(s);
+		defer d.free();
+		assert(d.source == PATH);
+		test::eq(d.name, "foo");
+	}
+	Dep k = spec("./my-kit.c3l");
+	defer k.free();
+	test::eq(k.name, "my_kit");
+}
