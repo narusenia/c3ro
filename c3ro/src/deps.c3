@@ -18,6 +18,30 @@ const String DEPS_DIR = ".c3ro/deps";
 <* `--offline`: dependencies come from the cache only; anything not there fails instead of being fetched. *>
 bool offline;
 
+<* REQ-LUA-005: a recipe of a dependency that "policy": "ask" stopped: { dependency, sha256, file as shown }. *>
+struct Untrusted
+{
+	String name;
+	String sha;
+	String shown;
+}
+
+<* The recipes the running sync_all stopped at, for Scope.sync to ask about; heap. *>
+List{Untrusted} untrusted;
+Mutex untrusted_lock @local;
+Manifest* trust_settings @local;
+
+fn void clear_untrusted()
+{
+	foreach (u : untrusted)
+	{
+		u.name.free(mem);
+		u.sha.free(mem);
+		u.shown.free(mem);
+	}
+	untrusted.clear();
+}
+
 <* Per-dependency failure text, shown after the spinner line. Temp memory. *>
 tlocal String dep_error @local;
 
@@ -382,6 +406,18 @@ fn String? recipe_lib(
 		built = string::tformat("%s/.c3ro/built/%s-%s-%s-%s", p.root, tsanitize(d.name), files[:12], (*sha)[:12], p.ttarget());
 	}
 	if (try lib = recipe::tcached(built)) return lib;
+	if (from_dep && trust_settings)
+	{
+		String policy = trust_settings.recipe_policy.len ? trust_settings.recipe_policy : "ask";
+		if (policy == "deny") return fail_dep(string::tformat("%s of %s is a recipe of a dependency, and \"recipes\" denies those", shown, d.name))~;
+		if (policy == "ask" && !trust_settings.trusts(d.name, *sha))
+		{
+			untrusted_lock.lock();
+			untrusted.push({ d.name.copy(mem), sha.copy(mem), shown.copy(mem) });
+			untrusted_lock.unlock();
+			return fail_dep(string::tformat("the recipe %s of %s (sha256 %s) is not trusted yet", shown, d.name, *sha))~;
+		}
+	}
 	if (from_dep)
 	{
 		String notice = string::tformat("  !  running %s from %s (recipes are not sandboxed)\n", shown, d.name);
@@ -981,6 +1017,12 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 {
 	syncing = pkgs;
 	defer syncing = { };
+	trust_settings = settings;
+	defer trust_settings = null;
+	if (!untrusted.allocator) untrusted.init(mem);
+	clear_untrusted();
+	(void)untrusted_lock.init();
+	defer (void)untrusted_lock.destroy();
 	Lock l;
 	defer l.free();
 	if (catch l.load(p.root))

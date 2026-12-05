@@ -161,6 +161,7 @@ fn void check_member(Scope* s, Manifest* m, Member* mb) @local
 	if (m.fetch_url.len) keys.push("fetch-url");
 	if (m.cc.len()) keys.push("cc");
 	if (m.fmt.len()) keys.push("fmt");
+	if (m.recipe_policy.len || m.trusted.len()) keys.push("recipes");
 	if (keys.len()) s.warn(
 		string::tformat(
 			"%s/c3ro.json: %s ignored in a workspace member; set it in the root's c3ro.json",
@@ -288,7 +289,54 @@ fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adop
 			return false;
 		}
 	}
-	return sync_all(app, self.root(), &self.manifests[0], self.pkgs.array_view(), mode, only, adopt, adopt_pkg);
+	// REQ-LUA-005: a recipe of a dependency not trusted yet is asked about in a terminal, then resolution goes again
+	for (int round = 0; round < 16; round++)
+	{
+		if (sync_all(app, self.root(), &self.manifests[0], self.pkgs.array_view(), mode, only, adopt, adopt_pkg)) return true;
+		if (!untrusted.len()) return false;
+		if (!app.ui.term.tty || !io::stdin().isatty())
+		{
+			app.ui.hint("recipes of dependencies run any code: trust one in a terminal when c3ro asks, or list it in the root's c3ro.json:");
+			foreach (u : untrusted) app.ui.hint(string::tformat("  \"recipes\": { \"trusted\": { \"%s\": \"%s\" } }", u.name, u.sha));
+			return false;
+		}
+		foreach (u : untrusted)
+		{
+			bool? yes = app.ui.term.confirm(string::tformat("Run %s for %s? It is not sandboxed", u.shown, u.name), false);
+			if (catch yes) return false;
+			if (!yes) return false;
+			if (!trust(app, self.root().root, &self.manifests[0], u)) return false;
+		}
+	}
+	return false;
+}
+
+<* Record `u` as trusted in the root's c3ro.json on disk (not the copy in memory, which a failed `add` must not save) and in `m`. *>
+fn bool trust(App* app, String root, Manifest* m, Untrusted u) @local
+{
+	Manifest disk;
+	defer disk.free();
+	if (catch disk.load(root))
+	{
+		app.ui.error("cannot read c3ro.json to trust the recipe");
+		return false;
+	}
+	for (sz i = disk.trusted.len(); i > 0; i--)
+	{
+		if (disk.trusted[i - 1][0] != u.name) continue;
+		disk.trusted[i - 1][0].free(mem);
+		disk.trusted[i - 1][1].free(mem);
+		disk.trusted.remove_at(i - 1);
+	}
+	disk.trusted.push({ u.name.copy(mem), u.sha.copy(mem) });
+	if (catch disk.save(root))
+	{
+		app.ui.error("cannot write c3ro.json");
+		return false;
+	}
+	m.trusted.push({ u.name.copy(mem), u.sha.copy(mem) });
+	app.ui.ok(string::tformat("trusted the recipe of %s in c3ro.json", u.name));
+	return true;
 }
 
 <* The header's detail: the optimization level of the one package, or how many members. Temp memory. *>

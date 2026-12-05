@@ -51,6 +51,15 @@ struct Manifest
 	List{String} members; // paths and globs of the members; heap
 	String ws_output; // REQ-WS-005: "output" of "workspace": members build into <root>/<ws_output>/<member>; heap
 	String error; // why parsing failed (heap), for the message
+	String recipe_policy; // REQ-LUA-005: "policy" of "recipes": ask (also when empty), allow or deny; root only; heap
+	List{String[2]} trusted; // REQ-LUA-005: { dependency, sha256 } of recipes of dependencies allowed to run; heap
+}
+
+<* REQ-LUA-005: the recipe with this sha256 may run for dependency `name`. *>
+fn bool Manifest.trusts(&self, String name, String sha)
+{
+	foreach (t : self.trusted) if (t[0] == name && t[1] == sha) return true;
+	return false;
 }
 
 <* The version of a registry spec `ns/name@version`, or "". *>
@@ -117,6 +126,13 @@ fn void Manifest.free(&self)
 	self.fmt.free();
 	foreach (s : self.members) s.free(mem);
 	self.members.free();
+	foreach (t : self.trusted)
+	{
+		t[0].free(mem);
+		t[1].free(mem);
+	}
+	self.trusted.free();
+	self.recipe_policy.free(mem);
 	self.c3c.free(mem);
 	self.ws_output.free(mem);
 	self.fetch_url.free(mem);
@@ -163,6 +179,7 @@ fn void? Manifest.parse(&self, String text)
 	if (!self.cc.allocator) self.cc.init(mem);
 	if (!self.fmt.allocator) self.fmt.init(mem);
 	if (!self.members.allocator) self.members.init(mem);
+	if (!self.trusted.allocator) self.trusted.init(mem);
 	@pool()
 	{
 		Object*? root = json::tparse(text);
@@ -218,6 +235,48 @@ fn void? Manifest.parse(&self, String text)
 							self.fmt.push({ k.copy(mem), setting.copy(mem), v.is_string() });
 						}
 					};
+				case "recipes":
+					if (!value.is_map())
+					{
+						bad = "\"recipes\" must be an object such as { \"policy\": \"ask\" }";
+						break;
+					}
+					value.@each_entry(; String k, Object* v)
+					{
+						if (k == "policy")
+						{
+							if (!v.is_string() || (v.s != "ask" && v.s != "allow" && v.s != "deny"))
+							{
+								bad = "\"policy\" of \"recipes\" must be \"ask\", \"allow\" or \"deny\"";
+							}
+							else
+							{
+								replace(&self.recipe_policy, v.s);
+							}
+						}
+						else if (k == "trusted" && v.is_map())
+						{
+							v.@each_entry(; String name, Object* sha)
+							{
+								if (!sha.is_string() || sha.s.len != 64)
+								{
+									bad = string::tformat("\"trusted\" recipe of \"%s\" must be its sha256", name);
+								}
+								else
+								{
+									self.trusted.push({ name.copy(mem), sha.s.copy(mem) });
+								}
+							};
+						}
+						else if (k == "trusted")
+						{
+							bad = "\"trusted\" of \"recipes\" must be an object of dependency: sha256";
+						}
+						else
+						{
+							bad = tunknown(string::tformat("\"%s\" in \"recipes\"", k));
+						}
+					};
 				case "workspace":
 					self.workspace = true;
 					if (!value.is_map())
@@ -268,6 +327,7 @@ fn void? Manifest.parse(&self, String text)
 	quicksort(self.deps.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
 	quicksort(self.overrides.array_view(), fn int (Dep a, Dep b) => a.name.compare_to(b.name));
 	quicksort(self.fmt.array_view(), fn int (FmtOption a, FmtOption b) => a.key.compare_to(b.key));
+	quicksort(self.trusted.array_view(), fn int (String[2] a, String[2] b) => a[0].compare_to(b[0]));
 }
 
 <* A relative path without "." or ".." segments. *>
@@ -412,6 +472,18 @@ fn String Manifest.tformat(&self)
 	{
 		out.append("  \"fmt\": {");
 		foreach (i, f : self.fmt) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(f.key), f.text ? jsonw::tquote(f.value) : f.value);
+		out.append(" },\n");
+	}
+	if (self.recipe_policy.len || self.trusted.len())
+	{
+		out.append("  \"recipes\": {");
+		if (self.recipe_policy.len) out.appendf(" \"policy\": %s%s", jsonw::tquote(self.recipe_policy), self.trusted.len() ? "," : "");
+		if (self.trusted.len())
+		{
+			out.append(" \"trusted\": {");
+			foreach (i, t : self.trusted) out.appendf("%s\n    %s: %s", i ? "," : "", jsonw::tquote(t[0]), jsonw::tquote(t[1]));
+			out.append("\n  }");
+		}
 		out.append(" },\n");
 	}
 	if (self.workspace)
