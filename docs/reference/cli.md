@@ -122,9 +122,19 @@ Formats the `.c3` and `.c3i` files of `"sources"` and `"test-sources"` in `proje
 
 ```text
 c3ro package [--locked]
+c3ro package --bundle [-p <member>] [--name <name>] [--locked]
 ```
 
 Builds every source-lib target and copies it to `dist/<name>-<version>.c3l` at the project or workspace root, for a release page or for users of c3c alone. `<version>` is `"version"` of `project.json`; a library without one fails. Dependencies are not bundled: c3c names them in the `.c3l`'s `manifest.json`. In a workspace, members without a source-lib target are skipped.
+
+With `--bundle`, it packs one library and every library it needs (members, git, registry and recipe-built libraries, as `c3ro.lock` records them) into `dist/bundle/<name>.c3l`. A user of c3c alone then lists one library and keeps the file name as it is. In a workspace with more than one library, pick it with `-p`.
+
+| Option | Meaning |
+|--------|---------|
+| `--bundle` | One `.c3l` with every library it needs |
+| `--name <name>` | With `--bundle`: the library's name and file name (default: the source-lib target's name) |
+
+Each library goes below `<lib>/` in the bundle, and their linked libraries into one `linked-libs/`. The bundle supports the targets every library supports. It fails when two libraries have a module or a linked library file of the same name, when C sources have different `cflags`, or when a library uses a manifest key that applies to all of a library (`exec`, `cc`, `templates`, per-target `cflags`).
 
 ## add
 

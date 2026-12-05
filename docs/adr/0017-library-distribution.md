@@ -14,7 +14,7 @@ A workspace (ADR-0012) often holds libraries meant for other projects, such as c
 - Path dependencies between members inside the fetched repository become requests for the same repository and ref, so the lock stays portable and siblings come from the same commit
 - Versions follow the repository's tags; c3ro does not tie member versions to tags. A git dependency fixes a commit of the whole repository, so a member's own tag would not pin its siblings
 - `c3ro package` builds the source-lib targets of the chosen packages into `dist/<name>-<version>.c3l` at the root; dependencies outside the workspace are not bundled, only named in the `.c3l` manifest. Uploading is left to the user's CI
-- Rejected: a `"dir"` key for subdirectories (breaks when members move, and names already identify members), per-member tags with checks, bundling other people's libraries into `dist/`, `gh release upload` from c3ro
+- Rejected: a `"dir"` key for subdirectories (breaks when members move, and names already identify members), per-member tags with checks, bundling other people's libraries into `dist/` (later added as `--bundle`, in `dist/bundle/`: ADR-0019), `gh release upload` from c3ro
 
 ## Consequences
 

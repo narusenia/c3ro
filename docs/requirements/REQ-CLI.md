@@ -207,6 +207,7 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 - Packages are chosen as for `build` (REQ-WS-003); in a workspace the members without a source-lib target are skipped. With nothing to package, it fails
 - `<version>` is `"version"` of the member's `project.json`; a library without one fails before anything is built
 - Dependencies are not bundled: c3c lists their names in the `.c3l`'s `manifest.json`, and libraries of the same workspace are packaged next to it
+- `--bundle` instead packs one library and every library it needs into `dist/bundle/<name>.c3l` (ADR-0019); `<name>` is the target's name or `--name`. A clash (a module or linked library file in two libraries, C sources with different `cflags`, no common target, a key that cannot be merged) fails
 - `dist/` is in the `.gitignore` that `new` writes
 
 ### Acceptance criteria
@@ -214,6 +215,8 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 - [x] In a workspace with the libraries alpha and beta and a program, `package` at the root writes `dist/alpha-0.1.0.c3l` and `dist/beta-0.1.0.c3l` and nothing for the program
 - [x] Inside a member, `package` packages that member only; for a program it fails
 - [x] A library without `"version"` fails
+- [x] `package --bundle -p ui` in a workspace where ui needs a sibling member and a recipe-built C library writes `dist/bundle/ui.c3l`, and plain c3c builds and runs a program with only that file
+- [x] `--bundle` with two libraries fails and asks for `-p`; a module in two libraries fails
 
 ### Dependencies
 
