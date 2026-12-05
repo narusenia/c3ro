@@ -27,6 +27,7 @@ const String HELP = `
     -v, --verbose     Also print every command and c3c's raw output
     --strict          Fail when c3c differs from c3ro.json
     --locked          build, run, test, package: fail when c3ro.lock does not match instead of updating it
+    --offline         Use only dependencies in the cache; fail instead of fetching
     -p <member>       In a workspace: work on this member
     --workspace       In a workspace: work on every member
     --exclude <m>     In a workspace: every member but these (repeat it, or a,b)
@@ -88,6 +89,8 @@ fn int main(String[] args)
 				app.strict = true;
 			case "--locked":
 				app.locked = true;
+			case "--offline":
+				offline = true;
 			case "--workspace":
 				app.all = true;
 			case "--exclude":
@@ -213,6 +216,11 @@ fn int main(String[] args)
 	if (app.locked && cmd != "build" && cmd != "run" && cmd != "test" && cmd != "package")
 	{
 		app.ui.error(string::tformat("--locked works with build, run, test and package only, not %s", cmd));
+		return 2;
+	}
+	if (offline && (cmd == "search" || cmd == "info"))
+	{
+		app.ui.error(string::tformat("%s asks the registry, so it does not work with --offline", cmd));
 		return 2;
 	}
 	if (app.opt.len && cmd != "build" && cmd != "run" && cmd != "test")

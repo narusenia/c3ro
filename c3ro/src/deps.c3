@@ -15,6 +15,9 @@ enum SyncMode
 
 const String DEPS_DIR = ".c3ro/deps";
 
+<* `--offline`: dependencies come from the cache only; anything not there fails instead of being fetched. *>
+bool offline;
+
 <* Per-dependency failure text, shown after the spinner line. Temp memory. *>
 tlocal String dep_error @local;
 
@@ -76,6 +79,12 @@ fn void? mkdir_all(String dir) @local
 <* Clone the mirror, or fetch into it. *>
 fn void? git_fetch(String url, String mirror) @local
 {
+	if (offline)
+	{
+		// what the mirror already has is all there is
+		if (file::is_dir(mirror)) return;
+		return fail_dep(string::tformat("%s is not in the cache, and --offline does not fetch it", url))~;
+	}
 	if (file::is_dir(mirror))
 	{
 		git({ "--git-dir", mirror, "fetch", "--quiet", "--prune", "--force", "--tags", "origin" })!;
@@ -253,6 +262,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 			(void)file::delete(cached);
 		}
 	}
+	if (offline) return fail_dep(string::tformat("%s is not in the cache, and --offline does not fetch it", spec))~;
 	String tmp = string::tformat("%s/registry/tmp-%s", cache, tsanitize(spec));
 	if (file::is_dir(tmp)) path::rmtree(path::tnew(tmp)!)!;
 	mkdir_all(tmp) ?? fail_dep(string::tformat("cannot create %s", tmp))~!;
@@ -451,6 +461,11 @@ fn String? materialize(
 				commit = locked.commit;
 				if (!file::is_dir(mirror) || !@ok(git_output({ "--git-dir", mirror, "cat-file", "-e", commit.tconcat("^{commit}") })))
 				{
+					if (offline && file::is_dir(
+						mirror
+					)) return fail_dep(
+						string::tformat("commit %s of %s is not in the cache, and --offline does not fetch it", commit[:7], d.location)
+					)~;
 					git_fetch(d.location, mirror)!;
 				}
 				*detail = string::tformat("%s  cached", commit[:7]);
