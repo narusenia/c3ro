@@ -85,4 +85,11 @@ echo "$out" | grep -q 'c3ro.lock does not match c3ro.json' || fail "stale lock m
 out=$("$c3ro" build 2>&1) || fail "build with a stale lock: $out"
 grep -q '1.0.1' c3ro.lock || fail "lock not updated: $(cat c3ro.lock)"
 [ "$("$c3ro" -q run --locked)" = "12" ] || fail "run --locked after update"
+# --offline: the cached file serves; without it, nothing is fetched
+rm -rf .c3ro
+"$c3ro" -q --offline fetch || fail "--offline fetch from the cache"
+out=$(C3RO_CACHE="$work/empty" "$c3ro" --offline fetch 2>&1) && fail "--offline fetched a registry library"
+echo "$out" | grep -q 'not in the cache, and --offline does not fetch it' || fail "--offline registry message: $out"
+rc=0; "$c3ro" --offline search twice >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] || fail "search --offline: exit $rc"
 echo "registry e2e ok"

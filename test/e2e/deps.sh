@@ -161,6 +161,14 @@ if [ "${OS:-}" != Windows_NT ]; then
 	[ -L .c3ro/deps/para.c3l ] || fail "the directory in .c3ro/deps was not replaced by a link"
 fi
 
+# --offline: git dependencies come from the cache's mirrors, never fetched
+cd "$work/app"
+rm -rf .c3ro
+out=$("$c3ro" -v --offline fetch 2>&1) || fail "--offline fetch from the cache: $out"
+echo "$out" | grep -q 'git .*fetch\|git clone --quiet --mirror' && fail "--offline ran a fetch: $out"
+out=$(C3RO_CACHE="$work/empty" "$c3ro" --offline fetch 2>&1) && fail "--offline fetch with an empty cache passed"
+echo "$out" | grep -q 'is not in the cache, and --offline does not fetch it' || fail "--offline git message: $out"
+
 # -v shows the git commands for dependencies too
 cd "$work/app"
 rm -rf .c3ro
