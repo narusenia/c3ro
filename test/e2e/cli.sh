@@ -122,4 +122,19 @@ grep -qx '/.c3ro/' .gitignore || fail "init did not ignore .c3ro/"
 "$c3ro" -q build || fail "build of the c3c project"
 out=$("$c3ro" init 2>&1) && fail "a second init passed"
 echo "$out" | grep -q 'c3ro.json already exists' || fail "second init: $out"
+# check: c3c checks without writing output (REQ-CLI-008)
+cd "$work"
+"$c3ro" -q new checked --vcs none
+cd checked
+out=$("$c3ro" check 2>&1) || fail "check: $out"
+echo "$out" | grep -q 'Checking' || fail "check status: $out"
+[ ! -e build/checked ] && [ ! -e build/checked.exe ] || fail "check wrote a program"
+sed -i.bak 's/io::printfn/io::println/' src/main.c3 && rm src/main.c3.bak
+out=$("$c3ro" check 2>&1) && fail "check of a broken source passed"
+echo "$out" | grep -q '\[ERROR\] src/main.c3' || fail "check error: $out"
+# completions (REQ-CLI-009): bash finds commands, options and subcommands
+out=$(bash -c 'eval "$("$0" completions bash)"; COMP_WORDS=(c3ro out); COMP_CWORD=1; _c3ro; echo "${COMPREPLY[*]}"; COMP_WORDS=(c3ro build --off); COMP_CWORD=2; _c3ro; echo "${COMPREPLY[*]}"' "$c3ro") || fail "bash completions"
+[ "$out" = "$(printf 'outdated\n--offline')" ] || fail "bash completions: $out"
+rc=0; "$c3ro" completions tcsh >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] || fail "completions tcsh: exit $rc"
 echo "e2e ok"
