@@ -61,7 +61,16 @@ grep -q '"cmath": { "git": "file://.*cmath", "branch": "main" }' c3ro.json || fa
 grep -q '"recipe": "[0-9a-f]\{64\}"' c3ro.lock || fail "lock recipe sha256: $(cat c3ro.lock)"
 [ "$(runs)" = 1 ] || fail "recipe ran $(runs) times on add"
 
+# REQ-LUA-005: a dependency's own recipe needs trust; without a terminal, add fails and names its sha256
+cp c3ro.json c3ro.json.before
+out=$("$c3ro" add "file:///${work#/}/owned" 2>&1) && fail "an untrusted recipe of a dependency ran"
+echo "$out" | grep -q 'c3ro.build.lua of owned (sha256 [0-9a-f]\{64\}) is not trusted yet' || fail "untrusted message: $out"
+cmp -s c3ro.json c3ro.json.before || fail "a failed add changed c3ro.json: $(cat c3ro.json)"
+sha=$(echo "$out" | grep -o '"owned": "[0-9a-f]\{64\}"' | head -1)
+[ -n "$sha" ] || fail "no trusted entry in the hint: $out"
+sed -i.bak "s|^{|{\n  \"recipes\": { \"trusted\": { $sha } },|" c3ro.json && rm c3ro.json.bak c3ro.json.before
 out=$("$c3ro" add "file:///${work#/}/owned" 2>&1) || fail "add with the dependency's own recipe: $out"
+grep -q "\"trusted\": {" c3ro.json && grep -q "$sha" c3ro.json || fail "add dropped the trusted recipe: $(cat c3ro.json)"
 echo "$out" | grep -q 'running .*/c3ro.build.lua from owned' || fail "the dependency's recipe was not announced: $out"
 
 printf 'module app;\nimport std::io, cmath, owned;\nfn int main(String[] args)\n{\n\tio::printfn("%%d %%d", cmath::triple(5), owned::plus_one(1));\n\treturn 0;\n}\n' > src/main.c3
@@ -117,6 +126,7 @@ printf '{\n  "dependencies": {\n    "cmath": { "git": "file://%s/cmath", "branch
 printf 'module wrapper;\nimport cmath, owned;\nfn int nine() => cmath::triple(3);\nfn int two() => owned::plus_one(1);\n' > wrapper/src/wrapper.c3
 "$c3ro" -q new app2 --vcs none
 cd app2
+printf '{\n  "recipes": { "policy": "allow" },\n  "dependencies": {}\n}\n' > c3ro.json
 "$c3ro" -q add ../wrapper || fail "add a dependency whose dependencies use recipes"
 grep -q '"name": "cmath", .*"recipe": "[0-9a-f]\{64\}", "requested-by": \[ "wrapper" \]' c3ro.lock || fail "transitive cmath: $(cat c3ro.lock)"
 grep -q '"name": "owned", .*"recipe": "[0-9a-f]\{64\}", "requested-by": \[ "wrapper" \]' c3ro.lock || fail "transitive owned: $(cat c3ro.lock)"
@@ -134,6 +144,10 @@ printf '{\n  "dependencies": {\n    "cmath": { "git": "file://%s/cmath", "branch
 printf 'module kit;\nimport cmath;\nfn int six() => cmath::triple(2);\n' > kit/src/kit.c3
 "$c3ro" -q new app3 --vcs none
 cd app3
+printf '{\n  "recipes": { "policy": "deny" },\n  "dependencies": {}\n}\n' > c3ro.json
+out=$("$c3ro" add ../kit 2>&1) && fail "deny ran a recipe of a dependency"
+echo "$out" | grep -q 'recipes" denies those' || fail "deny message: $out"
+printf '{\n  "recipes": { "policy": "allow" },\n  "dependencies": {}\n}\n' > c3ro.json
 out=$("$c3ro" add ../kit 2>&1) || fail "add a dependency whose recipes/ builds its dependency: $out"
 echo "$out" | grep -q 'running .*kit/recipes/cmath.lua' || fail "the asking package's recipe was not announced: $out"
 printf 'module app3;\nimport std::io, kit;\nfn void main() => io::printfn("%%d", kit::six());\n' > src/main.c3
@@ -141,6 +155,7 @@ printf 'module app3;\nimport std::io, kit;\nfn void main() => io::printfn("%%d",
 # the same with kit inside the project (vendor/kit): it is another package, so its recipes/ is used too
 cd "$work"
 "$c3ro" -q new app4 --vcs none
+printf '{\n  "recipes": { "policy": "allow" },\n  "dependencies": {}\n}\n' > app4/c3ro.json
 mkdir app4/vendor && cp -R kit app4/vendor/kit
 echo "-- nested" >> app4/vendor/kit/recipes/cmath.lua
 cd app4

@@ -44,4 +44,19 @@ at=$(grep -o 'at=[0-9]*' "$work/esc.raw" | cut -d= -f2)
 
 if "$c3ro" new </dev/null 2>"$work/err.txt"; then fail "new without a terminal should fail"; fi
 grep -q 'questions need a terminal' "$work/err.txt" || fail "no-terminal message: $(cat "$work/err.txt")"
+# REQ-LUA-005: a recipe of a dependency is asked about in a terminal; yes records it in c3ro.json, no stops
+export C3RO_CACHE="$work/cache" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+mkdir -p owned/c3 && printf 'module owned;\nfn int one() => 1;\n' > owned/c3/owned.c3
+printf 'return { provides = "owned", sources = { "c3/**" } }\n' > owned/c3ro.build.lua
+(cd owned && git init -q -b main && git add -A && git commit -qm init)
+"$c3ro" -q new trusting --vcs none
+(sleep 2; printf 'n') | in_tty "$work/no.raw" "cd trusting && '$c3ro' add 'file://$work/owned'; echo exit=\$?" || true
+grep -q 'Run .*c3ro.build.lua for owned' "$work/no.raw" || fail "no trust question: $(tail -c 400 "$work/no.raw" | cat -v)"
+grep -q 'exit=1' "$work/no.raw" || fail "no did not stop add: $(tail -c 300 "$work/no.raw" | cat -v)"
+grep -q 'owned' trusting/c3ro.json && fail "a refused recipe was recorded: $(cat trusting/c3ro.json)"
+(sleep 2; printf 'y') | in_tty "$work/yes.raw" "cd trusting && '$c3ro' add 'file://$work/owned'; echo exit=\$?" || true
+grep -q 'exit=0' "$work/yes.raw" || fail "yes did not let add run the recipe: $(tail -c 400 "$work/yes.raw" | cat -v)"
+grep -q '"owned": "[0-9a-f]\{64\}"' trusting/c3ro.json && grep -q '"owned": { "git"' trusting/c3ro.json || fail "trust or dependency not saved: $(cat trusting/c3ro.json)"
+
 echo "prompts e2e ok"
