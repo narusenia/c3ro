@@ -149,7 +149,11 @@ EOF
 printf 'error("boom")\n' > tools/fail.lua
 printf '{\n  "tasks": {\n    "ver": [ "git", "--version" ],\n    "greet": "echo hi",\n    "stamp": "lua:tools/stamp.lua",\n    "boom": "lua:tools/fail.lua",\n    "inner": [ "%s", "-q", "build" ]\n  },\n  "dependencies": {}\n}\n' "$c3ro" > c3ro.json
 "$c3ro" -q x ver | grep -q '^git version' || fail "task with a command list"
-[ "$("$c3ro" -q x greet -- there "two words")" = "hi there two words" ] || fail "shell task with args: $("$c3ro" -q x greet -- there "two words")"
+[ "$("$c3ro" -q x greet -- there two)" = "hi there two" ] || fail "shell task with args: $("$c3ro" -q x greet -- there two)"
+# sh gets a quoted word as one; cmd's echo shows the quotes, so this is checked off Windows
+if [ "${OS:-}" != Windows_NT ]; then
+	[ "$("$c3ro" -q x greet -- "two  words")" = "hi two  words" ] || fail "shell task with a quoted arg: $("$c3ro" -q x greet -- "two  words")"
+fi
 out=$("$c3ro" -q x stamp -- a b) || fail "lua task: $out"
 echo "$out" | grep -q '^git version' || fail "lua task output: $out"
 grep -Eq '^a,b (macos|linux|windows)$' stamp.txt || fail "lua task args: $(cat stamp.txt)"

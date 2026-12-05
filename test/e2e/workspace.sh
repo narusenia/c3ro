@@ -67,7 +67,7 @@ rc=0; "$c3ro" build -p cli --exclude util >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || fail "-p with --exclude: exit $rc"
 # why lists every chain, through members and libraries; tree shows each member
 out=$("$c3ro" -q why leaf) || fail "why leaf"
-[ "$(echo "$out" | sort | tr '\n' ';')" = "cli → core → leaf;cli → leaf;core → leaf;" ] || fail "why leaf: $out"
+[ "$(echo "$out" | wc -l | tr -d ' ')" = 3 ] && echo "$out" | grep -qx 'cli → leaf' && echo "$out" | grep -qx 'core → leaf' && echo "$out" | grep -qx 'cli → core → leaf' || fail "why leaf: $out"
 out=$("$c3ro" -q tree) || fail "tree in a workspace"
 echo "$out" | grep -qx 'cli' && echo "$out" | grep -qx 'core' && echo "$out" | grep -q '── leaf  git tag:v1 .* (\*)' || fail "workspace tree: $out"
 # a cross build from the root: every member for the target, with the root's .c3ro/cc
