@@ -165,4 +165,20 @@ fi
 cd "$work/app"
 rm -rf .c3ro
 "$c3ro" -v fetch 2>&1 | grep -q '\$ git ' || fail "-v did not show git commands"
+# REQ-DEP-006: dependencies written by hand in project.json (a library in lib/) stay; c3ro manages its own names
+cd "$work"
+"$c3ro" -q new hand --vcs none
+cd hand
+mkdir -p lib/handlib.c3l/src
+printf '{ "provides": "handlib", "sources": [ "src/**" ] }\n' > lib/handlib.c3l/manifest.json
+printf 'module handlib;\nfn int five() => 5;\n' > lib/handlib.c3l/src/handlib.c3
+sed -i.bak 's|"sources": \[|"dependency-search-paths": [ "lib" ],\n  "dependencies": [ "handlib" ],\n  "sources": [|' project.json && rm project.json.bak
+printf 'module hand;\nimport std::io, handlib, util;\nfn void main() { io::printn(util::add(handlib::five(), 1)); }\n' > src/main.c3
+"$c3ro" -q add ../util || fail "add next to a hand-written dependency"
+grep -q '"dependencies": \[ "handlib", "util" \]' project.json || fail "hand-written dependency dropped: $(cat project.json)"
+[ "$("$c3ro" -q run)" = "6" ] || fail "run with a hand-written and a c3ro dependency"
+printf 'module hand;\nimport std::io, handlib;\nfn void main() { io::printn(handlib::five()); }\n' > src/main.c3
+"$c3ro" -q remove util || fail "remove next to a hand-written dependency"
+grep -q '"dependencies": \[ "handlib" \]' project.json || fail "remove changed the hand-written dependency: $(cat project.json)"
+[ "$("$c3ro" -q run)" = "5" ] || fail "run with the hand-written dependency only"
 echo "deps e2e ok"
