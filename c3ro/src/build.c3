@@ -12,6 +12,7 @@ struct App
 	String opt; // `-O<level>`: overrides "opt" of every project.json; empty to keep them
 	String member; // `-p`: one workspace member (REQ-WS-003)
 	bool all; // `--workspace`: every member
+	String[] exclude; // `--exclude`: members left out of every member (REQ-WS-003)
 	int jobs; // `-j`: members built at once; 0 for the number of CPUs (at most 8)
 	bool keep_going; // `--keep-going`: build the other members after a failure
 }

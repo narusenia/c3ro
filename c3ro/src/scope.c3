@@ -213,13 +213,23 @@ fn bool choose(App* app, Scope* s) @local
 		}
 		wanted.push(i);
 	}
-	else if (!app.all && s.current > 0)
+	else if (!app.all && !app.exclude.len && s.current > 0)
 	{
 		wanted.push(s.current);
 	}
 	else
 	{
 		foreach (i, p : s.projects) if (!p.virtual) wanted.push(i);
+	}
+	foreach (name : app.exclude)
+	{
+		sz i = s.find(name);
+		if (i <= 0)
+		{
+			app.ui.error(string::tformat("--exclude: no member named '%s'", name));
+			return false;
+		}
+		if (try at = wanted.index_of(i)) wanted.remove_at(at);
 	}
 	// order: each package after the packages it has path dependencies on, else by name
 	List{sz} by_name;
@@ -230,6 +240,11 @@ fn bool choose(App* app, Scope* s) @local
 	order.tinit();
 	foreach (i : by_name) s.visit_order(i, &order, 0);
 	foreach (i : order) if (wanted.contains(i)) s.chosen.push(i);
+	if (!s.chosen.len() && app.exclude.len)
+	{
+		app.ui.error("--exclude left no member");
+		return false;
+	}
 	if (!s.chosen.len())
 	{
 		app.ui.error("this workspace has no members yet");

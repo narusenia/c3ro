@@ -29,6 +29,7 @@ const String HELP = `
     --locked          build, run, test, package: fail when c3ro.lock does not match instead of updating it
     -p <member>       In a workspace: work on this member
     --workspace       In a workspace: work on every member
+    --exclude <m>     In a workspace: every member but these (repeat it, or a,b)
     -j <n>            In a workspace: build or test n members at once (default: CPUs, at most 8)
     --keep-going      In a workspace: go on with the other members after a failure
     -V, --version     Print the version
@@ -64,6 +65,8 @@ fn int main(String[] args)
 	bool clean_deps;
 	bool fmt_check;
 	bool bundle;
+	List{String} exclude;
+	exclude.tinit();
 	List{String} words;
 	words.tinit();
 	String[] rest;
@@ -87,6 +90,13 @@ fn int main(String[] args)
 				app.locked = true;
 			case "--workspace":
 				app.all = true;
+			case "--exclude":
+				if (i + 1 >= args.len)
+				{
+					app.ui.error("--exclude needs a member name");
+					return 2;
+				}
+				foreach (n : args[++i].tsplit(",")) if (n.len) exclude.push(n);
 			case "--keep-going":
 				app.keep_going = true;
 			case "-j":
@@ -208,6 +218,12 @@ fn int main(String[] args)
 	if (app.opt.len && cmd != "build" && cmd != "run" && cmd != "test")
 	{
 		app.ui.error(string::tformat("-%s works with build, run and test only, not %s", app.opt, cmd));
+		return 2;
+	}
+	app.exclude = exclude.array_view();
+	if (app.exclude.len && app.member.len)
+	{
+		app.ui.error("-p and --exclude do not go together");
 		return 2;
 	}
 	toolchain::command_ui = &app.ui;
