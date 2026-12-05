@@ -187,6 +187,7 @@ echo "$out" | grep -q 'every dependency is up to date' || fail "outdated when up
 out=$("$c3ro" -q outdated) || fail "outdated with newer ones"
 echo "$out" | grep -Eq '^strutil +v1 +v1.5$' || fail "outdated tag: $out"
 echo "$out" | grep -Eq '^twice +main [0-9a-f]{7} +main [0-9a-f]{7}$' || fail "outdated branch: $out"
+(cd "$work/twice-lib" && git revert --no-edit HEAD >/dev/null)
 
 # -v shows the git commands for dependencies too
 cd "$work/app"
@@ -223,6 +224,26 @@ printf 'module packed;\nimport std::io, seven;\nfn void main() { io::printn(seve
 printf 'not a zip' > vendor/bad.c3l
 out=$("$c3ro" add ./vendor/bad.c3l 2>&1) && fail "a broken .c3l was added"
 echo "$out" | grep -q 'is not a .c3l (zip) file' || fail "broken .c3l: $out"
+# REQ-DEP-013: "platforms": a dependency for another OS is locked but not built, linked or listed in project.json
+cd "$work"
+case "$(uname -s)" in Darwin) os=macos;; Linux) os=linux;; *) os=windows;; esac
+"$c3ro" -q new plat --vcs none
+cd plat
+"$c3ro" -q add "file:///${work#/}/strutil@v1" && "$c3ro" -q add "file:///${work#/}/twice-lib" || fail "add for platforms"
+sed -i.bak -e 's|"tag": "v1" }|"tag": "v1", "platforms": [ "beos" ] }|' -e "s|\"branch\": \"main\" }|\"branch\": \"main\", \"platforms\": [ \"$os\" ] }|" c3ro.json && rm c3ro.json.bak
+# a path for another platform need not exist here
+sed -i.bak 's|"dependencies": {|"dependencies": {\n    "ghost": { "path": "../no-such-dir", "platforms": [ "beos-x64" ] },|' c3ro.json && rm c3ro.json.bak
+out=$("$c3ro" build 2>&1) || fail "build with a dependency for another platform: $out"
+echo "$out" | grep -q 'strutil .*(not for this target)' || fail "skipped dependency not reported: $out"
+grep -q '"name": "strutil"' c3ro.lock || fail "the other platform's dependency was not locked: $(cat c3ro.lock)"
+grep -q '"dependencies": \[ "twice" \]' project.json || fail "project.json for this platform: $(cat project.json)"
+[ ! -e .c3ro/deps/strutil.c3l ] && [ -e .c3ro/deps/twice.c3l ] || fail "links: $(ls .c3ro/deps)"
+grep -q "\"platforms\": \[ \"$os\" \]" c3ro.json || fail "platforms not kept in c3ro.json: $(cat c3ro.json)"
+"$c3ro" -q build --locked || fail "build --locked with a dependency for another platform"
+sed -i.bak 's|"platforms": \[ "beos" \]|"platforms": "beos"|' c3ro.json && rm c3ro.json.bak
+out=$("$c3ro" build 2>&1) && fail "platforms as a string was accepted"
+echo "$out" | grep -q '"platforms" of dependency "strutil" must be a list' || fail "platforms string: $out"
+
 # REQ-DEP-012: cache list, prune by last use, clean
 cd "$work/insp"
 out=$("$c3ro" cache list) || fail "cache list"
