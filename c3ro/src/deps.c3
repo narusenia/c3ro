@@ -987,6 +987,15 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	List{String} before;
 	before.tinit();
 	foreach (&e : l.entries) before.push(e.name.tcopy());
+	// what c3ro put in project.json before: the rest of its "dependencies" was written by hand and stays
+	if (try links = path::ls(tmem, path::tnew(deps_dir)!!))
+	{
+		foreach (f : links)
+		{
+			String n = (String)f;
+			if (n.ends_with(".c3l") && !before.contains(n[:n.len - 4])) before.push(n[:n.len - 4].tcopy());
+		}
+	}
 	foreach (i, pkg : pkgs)
 	{
 		r.owner = pkg.name;
@@ -1031,7 +1040,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		own.tinit();
 		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name) r.reach(n.dep.name, &own);
 		quicksort(own.array_view(), fn int (String a, String b) => a.compare_to(b));
-		if (!update_project_json(app, pkg.dir, p.root, own.array_view())) return false;
+		if (!update_project_json(app, pkg.dir, p.root, own.array_view(), before.array_view())) return false;
 	}
 	if (mode != FROZEN)
 	{
@@ -1085,8 +1094,11 @@ fn void prune_links(String deps_dir, String[] names) @local
 	}
 }
 
-<* REQ-DEP-006: `.c3ro/deps` in dependency-search-paths, all names in dependencies. *>
-fn bool update_project_json(App* app, String dir, String root, String[] names) @local
+<*
+ REQ-DEP-006: `.c3ro/deps` in dependency-search-paths, all names in dependencies. Names there that c3ro did not
+ manage (`managed`: the lock's and .c3ro/deps' before this sync) were written by hand and stay first.
+*>
+fn bool update_project_json(App* app, String dir, String root, String[] names, String[] managed) @local
 {
 	String file_path = dir.tconcat("/project.json");
 	String text = (String)(file::load_temp(file_path) ?? "");
@@ -1106,8 +1118,22 @@ fn bool update_project_json(App* app, String dir, String root, String[] names) @
 	String deps = dir == root ? DEPS_DIR : string::tformat("%s/%s", workspace::trelative(dir, root), DEPS_DIR);
 	if (dir != root) while (try i = search.index_of(DEPS_DIR)) search.remove_at(i);
 	if (!search.contains(deps)) search.push(deps);
+	List{String} all;
+	all.tinit();
+	if (try listed = o.get("dependencies"))
+	{
+		for (sz i = 0; i < listed.get_len(); i++)
+		{
+			String n = listed.get_string_at(i) ?? "";
+			bool ours;
+			foreach (m : managed) if (m == n) ours = true;
+			foreach (m : names) if (m == n) ours = true;
+			if (n.len && !ours && !all.contains(n)) all.push(n);
+		}
+	}
+	all.push_all(names);
 	String? first = projedit::tset(text, "dependency-search-paths", jsonw::tarray(search.array_view()));
-	String? edited = projedit::tset(first ?? text, "dependencies", jsonw::tarray(names));
+	String? edited = projedit::tset(first ?? text, "dependencies", jsonw::tarray(all.array_view()));
 	if (!@ok(first) || !@ok(edited))
 	{
 		app.ui.error("cannot update project.json: it is not a JSON object");
