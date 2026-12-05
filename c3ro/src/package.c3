@@ -122,6 +122,8 @@ fn int package_bundle(App* app, Scope* s, sz[] libs, String name) @local
 	{
 		String part = i == needed.len() ? lib : needed[i];
 		String c3l = i == needed.len() ? own : string::tformat("%s/%s/%s.c3l", s.root().root, DEPS_DIR, part);
+		// a dependency for another platform is locked but not linked (REQ-DEP-013), so it is not in the bundle
+		if (i < needed.len() && !file::exists(c3l)) continue;
 		Lib? one = bundle::tload(part, c3l);
 		if (catch err = one)
 		{

@@ -221,6 +221,7 @@ mkdir vendor && cp ../seven/dist/seven-0.1.0.c3l vendor/
 grep -q '"seven": { "path": "vendor/seven-0.1.0.c3l" }' c3ro.json || fail "c3l file in c3ro.json: $(cat c3ro.json)"
 printf 'module packed;\nimport std::io, seven;\nfn void main() { io::printn(seven::seven()); }\n' > src/main.c3
 [ "$("$c3ro" -q run)" = "7" ] || fail "run with a .c3l file dependency"
+grep -q '"name": "seven", .*"requested-by": \[ "(root)" \]' c3ro.lock || fail "a .c3l file read its directory's c3ro.json: $(cat c3ro.lock)"
 printf 'not a zip' > vendor/bad.c3l
 out=$("$c3ro" add ./vendor/bad.c3l 2>&1) && fail "a broken .c3l was added"
 echo "$out" | grep -q 'is not a .c3l (zip) file' || fail "broken .c3l: $out"

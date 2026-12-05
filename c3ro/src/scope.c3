@@ -72,9 +72,9 @@ fn bool open_scope(App* app, Scope* s)
 			s.in_ws = false;
 		}
 	}
-	if (!s.in_ws && (app.member.len || app.all))
+	if (!s.in_ws && (app.member.len || app.all || app.exclude.len))
 	{
-		app.ui.error(string::tformat("%s works inside a workspace only", app.member.len ? "-p" : "--workspace"));
+		app.ui.error(string::tformat("%s works inside a workspace only", app.member.len ? "-p" : app.all ? "--workspace" : "--exclude"));
 		return false;
 	}
 	if (!s.in_ws && !pkg_root.len)
@@ -225,7 +225,7 @@ fn bool choose(App* app, Scope* s) @local
 	foreach (name : app.exclude)
 	{
 		sz i = s.find(name);
-		if (i <= 0)
+		if (i < 0 || !s.names[i].len)
 		{
 			app.ui.error(string::tformat("--exclude: no member named '%s'", name));
 			return false;
@@ -321,20 +321,13 @@ fn bool trust(App* app, String root, Manifest* m, Untrusted u) @local
 		app.ui.error("cannot read c3ro.json to trust the recipe");
 		return false;
 	}
-	for (sz i = disk.trusted.len(); i > 0; i--)
-	{
-		if (disk.trusted[i - 1][0] != u.name) continue;
-		disk.trusted[i - 1][0].free(mem);
-		disk.trusted[i - 1][1].free(mem);
-		disk.trusted.remove_at(i - 1);
-	}
-	disk.trusted.push({ u.name.copy(mem), u.sha.copy(mem) });
+	disk.set_trusted(u.name, u.sha);
 	if (catch disk.save(root))
 	{
 		app.ui.error("cannot write c3ro.json");
 		return false;
 	}
-	m.trusted.push({ u.name.copy(mem), u.sha.copy(mem) });
+	m.set_trusted(u.name, u.sha);
 	app.ui.ok(string::tformat("trusted the recipe of %s in c3ro.json", u.name));
 	return true;
 }

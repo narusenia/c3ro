@@ -67,8 +67,23 @@ struct Manifest
 <* REQ-LUA-005: the recipe with this sha256 may run for dependency `name`. *>
 fn bool Manifest.trusts(&self, String name, String sha)
 {
-	foreach (t : self.trusted) if (t[0] == name && t[1] == sha) return true;
+	// the sha256 names the script; the dependency name is a label (`add` may rename the dependency afterwards)
+	foreach (t : self.trusted) if (t[1] == sha) return true;
 	return false;
+}
+
+<* REQ-LUA-005: trust `sha` for `name`, replacing what `name` had. *>
+fn void Manifest.set_trusted(&self, String name, String sha)
+{
+	for (sz i = self.trusted.len(); i > 0; i--)
+	{
+		if (self.trusted[i - 1][0] != name) continue;
+		self.trusted[i - 1][0].free(mem);
+		self.trusted[i - 1][1].free(mem);
+		self.trusted.remove_at(i - 1);
+	}
+	self.trusted.push({ name.copy(mem), sha.copy(mem) });
+	quicksort(self.trusted.array_view(), fn int (String[2] a, String[2] b) => a[0].compare_to(b[0]));
 }
 
 <* The version of a registry spec `ns/name@version`, or "". *>
@@ -182,6 +197,8 @@ fn void? Manifest.load(&self, String root)
 	self.cc.init(mem);
 	self.fmt.init(mem);
 	self.members.init(mem);
+	self.trusted.init(mem);
+	self.tasks.init(mem);
 	String p = root.tconcat("/c3ro.json");
 	if (!file::is_file(p)) return;
 	return self.parse((String)file::load_temp(p)!);

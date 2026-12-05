@@ -88,7 +88,7 @@ fn String tsanitize(String s)
 }
 
 <* A directory with its parents; also fine when another job made it first (they run in parallel). *>
-fn void? mkdir_all(String dir) @local
+fn void? mkdir_all(String dir)
 {
 	if (file::is_dir(dir)) return;
 	String parent = dir.path_tdirname()!;
@@ -376,9 +376,24 @@ fn String? recipe_lib(
 	bool from_dep;
 	// a dependency's own dependencies may use the recipes/ of the workspace or package that asks for them
 	String asker = sys::tnormal(base) ?? base;
-	asker = workspace::tfind_root(asker) ?? asker;
-	// only the consumer itself (its workspace, a member, the package) is skipped: a package nested in it is another one
-	if (asker == p.root) asker = "";
+	// only the consumer's own packages (the project, the workspace's members) are skipped: one nested in it is another
+	foreach (pkg : syncing) if ((sys::tnormal(pkg.dir) ?? pkg.dir) == asker) asker = "";
+	if (asker == (sys::tnormal(p.root) ?? p.root)) asker = "";
+	if (asker.len)
+	{
+		// a member of another workspace asks with that workspace's recipes/
+		if (try ws_root = workspace::tfind_root(asker))
+		{
+			if (ws_root != p.root)
+			{
+				if (try ws = workspace::load(ws_root))
+				{
+					if (@ok(ws.at(asker))) asker = ws_root;
+					ws.free();
+				}
+			}
+		}
+	}
 	String? file = recipe::tfind(p.root, base, asker, d.name, d.build, dir, &from_dep);
 	if (catch err = file)
 	{
@@ -485,8 +500,8 @@ fn String? materialize(
 			if (file::is_file(dir) && dir.ends_with(".c3l"))
 			{
 				lib = dir;
-				provides = tc3l_provides(dir)!;
-				dir = (String)(path::tnew(dir)!!.parent() ?? path::tnew(".")!!);
+				if (!skip) provides = tc3l_provides(dir)!;
+				dir = ""; // a .c3l carries no c3ro.json: nothing to read dependencies from
 				break;
 			}
 			if (skip && !file::exists(dir)) break; // another platform's path need not be here
@@ -524,17 +539,22 @@ fn String? materialize(
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
 	}
+	if (d.source != REGISTRY && !lib.len && file::is_dir(
+		dir
+	) && !file::is_file(dir.tconcat("/manifest.json")) && !tsource_lib(dir).len && workspace::is_root(dir))
+	{
+		dir = tworkspace_member(dir, d.name, adopt)!;
+	}
 	if (skip)
 	{
 		// REQ-DEP-013: resolved and locked like the others, so every machine writes the same c3ro.lock; not built
 		*src = file::is_dir(dir) ? dir : "";
 		if (try e = locked) *recipe_sha = e.recipe;
 		*detail = detail.tconcat("  (not for this target)");
+		mark_used(lib);
+		mark_used(dir);
+		if (d.source == GIT) mark_used(string::tformat("%s/git/%s", sys::tcache_dir() ?? "", tsanitize(d.location)));
 		return commit;
-	}
-	if (d.source != REGISTRY && !lib.len && !file::is_file(dir.tconcat("/manifest.json")) && !tsource_lib(dir).len && workspace::is_root(dir))
-	{
-		dir = tworkspace_member(dir, d.name, adopt)!;
 	}
 	*src = dir;
 	if (d.source != REGISTRY && !lib.len)
@@ -1122,6 +1142,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	l.retain(names.array_view());
 	if (mode == FROZEN && l.tformat() != locked_text)
 	{
+		prune_links(deps_dir, before.array_view());
 		app.ui.error("c3ro.lock does not match c3ro.json");
 		app.ui.hint("run `c3ro fetch`, or build without --locked");
 		return false;
@@ -1169,6 +1190,8 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 fn void Resolver.reach(&self, String name, List{String}* out)
 {
 	if (out.contains(name)) return;
+	// the request that resolved the name decides: one for another platform is not linked (REQ-DEP-013)
+	foreach (n : self.nodes) if (!n.repeat && n.dep.name == name && n.skip) return;
 	out.push(name);
 	foreach (i, n : self.nodes)
 	{
