@@ -20,6 +20,9 @@ const String HELP = `
     tree              Show the resolved dependency tree
     why <name>        Show which packages and libraries ask for a library
     outdated          List dependencies with newer tags, versions or branch commits
+    cache [list]      Show what the shared cache holds
+    cache clean       Remove everything in the cache
+    cache prune       Remove cache entries no build used for 30 days (--days <n>)
     search [query]    List registry libraries (query: part of ns/name, or tag:<tag>)
     info <ns/name>    Show a registry library's versions and checksums
     workspace init    Make the current directory a workspace root
@@ -69,6 +72,7 @@ fn int main(String[] args)
 	bool clean_deps;
 	bool fmt_check;
 	bool bundle;
+	int days = 30;
 	List{String} exclude;
 	exclude.tinit();
 	List{String} words;
@@ -137,6 +141,13 @@ fn int main(String[] args)
 				fmt_check = true;
 			case "--bundle":
 				bundle = true;
+			case "--days":
+				if (i + 1 >= args.len || !@ok(args[i + 1].to_int()) || args[i + 1].to_int()!! < 0)
+				{
+					app.ui.error("--days needs a number of days");
+					return 2;
+				}
+				days = args[++i].to_int()!!;
 			case "--name":
 			case "--tag":
 			case "--rev":
@@ -274,6 +285,7 @@ fn int main(String[] args)
 		case "update": return cmd_fetch(&app, UPDATE, arg);
 		case "search": return cmd_registry(&app, cmd, arg);
 		case "tree": return cmd_tree(&app);
+		case "cache": return cmd_cache(&app, arg, days);
 		case "outdated": return cmd_outdated(&app);
 		case "why":
 			if (!arg.len)

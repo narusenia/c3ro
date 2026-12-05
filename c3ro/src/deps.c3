@@ -304,7 +304,7 @@ fn String? registry_lib(Project* p, String cache, String spec, String pinned, St
 }
 
 <* The lock of the global cache, held while dependencies are resolved; none when there is no cache directory. *>
-fn File? lock_cache(App* app) @local
+fn File? lock_cache(App* app)
 {
 	String cache = sys::tcache_dir()!;
 	mkdir_all(cache)!;
@@ -514,6 +514,10 @@ fn String? materialize(
 		d.name = provides.copy(mem);
 	}
 	sys::relink(lib, string::tformat("%s/%s/%s.c3l", p.root, DEPS_DIR, d.name)) ?? fail_dep("cannot create the link in .c3ro/deps")~!;
+	// `cache prune` keeps what a build used lately
+	mark_used(lib);
+	mark_used(dir);
+	if (d.source == GIT) mark_used(string::tformat("%s/git/%s", sys::tcache_dir() ?? "", tsanitize(d.location)));
 	return commit;
 }
 
