@@ -1,7 +1,7 @@
 <* `new` and `init` (REQ-CLI-001). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::os::process, std::collections::list;
-import cubiq, c3ro::ui, c3ro::toolchain, c3ro::manifest, c3ro::workspace, c3ro::sys;
+import cubiq, c3ro::ui, c3ro::toolchain, c3ro::manifest, c3ro::workspace, c3ro::sys, c3ro::project;
 
 struct NewOptions
 {
@@ -172,6 +172,7 @@ fn int cmd_init(App* app, NewOptions opts)
 	String name = path::tnew(cwd).basename() ?? "";
 	// a workspace is no module, so its directory may have any name
 	if (opts.kind == "workspace") return cmd_workspace_init(app);
+	if (file::exists("project.json")) return adopt_c3c_project(app, opts);
 	if (!valid_name(name))
 	{
 		app.ui.error(string::tformat("the directory name '%s' is not a valid C3 module name", name));
@@ -179,12 +180,61 @@ fn int cmd_init(App* app, NewOptions opts)
 		return 1;
 	}
 	if (!check_new_args(app, name, opts)) return 1;
-	if (file::exists("project.json"))
+	return create_in_place(app, ".", name, opts, false);
+}
+
+<*
+ `init` where c3c's project.json already is: only c3ro's files are added. The project's sources, targets and the
+ dependencies in project.json stay as they are (REQ-CLI-001).
+*>
+fn int adopt_c3c_project(App* app, NewOptions opts) @local
+{
+	app.ui.header("init", "c3c project");
+	if (file::exists("c3ro.json"))
 	{
-		app.ui.error("project.json already exists here");
+		app.ui.error("c3ro.json already exists here");
 		return 1;
 	}
-	return create_in_place(app, ".", name, opts, false);
+	Project? p = project::load(".");
+	if (catch err = p)
+	{
+		app.ui.error(string::tformat("project.json cannot be read (%s)", err));
+		return 1;
+	}
+	p.free();
+	String c3c_version = toolchain::version() ?? "";
+	defer if (c3c_version.len) c3c_version.free(mem);
+	if (!c3c_version.len) app.ui.warn("c3c not found; c3ro.json will not name a c3c version");
+	String c3ro_json = c3c_version.len ? string::tformat("{\n  \"c3c\": \"%s\",\n  \"dependencies\": {}\n}\n", c3c_version) : "{\n  \"dependencies\": {}\n}\n";
+	if (catch err = write_file("c3ro.json", c3ro_json))
+	{
+		app.ui.error(string::tformat("cannot write c3ro.json (%s)", err));
+		return 1;
+	}
+	// .c3ro/ holds links and a lock, never anything to commit
+	String ignore = (String)(file::load_temp(".gitignore") ?? "");
+	bool listed;
+	foreach (line : ignore.tsplit("\n")) if (line.trim() == "/.c3ro/" || line.trim() == ".c3ro/" || line.trim() == ".c3ro") listed = true;
+	if (!listed)
+	{
+		String text = ignore.len && !ignore.ends_with("\n") ? ignore.tconcat("\n/.c3ro/\n") : ignore.tconcat("/.c3ro/\n");
+		if (catch err = write_file(".gitignore", text))
+		{
+			app.ui.error(string::tformat("cannot write .gitignore (%s)", err));
+			return 1;
+		}
+	}
+	if (opts.mise && c3c_version.len && !file::exists("mise.toml"))
+	{
+		(void)write_file("mise.toml", string::tformat("[tools]\n\"github:c3lang/c3c\" = \"%s\"\n", c3c_version));
+	}
+	app.ui.ok("Created c3ro.json for the c3c project; project.json and its dependencies are kept");
+	if (app.ui.normal())
+	{
+		app.ui.term.print("\n");
+		app.ui.term.box("Next steps", { "c3ro add <spec>", "c3ro build" }, ui::dim());
+	}
+	return 0;
 }
 
 fn bool check_new_args(App* app, String name, NewOptions opts) @local
