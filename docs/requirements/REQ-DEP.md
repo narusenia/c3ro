@@ -276,3 +276,29 @@ A git or path dependency may point to a workspace root (REQ-WS-001) that has no 
 ### Dependencies
 
 - REQ-DEP-003, REQ-DEP-007, REQ-WS-001
+
+## REQ-DEP-011: `tree`, `why`, `outdated`
+
+| Item | Value |
+|------|-------|
+| ID | REQ-DEP-011 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+The three commands first bring `c3ro.lock` in line with `c3ro.json` as `build` does (`--locked` fails instead, `--offline` uses the cache), then read it. Their results go to stdout as plain text.
+
+- `tree` prints each chosen package, then the libraries it asks for and, below each, the ones that library asks for (`requested-by` in the lock), with the source, request and short commit. A library shown before is marked `(*)` and not expanded again
+- `why <name>` prints every chain from a package to the library, one per line: `cli → core → leaf`. A library that is not in the lock fails
+- `outdated` lists git dependencies on a tag with a higher version-like tag in the repository (`v1.10` > `v1.9`; other tags are ignored), git dependencies on a branch whose branch moved, and registry libraries with a higher `Latest` version. Path dependencies and revs are not checked. It fetches the mirrors (not with `--offline`) but changes neither `c3ro.json` nor the lock
+
+### Acceptance criteria
+
+- [x] `tree` shows a git tag and a branch dependency; in a workspace each member, with a repeated library marked `(*)`
+- [x] `why leaf` lists `cli → leaf`, `core → leaf` and `cli → core → leaf`
+- [x] `outdated` reports nothing when up to date, then a new tag `v1.5` (not `not-a-version`) and a moved branch
+
+### Dependencies
+
+- REQ-DEP-005, REQ-DEP-007

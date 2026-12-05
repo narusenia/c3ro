@@ -26,6 +26,9 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | [`remove <name>`](#remove) | Remove a dependency |
 | [`fetch`](#fetch) | Get every dependency as `c3ro.lock` says |
 | [`update [name]`](#update) | Resolve dependencies again and rewrite `c3ro.lock` |
+| [`tree`](#tree-why-and-outdated) | Show the resolved dependency tree |
+| [`why <name>`](#tree-why-and-outdated) | Show which packages and libraries ask for a library |
+| [`outdated`](#tree-why-and-outdated) | List dependencies with newer tags, versions or branch commits |
 | [`search [query]`](#search-and-info) | List registry libraries |
 | [`info <ns/name>`](#search-and-info) | Show a registry library's versions and checksums |
 | [`workspace init`](#workspace-init) | Make the current directory a workspace root |
@@ -38,7 +41,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | `-q`, `--quiet` | Print only errors and warnings (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`). Other c3c output is shown only when the command fails |
 | `-v`, `--verbose` | Also print every command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output |
 | `--strict` | Fail, instead of warning, when `c3c --version` differs from `"c3c"` in `c3ro.json` |
-| `--locked` | `build`, `run`, `test`, `package`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
+| `--locked` | `build`, `run`, `test`, `package`, `tree`, `why`, `outdated`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
 | `--offline` | Use only what the cache holds: no `git fetch` or clone, no registry download (also for `update`, which then resolves from the mirrors). A dependency not in the cache fails. Not with `search` or `info`; commands that a recipe runs are not checked |
 | `-p`, `--package <member>` | In a workspace: work on this member |
 | `--workspace` | In a workspace: work on every member |
@@ -189,6 +192,20 @@ c3ro update [name]
 ```
 
 Resolves the dependencies again (every one, or `name`, which may be any library in `c3ro.lock`), moves branches to their latest commit, takes the checksum a registry publishes now, and rewrites `c3ro.lock`. The other members of `name`'s git repository move with it, so they stay on one commit.
+
+## tree, why and outdated
+
+```text
+c3ro tree [--locked] [--offline]
+c3ro why <name> [--locked] [--offline]
+c3ro outdated [--locked] [--offline]
+```
+
+They first update `c3ro.lock` as `build` would, then print to stdout.
+
+- `tree`: each package, then the libraries it asks for, nested, with where each comes from. A library already shown is marked `(*)`
+- `why <name>`: every chain from a package to the library, such as `cli → core → leaf`
+- `outdated`: git dependencies on a tag that has a higher version-like tag (`v1.10` is higher than `v1.9`), git dependencies on a branch that moved, and registry libraries with a newer version. It changes nothing: move a branch with `update <name>`, and change the tag or version in `c3ro.json`
 
 ## search and info
 
