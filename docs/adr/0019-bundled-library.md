@@ -17,7 +17,8 @@
   - `targets` are the ones every library that names targets has in common; per target, `linked-libraries` and `link-args` are joined without repeats, and paths get the prefix
   - `dependencies` keep only libraries not in the bundle
   - `version`, `langrev` and `authors` come from the chosen library
-- Anything that cannot keep its meaning in one library is an error, not a choice: a module in two libraries, a linked library file in two, C sources with different `cflags`, different `wincrt`, no common target, and keys that apply to all of a library or run code (`exec`, `cc`, `templates`, per-target `cflags` and `*-override`)
+- Anything that cannot keep its meaning in one library is an error, not a choice: a linked library file in two libraries, C sources with different `cflags`, different `wincrt`, no common target, and keys that apply to all of a library or run code (`exec`, `cc`, `templates`, per-target `cflags` and `*-override`)
+- A module may span libraries, as C3 allows; c3c reports declarations that really clash. Until v0.6.0 a module in two libraries was an error, which refused libraries that add to the module of the library they build on
 - More than one library in the chosen packages is an error; `-p` picks the member
 - Rejected: a choice of winner on a clash (the library would build differently from what was tested), the bundle next to the versioned files in `dist/` (two kinds of file in one place)
 
