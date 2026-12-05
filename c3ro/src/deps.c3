@@ -1,6 +1,6 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
-import std::io, std::thread, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list;
+import std::io, std::thread, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list, std::compression::zip;
 import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys, c3ro::workspace;
 
 excuse DEP_FAILED;
@@ -216,6 +216,17 @@ fn String? library_in(String dir, String* provides, bool fixed = false) @local
 	return lib;
 }
 
+<* "provides" of the manifest in the packed .c3l `file`. Temp memory. *>
+fn String? tc3l_provides(String file) @local
+{
+	ZipArchive? z = zip::open(tmem, file);
+	if (catch z) return fail_dep(string::tformat("%s is not a .c3l (zip) file", file))~;
+	defer (void)z.close();
+	char[] data = z.read_file_all(tmem, "manifest.json") ?? fail_dep(string::tformat("%s has no manifest.json", file))~!;
+	Object* o = json::tparse((String)data) ?? fail_dep(string::tformat("the manifest.json of %s is not valid JSON", file))~!;
+	return (o.get_string("provides") ?? fail_dep(string::tformat("the manifest.json of %s has no \"provides\"", file))~!).tcopy();
+}
+
 <* `ns/name@version` (maybe after `url:`) → `name`. Temp memory. *>
 fn String registry_name(String spec) @local
 {
@@ -422,8 +433,16 @@ fn String? materialize(
 			*detail = string::tformat("%s  %s", commit[:7], pinned.len ? "cached" : manifest::registry_version(d.location));
 		case PATH:
 			dir = sys::is_abs(d.location) ? d.location : string::tformat("%s/%s", p.root, d.location);
-			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is not a directory", dir))~;
 			*detail = d.location;
+			// a packed .c3l, as c3c makes it or a release carries it
+			if (file::is_file(dir) && dir.ends_with(".c3l"))
+			{
+				lib = dir;
+				provides = tc3l_provides(dir)!;
+				dir = (String)(path::tnew(dir)!!.parent() ?? path::tnew(".")!!);
+				break;
+			}
+			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is neither a directory nor a .c3l file", dir))~;
 		case GIT:
 			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
 			String mirror = string::tformat("%s/git/%s", cache, tsanitize(d.location));
@@ -452,12 +471,12 @@ fn String? materialize(
 			}
 			dir = checkout(cache, d.location, mirror, commit)!;
 	}
-	if (d.source != REGISTRY && !file::is_file(dir.tconcat("/manifest.json")) && !tsource_lib(dir).len && workspace::is_root(dir))
+	if (d.source != REGISTRY && !lib.len && !file::is_file(dir.tconcat("/manifest.json")) && !tsource_lib(dir).len && workspace::is_root(dir))
 	{
 		dir = tworkspace_member(dir, d.name, adopt)!;
 	}
 	*src = dir;
-	if (d.source != REGISTRY)
+	if (d.source != REGISTRY && !lib.len)
 	{
 		String? built = recipe_lib(p, d, l.find(d) ?? null, mode, base, dir, commit, tasks, task, recipe_sha);
 		if (catch err = built)

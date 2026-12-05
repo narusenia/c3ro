@@ -89,7 +89,17 @@ fn String default_name(String loc) @local
 	sz cut = math::max(base.rindex_of("/") ?? -1, base.rindex_of(":") ?? -1);
 	base = base[cut + 1..];
 	if (base.ends_with(".git")) base = base[:base.len - 4];
-	if (base.ends_with(".c3l")) base = base[:base.len - 4];
+	if (base.ends_with(".c3l"))
+	{
+		base = base[:base.len - 4];
+		// a packed library's file carries its version: foo-0.1.0.c3l, foo-v2.c3l
+		if (try dash = base.rindex_of("-"))
+		{
+			String v = base[dash + 1..];
+			if (v.starts_with("v")) v = v[1..];
+			if (v.len && v[0] >= '0' && v[0] <= '9') base = base[:dash];
+		}
+	}
 	return base.treplace("-", "_").to_lower_tcopy();
 }
 
