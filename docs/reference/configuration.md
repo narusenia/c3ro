@@ -76,7 +76,7 @@ A git or path dependency may be a workspace with several libraries: the member i
 | Value | Runs |
 |-------|------|
 | A list of words | That command, without a shell (the same on every OS) |
-| A string | A shell line: `sh -c` on macOS and Linux, `cmd /c` on Windows |
+| A string | A shell line: `sh -c` on macOS and Linux, `cmd /c` on Windows. Arguments after the task name are appended; on Windows an argument with `"`, `&`, `|`, `<`, `>`, `^`, `%`, `!`, `(` or `)` is refused, so use a list task for those |
 | `"lua:<file>"` | A Lua script with the [recipe API](recipes.md#api) and `c3ro.args`; `c3ro.out_dir` is `.c3ro/task` |
 
 ### fmt
@@ -127,7 +127,7 @@ So plain `c3c build` and editors see the dependencies after `c3ro fetch`. c3ro p
 One entry per library, sorted by name: where it comes from, what was asked (`tag:v1`, `branch:main`, …), the resolved `commit` (git) or `sha256` (registry), the sha256 of the `recipe` that built it, and `requested-by` (`(root)` for the project's own `c3ro.json`, else the dependencies or workspace members that asked). Commit it, so every machine builds the same dependencies.
 
 - `build`, `run`, `test`, `package` and `fetch` use a lock file that matches `c3ro.json` as it is, without network when the dependencies are in the cache
-- When `c3ro.json` or a recipe changed (a dependency added, changed or removed anywhere in the tree), they update the lock file and print `Updated c3ro.lock`; with `--locked` (`build`, `run`, `test`, `package`) they fail instead, which suits CI
+- When `c3ro.json` or a recipe changed (a dependency added, changed or removed anywhere in the tree), they update the lock file and print `Updated c3ro.lock`; with `--locked` (`build`, `check`, `run`, `test`, `package`, `tree`, `why`, `outdated`) they fail instead, which suits CI
 - An entry with an unknown source, a missing or cut commit or checksum, or a repeated name makes the lock file invalid. Line ends (LF or CRLF) do not matter
 - c3ro writes `c3ro.json`, `c3ro.lock` and `project.json` through a temporary file, so an interrupted write leaves the old file
 - Another c3c version alone does not rewrite it

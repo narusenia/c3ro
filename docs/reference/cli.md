@@ -68,7 +68,7 @@ c3ro init [--kind <kind>] [--vcs git|none] [--mise]
 
 The name must be a C3 module name: a lower case letter, then `a`–`z`, `0`–`9` or `_`, at most 31 characters.
 
-`init` in a project that already has `project.json`, such as one made with `c3c init`, adds only `c3ro.json` and `/.c3ro/` in `.gitignore`. `project.json` stays as it is, and the libraries it lists (such as those in `lib/`) keep working next to the ones you `add`.
+`init` in a project that already has `project.json`, such as one made with `c3c init`, adds only `c3ro.json` and `/.c3ro/` in `.gitignore`. `project.json` stays as it is, and the libraries it lists (such as those in `lib/`) keep working next to the ones you `add`. Inside a workspace it also adds the project as a member and leaves `"c3c"` to the root's `c3ro.json`.
 
 | Option | Meaning |
 |--------|---------|
