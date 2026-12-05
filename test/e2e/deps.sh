@@ -223,4 +223,22 @@ printf 'module packed;\nimport std::io, seven;\nfn void main() { io::printn(seve
 printf 'not a zip' > vendor/bad.c3l
 out=$("$c3ro" add ./vendor/bad.c3l 2>&1) && fail "a broken .c3l was added"
 echo "$out" | grep -q 'is not a .c3l (zip) file' || fail "broken .c3l: $out"
+# REQ-DEP-012: cache list, prune by last use, clean
+cd "$work/insp"
+out=$("$c3ro" cache list) || fail "cache list"
+echo "$out" | head -1 | grep -qx "$C3RO_CACHE" || fail "cache list path: $out"
+echo "$out" | grep -Eq '^  git +[1-9]' && echo "$out" | grep -Eq '^  src +[1-9]' || fail "cache list counts: $out"
+out=$("$c3ro" cache prune 2>&1) || fail "cache prune: $out"
+echo "$out" | grep -q 'removed 0 entries' || fail "prune removed entries in use: $out"
+touch -t 200001010000 "$C3RO_CACHE"/used/src/*
+out=$("$c3ro" cache prune --days 7 2>&1) || fail "cache prune --days: $out"
+echo "$out" | grep -Eq 'removed [1-9][0-9]* entr' || fail "prune kept old entries: $out"
+[ -z "$(ls "$C3RO_CACHE/src")" ] || fail "old checkouts stayed: $(ls "$C3RO_CACHE/src")"
+[ -n "$(ls "$C3RO_CACHE/git")" ] || fail "prune removed mirrors in use"
+"$c3ro" -q build || fail "build after prune"
+"$c3ro" -q cache clean || fail "cache clean"
+[ -z "$(ls "$C3RO_CACHE/git")" ] && [ -f "$C3RO_CACHE/lock" ] || fail "cache clean: $(ls -R "$C3RO_CACHE" | head)"
+"$c3ro" -q build || fail "build after cache clean"
+rc=0; "$c3ro" cache frob >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] || fail "cache frob: exit $rc"
 echo "deps e2e ok"
