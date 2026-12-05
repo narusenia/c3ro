@@ -75,6 +75,7 @@ bash test/e2e/deps.sh c3ro/build/c3ro
 bash test/e2e/registry.sh c3ro/build/c3ro
 bash test/e2e/transitive.sh c3ro/build/c3ro
 bash test/e2e/workspace.sh c3ro/build/c3ro
+bash test/e2e/bundle.sh c3ro/build/c3ro
 bash test/e2e/recipes.sh c3ro/build/c3ro
 bash test/e2e/fmt.sh c3ro/build/c3ro
 # no pseudo terminals (`script`) on Windows
