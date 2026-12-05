@@ -207,6 +207,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 - Project: `.c3ro/deps/<name>.c3l`, a symlink to the library (on Windows possibly a junction, hard link or copy, REQ-OPS-002) (in the cache, or the path dependency); `.c3ro/` is git-ignored. Symlinks only for now (macOS and Linux); a copy fallback comes with Windows
 - Several c3ro processes may run in one project at once. Each takes `.c3ro/lock` (`flock`, `LockFileEx` on Windows; not inherited by the programs it starts) before it reads `c3ro.json` and keeps it while it resolves, builds or tests, so no build sees `.c3ro/deps` or a library member change under it and two `add`s do not lose one another; another process prints `Waiting` and goes on when the lock is free. `run` gives it up once the program has started. While dependencies are resolved, c3ro also holds `<cache>/lock`, so projects that share the cache do not remove each other's checkouts, downloads or recipe builds On macOS and Linux a link that already points at the library is also kept, and a changed one is replaced in one step (a new link renamed over the old)
 - `c3ro clean` removes c3c's output directory; `c3ro clean --deps` also removes everything in `.c3ro/` but `lock`, holding the lock while it does. The global cache is never removed implicitly
+- `--offline` uses the cache only: git dependencies resolve from the mirrors already there (also for `update`), registry libraries from cached files; anything missing fails with `not in the cache, and --offline does not fetch it`. `search` and `info` refuse it (exit 2). Commands a recipe runs are not checked
 
 ### Acceptance criteria
 
@@ -214,6 +215,7 @@ A dependency with its own `c3ro.json` brings its dependencies (git and path depe
 - [x] Deleting `.c3ro/` and running `c3ro build` restores it from the cache without network
 - [x] Two `c3ro build` runs in one workspace at once both succeed (macOS, Linux)
 - [x] The same on Windows (CI)
+- [x] `--offline fetch` restores `.c3ro/` from the cache without running `git fetch`; with an empty cache it fails for git and registry dependencies
 
 ### Dependencies
 

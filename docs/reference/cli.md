@@ -39,6 +39,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 | `-v`, `--verbose` | Also print every command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output |
 | `--strict` | Fail, instead of warning, when `c3c --version` differs from `"c3c"` in `c3ro.json` |
 | `--locked` | `build`, `run`, `test`, `package`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |
+| `--offline` | Use only what the cache holds: no `git fetch` or clone, no registry download (also for `update`, which then resolves from the mirrors). A dependency not in the cache fails. Not with `search` or `info`; commands that a recipe runs are not checked |
 | `-p`, `--package <member>` | In a workspace: work on this member |
 | `--workspace` | In a workspace: work on every member |
 | `--exclude <member>` | In a workspace: work on every member but this one; repeat it or give `a,b`. Not with `-p` |
