@@ -83,6 +83,21 @@ fn Dep? parse_spec(String spec, AddOptions* o)
 	return d.copy();
 }
 
+<* c3ro.json of `p` can be written as Manifest.save does (a temporary file next to it, then a rename). *>
+fn bool can_write_manifest(App* app, Project* p) @local
+{
+	String file = p.root.tconcat("/c3ro.json");
+	String tmp = file.tconcat(".tmp");
+	bool ok = !file::is_file(file) || @ok(file::open(file, "a").close());
+	if (ok)
+	{
+		ok = @ok(file::open(tmp, "w").close());
+		(void)file::delete(tmp);
+	}
+	if (!ok) app.ui.error(string::tformat("cannot write %s", p.tshown("c3ro.json")));
+	return ok;
+}
+
 fn String default_name(String loc) @local
 {
 	String base = loc.trim_right("/");
@@ -164,17 +179,10 @@ fn int cmd_add(App* app, String spec, AddOptions opts)
 		return 1;
 	}
 	// c3ro.json is written last: a file that cannot be written must stop the add before the lock changes
-	String manifest_path = dir.tconcat("/c3ro.json");
-	if (file::is_file(manifest_path))
+	if (!can_write_manifest(app, &s.projects[t]))
 	{
-		File? f = file::open(manifest_path, "a");
-		if (catch f)
-		{
-			app.ui.error(string::tformat("cannot write %s", s.projects[t].tshown("c3ro.json")));
-			d.free();
-			return 1;
-		}
-		(void)f.close();
+		d.free();
+		return 1;
 	}
 	String added = d.name.copy(mem);
 	defer added.free(mem);
@@ -215,6 +223,7 @@ fn int cmd_remove(App* app, String name)
 		app.ui.error(string::tformat("'%s' is not a dependency", name));
 		return 1;
 	}
+	if (!can_write_manifest(app, &s.projects[t])) return 1;
 	m.deps[i].free();
 	m.deps.remove_at(i);
 	if (!s.sync(app, SYNC)) return 1;
