@@ -90,28 +90,6 @@ fn void add_prefixed(List{String}* to, String lib, String[] paths) @local
 	foreach (p : paths) to.push(string::tformat("%s/%s", lib, p));
 }
 
-<* The modules a C3 source declares. *>
-fn void add_modules(List{String}* to, String text) @local
-{
-	// shortcut: a `module` line inside a block comment counts too; none is known in a library
-	foreach (line : text.tsplit("\n"))
-	{
-		String t = line.trim();
-		if (!t.starts_with("module ")) continue;
-		String rest = t[7..].trim();
-		sz end = rest.len;
-		foreach (i, c : rest)
-		{
-			if (c == ';' || c == ' ' || c == '\t' || c == '@' || c == '{' || c == '<')
-			{
-				end = i;
-				break;
-			}
-		}
-		if (end && !to.contains(rest[:end])) to.push(rest[:end]);
-	}
-}
-
 fn bool has_c(Object* m) @local
 {
 	if (tstrings(m, "c-sources").len) return true;
@@ -199,9 +177,7 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 		}
 	}
 
-	// files: a module or a linked library in two libraries is an error, not a choice
-	List{String[2]} owners; // { module, library }
-	owners.tinit();
+	// files: a linked library in two libraries is an error; a module may span libraries, and c3c reports real clashes
 	List{String[2]} linked; // { path in the bundle, library }
 	linked.tinit();
 	bool any_linked;
@@ -211,8 +187,6 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 		if (dir.starts_with("./")) dir = dir[2..];
 		if (dir == ".") return string::tformat("%s: \"linklib-dir\" \".\" cannot be bundled", l.name);
 		if (dir.len) any_linked = true;
-		List{String} mods;
-		mods.tinit();
 		foreach (f : l.files)
 		{
 			if (dir.len && f.path.starts_with(dir.tconcat("/")))
@@ -228,13 +202,7 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 				out.push({ to, f.data });
 				continue;
 			}
-			if (f.path.ends_with(".c3") || f.path.ends_with(".c3i")) add_modules(&mods, (String)f.data);
 			out.push({ string::tformat("%s/%s", l.name, f.path), f.data });
-		}
-		foreach (mod : mods)
-		{
-			foreach (e : owners) if (e[0] == mod) return string::tformat("module %s is in both %s and %s", mod, e[1], l.name);
-			owners.push({ mod, l.name });
 		}
 	}
 

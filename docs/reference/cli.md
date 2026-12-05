@@ -153,7 +153,7 @@ With `--bundle`, it packs one library and every library it needs (members, git, 
 | `--bundle` | One `.c3l` with every library it needs |
 | `--name <name>` | With `--bundle`: the library's name and file name (default: the source-lib target's name) |
 
-Each library goes below `<lib>/` in the bundle, and their linked libraries into one `linked-libs/`. The bundle supports the targets every library supports. It fails when two libraries have a module or a linked library file of the same name, when C sources have different `cflags`, or when a library uses a manifest key that applies to all of a library (`exec`, `cc`, `templates`, per-target `cflags`).
+Each library goes below `<lib>/` in the bundle, and their linked libraries into one `linked-libs/`. The bundle supports the targets every library supports. A module may span libraries, as it may without a bundle. It fails when two libraries have a linked library file of the same name, when C sources have different `cflags`, or when a library uses a manifest key that applies to all of a library (`exec`, `cc`, `templates`, per-target `cflags`).
 
 ## add
 

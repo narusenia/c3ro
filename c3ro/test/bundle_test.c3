@@ -68,11 +68,13 @@ fn void paths_get_the_library_directory() @test => @pool()
 	test::eq(m.contains(`"dependencies": [ "ext" ]`), true);
 }
 
-fn void a_module_in_two_libraries_fails() @test => @pool()
+fn void a_module_in_two_libraries_merges() @test => @pool()
 {
 	List{BundleFile} out;
 	Lib[] libs = { lib("a", `{ }`, { "src/a.c3" }), lib("b", `{ }`, { "src/b.c3" }) };
-	test::eq(merge(libs, &out), "module x is in both a and b");
+	test::eq(merge(libs, &out), "");
+	test::eq(out[0].path, "a/src/a.c3");
+	test::eq(out[1].path, "b/src/b.c3");
 }
 
 fn void what_cannot_be_merged_fails() @test => @pool()

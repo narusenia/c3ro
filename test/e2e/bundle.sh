@@ -75,9 +75,12 @@ unzip -p dist/bundle/uikit.c3l manifest.json | grep -q '"provides": "uikit"' || 
 out=$("$c3ro" package --bundle -p ui --name ../x 2>&1) && fail "a name with a path"
 echo "$out" | grep -q 'cannot be the name of a library file' || fail "bad name: $out"
 
-# a module in two libraries stops the bundle
-printf 'module core;\nfn int other() => 1;\n' > libs/ui/src/clash.c3
-out=$("$c3ro" package --bundle -p ui 2>&1) && fail "a module in two libraries was bundled"
-echo "$out" | grep -q 'module core is in both' || fail "module clash: $out"
-rm libs/ui/src/clash.c3
+# a module may span libraries, as without a bundle
+printf 'module core;\nfn int other() => 1;\n' > libs/ui/src/more.c3
+"$c3ro" -q package --bundle -p ui || fail "a module in two libraries was not bundled"
+cp dist/bundle/ui.c3l "$work/plain/libs/"
+printf 'import std::io, ui, core;\nfn void main() { io::printn(ui::value() + core::other()); }\n' > "$work/plain/src/main.c3"
+out=$(cd "$work/plain" && c3c compile-run --libdir libs --lib ui src/main.c3 -o plain 2>&1) || fail "c3c with a module across libraries: $out"
+echo "$out" | grep -qx '7' || fail "a module across libraries printed: $out"
+rm libs/ui/src/more.c3
 echo "bundle e2e ok"
