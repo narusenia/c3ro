@@ -71,6 +71,7 @@ fn bool platforms_admit(String platforms, String target)
 {
 	if (!platforms.len) return true;
 	String os = target[:target.index_of("-") ?? target.len];
+	if (os == "mingw") os = "windows"; // c3c's mingw-x64 is a Windows target
 	foreach (p : platforms.tsplit(",")) if (p == target || p == os) return true;
 	return false;
 }
@@ -335,9 +336,13 @@ fn void? Manifest.parse(&self, String text)
 					value.@each_entry(; String k, Object* v)
 					{
 						if (k != "cflags" || !v.is_map()) bad = "\"bundle\" takes \"cflags\": { \"<OS or target>\": \"<flags>\" }";
-						if (v.is_map()) v.@each_entry(; String target, Object* flags)
+						if (k == "cflags" && v.is_map()) v.@each_entry(; String target, Object* flags)
 						{
-							if (!flags.is_string() || !flags.s.len)
+							if (!target.len || target.contains(","))
+							{
+								bad = "\"cflags\" of \"bundle\" must be keyed by an OS or target name";
+							}
+							else if (!flags.is_string() || !flags.s.len)
 							{
 								bad = string::tformat("\"cflags\" of \"bundle\" for \"%s\" must be a string", target);
 							}
@@ -441,6 +446,8 @@ fn void? Manifest.parse(&self, String text)
 	quicksort(self.fmt.array_view(), fn int (FmtOption a, FmtOption b) => a.key.compare_to(b.key));
 	quicksort(self.trusted.array_view(), fn int (String[2] a, String[2] b) => a[0].compare_to(b[0]));
 	quicksort(self.tasks.array_view(), fn int (TaskDef a, TaskDef b) => a.name.compare_to(b.name));
+	// by key, so an OS ("macos") comes before its targets ("macos-aarch64") and later flags win
+	quicksort(self.bundle_cflags.array_view(), fn int (String[2] a, String[2] b) => a[0].compare_to(b[0]));
 }
 
 <* A relative path without "." or ".." segments. *>
@@ -481,7 +488,7 @@ fn String parse_deps(Object* root, String key, List{Dep}* into) @local
 	return bad;
 }
 
-String d_error @local; // shortcut: message of the last parse_dep failure; fine while parsing is single threaded
+tlocal String d_error @local; // message of the last parse_dep failure; resolver threads parse too
 
 fn Dep? parse_dep(String name, Object* e) @local
 {

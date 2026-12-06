@@ -148,4 +148,11 @@ fn void parses_member_platforms_and_bundle_cflags()
 	Manifest bad;
 	defer bad.free();
 	test::eq(@ok(bad.parse(`{ "platforms": "macos" }`)), false);
+	Manifest empty_key;
+	defer empty_key.free();
+	test::eq(@ok(empty_key.parse(`{ "bundle": { "cflags": { "": "-DX" } } }`)), false);
+	Manifest other_key;
+	defer other_key.free();
+	test::eq(@ok(other_key.parse(`{ "bundle": { "extra": { "macos": "-DX" } } }`)), false);
+	test::eq(manifest::platforms_admit("windows", "mingw-x64"), true);
 }
