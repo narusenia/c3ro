@@ -16,6 +16,7 @@ struct App
 	int jobs; // `-j`: members built at once; 0 for the number of CPUs (at most 8)
 	bool keep_going; // `--keep-going`: build the other members after a failure
 	bool builds; // build, check, run, test, package: members for other platforms are left out (REQ-WS-006)
+	bool edits; // add, remove, workspace: a member for other platforms is edited and synced like the others
 }
 
 struct LineCtx @local
@@ -74,7 +75,7 @@ fn void drain(LineCtx* ctx) @local
 		{
 			ctx.ui.diag(&item.diag, ctx.root);
 		}
-		else if (ctx.ui.verbosity == QUIET && !is_warning(item.raw) && !ui::strip_ansi(item.raw).trim().starts_with("Test Result:"))
+		else if (ctx.ui.verbosity == QUIET && !is_warning(item.raw))
 		{
 			ctx.held.push(item.raw.copy(mem));
 		}
@@ -144,7 +145,8 @@ fn int finish_lines(App* app, LineCtx* ctx, int code) @local
 	}
 	ctx.filter.flush();
 	drain(ctx);
-	if (code != 0) foreach (h : ctx.held) ctx.ui.raw(h);
+	// -q: all of it when c3c failed, else only c3c test's summary
+	foreach (h : ctx.held) if (code != 0 || ui::strip_ansi(h).trim().starts_with("Test Result:")) ctx.ui.raw(h);
 	if (code == -1)
 	{
 		c3c_missing(app);
@@ -380,6 +382,9 @@ fn int cmd_run(App* app, String target, String[] program_args)
 	}
 	Project* p = &s.projects[which];
 	if (!check_c3c(app, s.root())) return 1;
+	// only the program's dependencies are built (REQ-WS-006)
+	s.chosen.clear();
+	s.chosen.push(which);
 	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	int code = build_target(app, p, exe, false);
 	if (code != 0) return code;
@@ -411,7 +416,6 @@ fn int cmd_test(App* app, String target, String[] extra)
 	app.ui.header("test", s.tdetail(app));
 	s.print_warnings(app);
 	if (!check_c3c(app, s.root())) return 1;
-	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	// c3c tests an executable or test target; a member of source libraries only has nothing to run
 	List{sz} keep;
 	keep.tinit();
@@ -433,6 +437,7 @@ fn int cmd_test(App* app, String target, String[] extra)
 	}
 	s.chosen.clear();
 	s.chosen.push_all(keep.array_view());
+	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 	return run_members(app, &s, TEST, "", extra);
 }
 

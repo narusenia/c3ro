@@ -32,7 +32,7 @@ const String HELP = `
     workspace add <dir>  Add a package to the workspace's members
 
   Options
-    -q, --quiet       Only print errors and warnings
+    -q, --quiet       Only print errors, warnings and the test result
     -v, --verbose     Also print every command and c3c's raw output
     --strict          Fail when c3c differs from c3ro.json
     --locked          build, run, test, package: fail when c3ro.lock does not match instead of updating it
@@ -60,7 +60,8 @@ const String HELP = `
     --check           Only report files that are not formatted
 
   build
-    --target <os-arch>  Cross-build, such as linux-x64 or macos-x64 (output in <output>/<os-arch>)
+    --target <os-arch>  Cross-build, such as linux-x64 or macos-x64 (output in <output>/<os-arch>);
+                        run and test take only the host's target
 
   package
     --bundle          Pack one library and every library it needs into dist/bundle/<name>.c3l
@@ -233,12 +234,18 @@ fn int main(String[] args)
 	}
 	String cmd = words[0];
 	app.builds = cmd == "build" || cmd == "check" || cmd == "run" || cmd == "test" || cmd == "package";
+	app.edits = cmd == "add" || cmd == "remove" || cmd == "workspace";
 	String arg = words.len() > 1 ? words[1] : "";
+	if (app.target.len && cmd != "build" && cmd != "check" && cmd != "run" && cmd != "test")
+	{
+		app.ui.error(string::tformat("--target works with build, check, run and test only, not %s", cmd));
+		return 2;
+	}
 	// the host's own target is not a cross build, so it builds into <output>/ and can run or test
 	if (app.target == recipe::ttarget()) app.target = "";
-	if (app.target.len && cmd != "build" && cmd != "check")
+	if (app.target.len && (cmd == "run" || cmd == "test"))
 	{
-		app.ui.error(string::tformat("--target works with build and check only, not %s", cmd));
+		app.ui.error(string::tformat("--target %s is a cross build, which %s cannot do", app.target, cmd));
 		app.ui.hint("a cross-built program cannot run here; build it with `c3ro build --target ...`");
 		return 2;
 	}

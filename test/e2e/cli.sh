@@ -40,7 +40,12 @@ case "$(uname -s)" in Darwin) host_os=macos ;; Linux) host_os=linux ;; *) host_o
 case "$(uname -m)" in arm64 | aarch64) host=$host_os-aarch64 ;; *) host=$host_os-x64 ;; esac
 "$c3ro" -v build 2>&1 | grep -q -- '--target' && fail "--target passed to a c3c that defaults to the host"
 [ "$("$c3ro" -q run --target "$host")" = "Hello from demo!" ] || fail "run --target $host"
-"$c3ro" -q test --target "$host" >/dev/null || fail "test --target $host"
+"$c3ro" -q test --target "$host" >/dev/null 2>&1 || fail "test --target $host"
+out=$("$c3ro" fmt --target "$host" 2>&1) && fail "fmt accepted --target"
+echo "$out" | grep -q -- '--target works with build, check, run and test only' || fail "fmt --target: $out"
+other_target=linux-x64; [ "$host" = linux-x64 ] && other_target=linux-aarch64
+out=$("$c3ro" run --target "$other_target" 2>&1) && fail "run accepted a cross target"
+echo "$out" | grep -q 'is a cross build' || fail "run --target $other_target: $out"
 if [ "$host_os" != windows ]; then
 	other=x86_64-unknown-linux-gnu
 	[ "$host" = linux-x64 ] && other=aarch64-unknown-linux-gnu

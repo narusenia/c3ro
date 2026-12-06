@@ -34,6 +34,8 @@ fn int cmd_package(App* app, bool bundle = false, String name = "")
 		return 1;
 	}
 	if (!check_c3c(app, s.root())) return 1;
+	s.chosen.clear();
+	s.chosen.push_all(libs.array_view());
 	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 
 	Clock c = clock::now();
@@ -94,6 +96,8 @@ fn int package_bundle(App* app, Scope* s, sz[] libs, String name) @local
 		return 2;
 	}
 	if (!check_c3c(app, s.root())) return 1;
+	s.chosen.clear();
+	s.chosen.push(pkg);
 	if (!s.sync(app, app.locked ? FROZEN : AUTO)) return 1;
 
 	Clock c = clock::now();

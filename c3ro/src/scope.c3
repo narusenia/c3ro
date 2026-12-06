@@ -118,7 +118,7 @@ fn bool open_scope(App* app, Scope* s)
 	foreach (i, &m : s.manifests)
 	{
 		// REQ-WS-006: a member for other platforms is neither built nor its dependencies
-		bool off = i > 0 && !m.for_target(app.target.len ? app.target : recipe::ttarget());
+		bool off = i > 0 && !app.edits && !m.for_target(app.target.len ? app.target : recipe::ttarget());
 		s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m, s.projects[i].out_abs, off });
 	}
 	if (s.manifests[0].platforms.len) s.warn("c3ro.json: \"platforms\" is for workspace members; ignored here");
