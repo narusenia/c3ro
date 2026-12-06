@@ -324,4 +324,11 @@ out=$("$c3ro" build -p uses 2>&1) || fail "-p with a member that has a dependenc
 printf '{ "langrev": "1", "version": "0.1.0", "sources": [ "src/**" ], "output": "build", "dependency-search-paths": [ "../.c3ro/deps" ], "dependencies": [ "ghost" ], "targets": { "shared": { "type": "source-lib" } } }\n' > shared/project.json
 out=$("$c3ro" build -p uses 2>&1) || fail "-p with a member's project.json for another platform: $out"
 grep -q ghost shared/project.json && fail "the used member's project.json kept another platform's dependency: $(cat shared/project.json)"
+# the same in a test of every member (which skips library members): shared is packed again after its project.json is written, so consumer finds no ghost
+"$c3ro" -q new consumer --vcs none || fail "new consumer"
+printf '{\n  "dependencies": { "shared": { "path": "../shared" } }\n}\n' > consumer/c3ro.json
+"$c3ro" -q build -p consumer || fail "build -p consumer"
+printf '{ "langrev": "1", "version": "0.1.0", "sources": [ "src/**" ], "output": "build", "dependency-search-paths": [ "../.c3ro/deps" ], "dependencies": [ "ghost" ], "targets": { "shared": { "type": "source-lib" } } }\n' > shared/project.json
+out=$("$c3ro" test --exclude heavy 2>&1) || fail "a test of every member with a project.json for another platform: $out"
+unzip -p shared/build/shared.c3l manifest.json | grep -q ghost && fail "shared.c3l was packed from the old project.json"
 echo "workspace e2e ok"

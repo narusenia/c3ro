@@ -1199,7 +1199,26 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		own.tinit();
 		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name && !n.skip) r.reach(n.dep.name, &own);
 		quicksort(own.array_view(), fn int (String a, String b) => a.compare_to(b));
-		if (!update_project_json(app, pkg.dir, p.root, own.array_view(), before.array_view())) return false;
+		bool changed;
+		if (!update_project_json(app, pkg.dir, p.root, own.array_view(), before.array_view(), &changed)) return false;
+		if (!changed) continue;
+		// a member packed as a path dependency above was packed from the old project.json: its .c3l lists the
+		// old dependencies, which the members that use it would look for
+		String here = sys::tnormal(pkg.dir) ?? pkg.dir;
+		foreach (&n : r.nodes)
+		{
+			// a library a recipe built is not packed from project.json
+			if (n.repeat || n.skip || n.idle || n.dep.source != PATH || n.recipe.len) continue;
+			String abs = sys::is_abs(n.dep.location) ? n.dep.location : string::tformat("%s/%s", p.root, n.dep.location);
+			if ((sys::tnormal(abs) ?? abs) != here) continue;
+			String provides;
+			if (catch library_in(pkg.dir, &provides, false, p.cross))
+			{
+				app.ui.error(string::tformat("%s: %s", n.dep.name, dep_error.len ? dep_error : "cannot build the library again"));
+				return false;
+			}
+			break;
+		}
 	}
 	if (mode != FROZEN)
 	{
@@ -1259,7 +1278,7 @@ fn void prune_links(String deps_dir, String[] names) @local
  REQ-DEP-006: `.c3ro/deps` in dependency-search-paths, all names in dependencies. Names there that c3ro did not
  manage (`managed`: the lock's and .c3ro/deps' before this sync) were written by hand and stay first.
 *>
-fn bool update_project_json(App* app, String dir, String root, String[] names, String[] managed) @local
+fn bool update_project_json(App* app, String dir, String root, String[] names, String[] managed, bool* changed = null) @local
 {
 	String file_path = dir.tconcat("/project.json");
 	String text = (String)(file::load_temp(file_path) ?? "");
@@ -1308,5 +1327,6 @@ fn bool update_project_json(App* app, String dir, String root, String[] names, S
 		return false;
 	}
 	app.ui.ok(dir == root ? "project.json updated" : string::tformat("%s/project.json updated", workspace::trelative(root, dir)));
+	if (changed) *changed = true;
 	return true;
 }
