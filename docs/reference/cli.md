@@ -89,7 +89,7 @@ Brings the dependencies up to date (no network when `c3ro.lock` is satisfied, se
 | Option | Meaning |
 |--------|---------|
 | `-O0` … `-O5`, `-Os`, `-Oz` | Optimization level for this build instead of `"opt"` in `project.json` |
-| `--target <os-arch>` | Cross-build for c3c's target name, such as `linux-x64` or `macos-aarch64`. The output goes to `<output>/<os-arch>/` |
+| `--target <os-arch>` | Cross-build for c3c's target name, such as `linux-x64` or `macos-aarch64`. The output goes to `<output>/<os-arch>/`. The host's own target is not a cross build and builds into `<output>/` |
 
 For a cross build, the C compiler (for C sources, linking and recipes) is `"cc"` of `c3ro.json` for that target, else `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets.
 
@@ -107,7 +107,9 @@ Does what `build` does, dependencies and workspace members included, but c3c onl
 c3ro run [target] [-O<level>] [--locked] [-- args]
 ```
 
-Builds, then runs the executable target. Arguments after `--` go to the program, and its stdin, stdout, stderr and exit code are passed through. When the project (or the chosen workspace members) has several executable targets, name one, or use `-p` in a workspace. `--target` is refused.
+Builds, then runs the executable target. Arguments after `--` go to the program, and its stdin, stdout, stderr and exit code are passed through. When the project (or the chosen workspace members) has several executable targets, name one, or use `-p` in a workspace. `--target` is refused unless it names the host.
+
+Without `--target`, c3ro builds for the host. When c3c's default target is another one (the c3c release for Linux aarch64 defaults to `linux-x64`), c3ro passes `--target <host>` to c3c itself; `-v` shows it.
 
 ## test
 
