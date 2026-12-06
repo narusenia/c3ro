@@ -307,7 +307,7 @@ mkdir boom && echo 'error("boom recipe ran")' > boom/c3ro.build.lua
 printf '{\n  "dependencies": { "boom": { "path": "../boom" } }\n}\n' > heavy/c3ro.json
 out=$("$c3ro" build -p here 2>&1) || fail "-p built the dependencies of another member: $out"
 echo "$out" | grep -q 'boom recipe ran' && fail "-p ran the recipe of another member's dependency: $out"
-grep -q '"name": "boom"' c3ro.lock || fail "-p left another member's dependency out of c3ro.lock: $(cat c3ro.lock)"
+grep -q '"name": "boom".*"recipe": "[0-9a-f]\{64\}"' c3ro.lock || fail "-p left another member's dependency or its recipe out of c3ro.lock: $(cat c3ro.lock)"
 out=$("$c3ro" build 2>&1) && fail "the recipe that fails was not run by a build of every member"
 echo "$out" | grep -q 'boom recipe ran' || fail "build of every member: $out"
 out=$("$c3ro" build --exclude heavy 2>&1) || fail "build with a member for other platforms: $out"

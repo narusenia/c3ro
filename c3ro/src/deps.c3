@@ -204,7 +204,7 @@ fn String? tworkspace_member(String dir, String want, bool adopt) @local
  The library inside `dir`: an unpacked .c3l (manifest.json), or a project with a source-lib target,
  built with c3c. Sets `provides`. Temp memory.
 *>
-fn String? library_in(String dir, String* provides, bool fixed = false) @local
+fn String? library_in(String dir, String* provides, bool fixed = false, String cross = "") @local
 {
 	String manifest_json = dir.tconcat("/manifest.json");
 	if (file::is_file(manifest_json))
@@ -229,8 +229,8 @@ fn String? library_in(String dir, String* provides, bool fixed = false) @local
 	List{String} argv;
 	argv.tinit();
 	argv.push_all({ toolchain::tc3c(), "build", target, "--path", dir });
-	String host = toolchain::host_target_arg();
-	if (host.len) argv.push_all({ "--target", host });
+	String t = cross.len ? cross : toolchain::host_target_arg();
+	if (t.len) argv.push_all({ "--target", t });
 	// a workspace member with the root's "output" (REQ-WS-005)
 	String here = sys::tnormal(dir) ?? dir;
 	foreach (pkg : syncing)
@@ -372,7 +372,8 @@ fn String? recipe_lib(
 	String commit,
 	Tasks* tasks,
 	sz task,
-	String* sha
+	String* sha,
+	bool sha_only = false
 ) @local
 {
 	bool from_dep;
@@ -410,6 +411,7 @@ fn String? recipe_lib(
 	if (mode == FROZEN && locked && locked.recipe != *sha) return fail_dep(
 		string::tformat("%s changed since c3ro.lock was written; run `c3ro fetch`, or build without --locked", shown)
 	)~;
+	if (sha_only) return ""; // REQ-DEP-013, REQ-WS-006: locked like a build would lock it, not run
 	String built;
 	if (d.source == GIT)
 	{
@@ -493,6 +495,13 @@ fn String? materialize(
 	switch (d.source)
 	{
 		case REGISTRY:
+			if (skip && @ok(locked) && !refresh)
+			{
+				// a registry library carries no c3ro.json: the lock alone holds what a build would lock
+				commit = locked!!.commit;
+				*detail = string::tformat("%s  cached", commit[:7]);
+				break;
+			}
 			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
 			String pinned = @ok(locked) && !refresh ? locked!!.commit : "";
 			lib = registry_lib(p, cache, d.location, pinned, &commit)!;
@@ -509,7 +518,7 @@ fn String? materialize(
 				dir = ""; // a .c3l carries no c3ro.json: nothing to read dependencies from
 				break;
 			}
-			if (skip && !file::exists(dir)) break; // another platform's path need not be here
+			if (platform_skip && !file::exists(dir)) break; // another platform's path need not be here
 			if (!file::is_dir(dir)) return fail_dep(string::tformat("%s is neither a directory nor a .c3l file", dir))~;
 		case GIT:
 			String cache = sys::tcache_dir() ?? fail_dep("cannot find a cache directory: set C3RO_CACHE")~!;
@@ -555,6 +564,15 @@ fn String? materialize(
 		// REQ-DEP-013: resolved and locked like the others, so every machine writes the same c3ro.lock; not built
 		*src = file::is_dir(dir) ? dir : "";
 		if (try e = locked) *recipe_sha = e.recipe;
+		if (d.source != REGISTRY && !lib.len && file::is_dir(dir))
+		{
+			// the recipe's sha256 as a build would record it, so c3ro.lock does not depend on what was built
+			*recipe_sha = "";
+			if (catch err = recipe_lib(p, d, locked ?? null, mode, base, dir, commit, null, 0, recipe_sha, true))
+			{
+				if (err != NOT_FOUND) return err~;
+			}
+		}
 		*detail = detail.tconcat(platform_skip ? "  (not for this target)" : "  (not built now)");
 		mark_used(lib);
 		mark_used(dir);
@@ -568,11 +586,11 @@ fn String? materialize(
 		if (catch err = built)
 		{
 			if (err != NOT_FOUND) return err~;
-			lib = library_in(dir, &provides, d.source == GIT)!;
+			lib = library_in(dir, &provides, d.source == GIT, p.cross)!;
 		}
 		else
 		{
-			lib = library_in(built, &provides)!;
+			lib = library_in(built, &provides, false, p.cross)!;
 			*detail = detail.tconcat("  recipe");
 		}
 	}
@@ -1169,7 +1187,8 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	}
 	List{String} linked;
 	linked.tinit();
-	foreach (&n : r.nodes) if (!n.repeat && !n.skip) linked.push(n.dep.name);
+	// a link stays while any request of the name is for this target (an idle package's included)
+	foreach (&n : r.nodes) if (!n.skip && !linked.contains(n.dep.name)) linked.push(n.dep.name);
 	prune_links(deps_dir, linked.array_view());
 	// project.json first: when one cannot be written, c3ro.lock is left as it was
 	foreach (pkg : pkgs)
