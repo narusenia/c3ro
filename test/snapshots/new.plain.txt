@@ -1,5 +1,5 @@
 
-  C3RO v0.6.1  new • exe
+  C3RO v0.7.0  new • exe
 
   ✓  Created demo (exe)
 

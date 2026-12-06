@@ -1,5 +1,5 @@
 
-  C3RO v0.6.1  build • O0
+  C3RO v0.7.0  build • O0
 
   ➜  Compiling   demo (O0)
 
