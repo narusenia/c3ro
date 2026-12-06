@@ -472,9 +472,12 @@ fn String? materialize(
 	String* detail,
 	String* src,
 	String* recipe_sha,
-	bool skip = false
+	bool skip = false,
+	bool idle = false
 ) @local
 {
+	bool platform_skip = skip;
+	skip = skip || idle;
 	String dir;
 	String commit;
 	String provides;
@@ -552,7 +555,7 @@ fn String? materialize(
 		// REQ-DEP-013: resolved and locked like the others, so every machine writes the same c3ro.lock; not built
 		*src = file::is_dir(dir) ? dir : "";
 		if (try e = locked) *recipe_sha = e.recipe;
-		*detail = detail.tconcat("  (not for this target)");
+		*detail = detail.tconcat(platform_skip ? "  (not for this target)" : "  (not built now)");
 		mark_used(lib);
 		mark_used(dir);
 		if (d.source == GIT) mark_used(string::tformat("%s/git/%s", sys::tcache_dir() ?? "", tsanitize(d.location)));
@@ -600,6 +603,7 @@ struct Node
 	int depth;
 	bool repeat; // the name was requested before; not resolved again
 	bool skip; // REQ-DEP-013: for another platform (itself or what asked for it); locked, not built
+	bool idle; // REQ-WS-006: asked for only by packages this command does not build; locked, not built
 	bool conflict; // ... with a different request
 }
 
@@ -613,6 +617,7 @@ struct Resolver
 	String only;
 	String adopt;
 	String owner; // the package being visited (REQ-WS-002); borrowed
+	bool idle; // the package being visited is not built by this command (REQ-WS-006)
 	List{Node} nodes;
 	bool conflict;
 }
@@ -644,6 +649,7 @@ struct Job
 	bool overridden;
 	bool adopt;
 	bool skip;
+	bool idle;
 	String base; // borrowed
 	Tasks* tasks;
 	sz task;
@@ -685,7 +691,8 @@ fn void Job.work(&self)
 		&detail,
 		&dir,
 		&recipe_sha,
-		self.skip
+		self.skip,
+		self.idle
 	);
 	if (catch err = commit)
 	{
@@ -797,7 +804,8 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		sz first = -1;
 		foreach (i, n : self.nodes) if (first < 0 && !n.repeat && n.dep.name == d.name) first = i;
 		bool skip = (parent >= 0 && self.nodes[parent].skip) || !d.applies(self.p.ttarget());
-		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0, .owner = self.owner, .skip = skip });
+		bool idle = parent >= 0 ? self.nodes[parent].idle : self.idle;
+		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0, .owner = self.owner, .skip = skip, .idle = idle });
 		sz me = self.nodes.len() - 1;
 		if (first >= 0)
 		{
@@ -815,8 +823,9 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 				.req = req,
 				.overridden = overridden,
 				.base = base,
-				.adopt = depth == 0 && d.name == self.adopt && !skip,
+				.adopt = depth == 0 && d.name == self.adopt && !skip && !idle,
 				.skip = skip,
+				.idle = idle,
 				.task = jobs.len()
 			}
 		);
@@ -1016,6 +1025,7 @@ struct Pkg
 	String dir; // absolute
 	Manifest* m;
 	String output; // REQ-WS-005: absolute output directory when the workspace sets one, else ""
+	bool idle; // REQ-WS-006: not built by this command (-p, "platforms"): its dependencies are locked, not built
 }
 
 <* The packages of the running sync_all, so path dependencies on members build where the members do. *>
@@ -1028,7 +1038,7 @@ Pkg[] syncing @local;
 *>
 fn bool sync_deps(App* app, Project* p, Manifest* m, SyncMode mode, String only = "", String adopt = "")
 {
-	return sync_all(app, p, m, { { "(root)", p.root, m, "" } }, mode, only, adopt, 0);
+	return sync_all(app, p, m, { { "(root)", p.root, m, "", false } }, mode, only, adopt, 0);
 }
 
 <*
@@ -1114,9 +1124,16 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 			if (n.ends_with(".c3l") && !before.contains(n[:n.len - 4])) before.push(n[:n.len - 4].tcopy());
 		}
 	}
-	foreach (i, pkg : pkgs)
+	// packages that build go first, so a library they share with an idle package is built (REQ-WS-006)
+	List{sz} order;
+	order.tinit();
+	foreach (i, pkg : pkgs) if (!pkg.idle) order.push(i);
+	foreach (i, pkg : pkgs) if (pkg.idle) order.push(i);
+	foreach (i : order)
 	{
+		Pkg pkg = pkgs[i];
 		r.owner = pkg.name;
+		r.idle = pkg.idle;
 		r.adopt = i == adopt_pkg ? adopt : "";
 		List{Dep*} roots;
 		roots.tinit();
@@ -1157,7 +1174,8 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	// project.json first: when one cannot be written, c3ro.lock is left as it was
 	foreach (pkg : pkgs)
 	{
-		if (!file::is_file(pkg.dir.tconcat("/project.json"))) continue;
+		// an idle package keeps its project.json until a command builds it
+		if (pkg.idle || !file::is_file(pkg.dir.tconcat("/project.json"))) continue;
 		List{String} own;
 		own.tinit();
 		foreach (n : r.nodes) if (n.depth == 0 && n.owner == pkg.name && !n.skip) r.reach(n.dep.name, &own);

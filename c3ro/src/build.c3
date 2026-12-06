@@ -15,6 +15,7 @@ struct App
 	String[] exclude; // `--exclude`: members left out of every member (REQ-WS-003)
 	int jobs; // `-j`: members built at once; 0 for the number of CPUs (at most 8)
 	bool keep_going; // `--keep-going`: build the other members after a failure
+	bool builds; // build, check, run, test, package: members for other platforms are left out (REQ-WS-006)
 }
 
 struct LineCtx @local

@@ -232,6 +232,7 @@ fn int main(String[] args)
 		return 0;
 	}
 	String cmd = words[0];
+	app.builds = cmd == "build" || cmd == "check" || cmd == "run" || cmd == "test" || cmd == "package";
 	String arg = words.len() > 1 ? words[1] : "";
 	// the host's own target is not a cross build, so it builds into <output>/ and can run or test
 	if (app.target == recipe::ttarget()) app.target = "";

@@ -1,7 +1,7 @@
 <* What a command works on: a standalone project, or the members of a workspace (REQ-WS-002, REQ-WS-003). *>
 module c3ro;
 import std::io, std::io::file, std::io::path, std::sort, std::collections::list;
-import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::workspace, c3ro::sys;
+import c3ro::ui, c3ro::project, c3ro::manifest, c3ro::workspace, c3ro::sys, c3ro::recipe;
 
 struct Scope
 {
@@ -14,6 +14,7 @@ struct Scope
 	sz current; // the package the command runs in, or -1
 	List{sz} chosen; // what build, run, test and clean work on, dependencies first
 	List{String} warnings; // heap; printed after the header
+	List{String} skipped; // REQ-WS-006: members left out because their "platforms" do not name the target; borrowed
 	File lock; // .c3ro/lock, held from the first sync until unlock() or free()
 	bool locked;
 }
@@ -29,6 +30,7 @@ fn void Scope.free(&self)
 	self.pkgs.free();
 	self.names.free();
 	self.chosen.free();
+	self.skipped.free();
 	foreach (w : self.warnings) w.free(mem);
 	self.warnings.free();
 }
@@ -49,6 +51,7 @@ fn bool open_scope(App* app, Scope* s)
 	s.names.init(mem);
 	s.chosen.init(mem);
 	s.warnings.init(mem);
+	s.skipped.init(mem);
 	s.current = -1;
 	String? cwd = current_dir(app);
 	if (catch cwd) return false;
@@ -114,8 +117,11 @@ fn bool open_scope(App* app, Scope* s)
 	}
 	foreach (i, &m : s.manifests)
 	{
-		s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m, s.projects[i].out_abs });
+		// REQ-WS-006: a member for other platforms is neither built nor its dependencies
+		bool off = i > 0 && !m.for_target(app.target.len ? app.target : recipe::ttarget());
+		s.pkgs.push({ i == 0 ? "(root)" : s.names[i], s.projects[i].root, m, s.projects[i].out_abs, off });
 	}
+	if (s.manifests[0].platforms.len) s.warn("c3ro.json: \"platforms\" is for workspace members; ignored here");
 	foreach (i, p : s.projects) if (p.root == pkg_root) s.current = i;
 	if (app.opt.len)
 	{
@@ -162,6 +168,7 @@ fn void check_member(Scope* s, Manifest* m, Member* mb) @local
 	if (m.cc.len()) keys.push("cc");
 	if (m.fmt.len()) keys.push("fmt");
 	if (m.recipe_policy.len || m.trusted.len()) keys.push("recipes");
+	if (m.bundle_cflags.len()) keys.push("bundle");
 	if (keys.len()) s.warn(
 		string::tformat(
 			"%s/c3ro.json: %s ignored in a workspace member; set it in the root's c3ro.json",
@@ -181,6 +188,14 @@ fn void check_member(Scope* s, Manifest* m, Member* mb) @local
 fn void Scope.print_warnings(&self, App* app)
 {
 	foreach (w : self.warnings) app.ui.warn(w);
+	String target = app.target.len ? app.target : recipe::ttarget();
+	foreach (n : self.skipped) app.ui.step("Skipping", n, string::tformat("(\"platforms\" leave out %s)", target));
+}
+
+<* REQ-WS-006: build, check, run, test and package build only what they chose; the other packages' dependencies are locked, not built. *>
+fn void Scope.build_chosen_only(&self)
+{
+	foreach (i, &pkg : self.pkgs) if (!self.chosen.contains(i)) pkg.idle = true;
 }
 
 <* The package named `name` (-p), or -1. *>
@@ -212,6 +227,12 @@ fn bool choose(App* app, Scope* s) @local
 			if (known.len()) app.ui.hint(string::tformat("members: %s", string::tjoin(known.array_view(), ", ")));
 			return false;
 		}
+		if (app.builds && s.pkgs[i].idle)
+		{
+			app.ui.error(string::tformat("member '%s' is not for %s", app.member, app.target.len ? app.target : recipe::ttarget()));
+			app.ui.hint(string::tformat("its c3ro.json has \"platforms\": %s", s.manifests[i].platforms));
+			return false;
+		}
 		wanted.push(i);
 	}
 	else if (!app.all && !app.exclude.len && s.current > 0)
@@ -240,7 +261,21 @@ fn bool choose(App* app, Scope* s) @local
 	List{sz} order;
 	order.tinit();
 	foreach (i : by_name) s.visit_order(i, &order, 0);
-	foreach (i : order) if (wanted.contains(i)) s.chosen.push(i);
+	foreach (i : order)
+	{
+		if (!wanted.contains(i)) continue;
+		if (app.builds && s.pkgs[i].idle)
+		{
+			s.skipped.push(s.names[i]);
+			continue;
+		}
+		s.chosen.push(i);
+	}
+	if (!s.chosen.len() && s.skipped.len())
+	{
+		app.ui.error(string::tformat("no member here is for %s", app.target.len ? app.target : recipe::ttarget()));
+		return false;
+	}
 	if (!s.chosen.len() && app.exclude.len)
 	{
 		app.ui.error("--exclude left no member");
@@ -279,6 +314,7 @@ fn bool Scope.depends_on(&self, sz i, sz k)
 fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adopt = "", sz adopt_pkg = 0)
 {
 	if (!self.take_lock(app)) return false;
+	if (app.builds) self.build_chosen_only();
 	// c3c does not create the parents of --build-dir; one at a time here, before members build in parallel
 	foreach (p : self.projects)
 	{

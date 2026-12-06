@@ -295,4 +295,24 @@ echo "$out" | grep -q "two members are named 'a'" || fail "duplicate member name
 out=$("$c3ro" test mylib_test 2>&1) || fail "test of one target in a workspace: $out"
 echo "$out" | grep -q 'Testing *mylib' || fail "test target not run: $out"
 echo "$out" | grep -q 'Testing *a$' && fail "a member without the target was tested: $out"
+
+# REQ-WS-006: "platforms" of a member leave it out elsewhere; -p builds only the dependencies of what it picks
+cd "$work"
+"$c3ro" -q new plat --kind workspace --vcs none
+cd plat
+sed -i.tmp 's|^{|{ "recipes": { "policy": "allow" },|' c3ro.json && rm -f c3ro.json.tmp
+for m in here elsewhere heavy; do "$c3ro" -q new $m --vcs none || fail "new $m"; done
+sed -i.tmp 's|^{|{ "platforms": [ "plan9" ],|' elsewhere/c3ro.json && rm -f elsewhere/c3ro.json.tmp
+mkdir boom && echo 'error("boom recipe ran")' > boom/c3ro.build.lua
+printf '{\n  "dependencies": { "boom": { "path": "../boom" } }\n}\n' > heavy/c3ro.json
+out=$("$c3ro" build -p here 2>&1) || fail "-p built the dependencies of another member: $out"
+echo "$out" | grep -q 'boom recipe ran' && fail "-p ran the recipe of another member's dependency: $out"
+grep -q '"name": "boom"' c3ro.lock || fail "-p left another member's dependency out of c3ro.lock: $(cat c3ro.lock)"
+out=$("$c3ro" build 2>&1) && fail "the recipe that fails was not run by a build of every member"
+echo "$out" | grep -q 'boom recipe ran' || fail "build of every member: $out"
+out=$("$c3ro" build --exclude heavy 2>&1) || fail "build with a member for other platforms: $out"
+echo "$out" | grep -q 'Skipping *elsewhere' || fail "the member for other platforms was not skipped: $out"
+echo "$out" | grep -q 'Compiling *elsewhere' && fail "the member for other platforms was built: $out"
+out=$("$c3ro" build -p elsewhere 2>&1) && fail "-p built a member for other platforms"
+echo "$out" | grep -q "member 'elsewhere' is not for" || fail "-p of a member for other platforms: $out"
 echo "workspace e2e ok"
