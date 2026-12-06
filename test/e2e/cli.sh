@@ -41,6 +41,10 @@ case "$(uname -m)" in arm64 | aarch64) host=$host_os-aarch64 ;; *) host=$host_os
 "$c3ro" -v build 2>&1 | grep -q -- '--target' && fail "--target passed to a c3c that defaults to the host"
 [ "$("$c3ro" -q run --target "$host")" = "Hello from demo!" ] || fail "run --target $host"
 "$c3ro" -q test --target "$host" >/dev/null 2>&1 || fail "test --target $host"
+if [ "$host_os" != windows ]; then
+	"$c3ro" -q build --target "$host" || fail "build --target $host"
+	[ -x "build/$host/demo" ] || fail "build --target $host did not write build/$host/demo"
+fi
 out=$("$c3ro" fmt --target "$host" 2>&1) && fail "fmt accepted --target"
 echo "$out" | grep -q -- '--target works with build, check, run and test only' || fail "fmt --target: $out"
 other_target=linux-x64; [ "$host" = linux-x64 ] && other_target=linux-aarch64

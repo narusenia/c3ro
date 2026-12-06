@@ -241,8 +241,8 @@ fn int main(String[] args)
 		app.ui.error(string::tformat("--target works with build, check, run and test only, not %s", cmd));
 		return 2;
 	}
-	// the host's own target is not a cross build, so it builds into <output>/ and can run or test
-	if (app.target == recipe::ttarget()) app.target = "";
+	// run and test of the host's own target build as without --target; build keeps <output>/<os-arch>/ for it
+	if (app.target == recipe::ttarget() && (cmd == "run" || cmd == "test")) app.target = "";
 	if (app.target.len && (cmd == "run" || cmd == "test"))
 	{
 		app.ui.error(string::tformat("--target %s is a cross build, which %s cannot do", app.target, cmd));
