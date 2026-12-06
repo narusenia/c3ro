@@ -62,7 +62,21 @@ struct Manifest
 	String recipe_policy; // REQ-LUA-005: "policy" of "recipes": ask (also when empty), allow or deny; root only; heap
 	List{String[2]} trusted; // REQ-LUA-005: { dependency, sha256 } of recipes of dependencies allowed to run; heap
 	List{TaskDef} tasks; // REQ-CLI-010, by name; heap
+	String platforms; // REQ-WS-006: "platforms" of a member, comma separated; empty for every platform; heap
+	List{String[2]} bundle_cflags; // REQ-CLI-007: { OS or target, C flags } of "bundle"."cflags"; root only; heap
 }
+
+<* "platforms" (comma separated) admits `target` (`macos-aarch64`): empty, or naming its OS or the target. *>
+fn bool platforms_admit(String platforms, String target)
+{
+	if (!platforms.len) return true;
+	String os = target[:target.index_of("-") ?? target.len];
+	foreach (p : platforms.tsplit(",")) if (p == target || p == os) return true;
+	return false;
+}
+
+<* REQ-WS-006: this package is built for `target`. *>
+fn bool Manifest.for_target(&self, String target) => platforms_admit(self.platforms, target);
 
 <* REQ-LUA-005: the recipe with this sha256 may run for dependency `name`. *>
 fn bool Manifest.trusts(&self, String name, String sha)
@@ -122,13 +136,7 @@ fn void Dep.free(&self)
 }
 
 <* REQ-DEP-013: the dependency is for `target` (`macos-aarch64`): no "platforms", or one naming its OS or the target. *>
-fn bool Dep.applies(&self, String target)
-{
-	if (!self.platforms.len) return true;
-	String os = target[:target.index_of("-") ?? target.len];
-	foreach (p : self.platforms.tsplit(",")) if (p == target || p == os) return true;
-	return false;
-}
+fn bool Dep.applies(&self, String target) => platforms_admit(self.platforms, target);
 
 fn void Manifest.free(&self)
 {
@@ -156,6 +164,14 @@ fn void Manifest.free(&self)
 		t[1].free(mem);
 	}
 	self.trusted.free();
+	foreach (c : self.bundle_cflags)
+	{
+		c[0].free(mem);
+		c[1].free(mem);
+	}
+	self.bundle_cflags.free();
+	self.platforms.free(mem);
+	self.platforms = "";
 	self.recipe_policy.free(mem);
 	foreach (t : self.tasks)
 	{
@@ -213,6 +229,7 @@ fn void? Manifest.parse(&self, String text)
 	if (!self.members.allocator) self.members.init(mem);
 	if (!self.trusted.allocator) self.trusted.init(mem);
 	if (!self.tasks.allocator) self.tasks.init(mem);
+	if (!self.bundle_cflags.allocator) self.bundle_cflags.init(mem);
 	@pool()
 	{
 		Object*? root = json::tparse(text);
@@ -297,6 +314,38 @@ fn void? Manifest.parse(&self, String text)
 						{
 							bad = string::tformat("task \"%s\" must be a command: a string, a list of words or \"lua:<file>\"", name);
 						}
+					};
+				case "platforms":
+					List{String} list;
+					list.tinit();
+					for (sz i = 0; value.is_array() && i < value.get_len(); i++)
+					{
+						String pl = value.get_string_at(i) ?? "";
+						if (!pl.len || pl.contains(",")) bad = "\"platforms\" must list OS or target names";
+						list.push(pl);
+					}
+					if (!value.is_array() || !list.len()) bad = "\"platforms\" must be a list such as [ \"macos\" ]";
+					replace(&self.platforms, string::tjoin(list.array_view(), ","));
+				case "bundle":
+					if (!value.is_map())
+					{
+						bad = "\"bundle\" must be an object such as { \"cflags\": { \"macos\": \"...\" } }";
+						break;
+					}
+					value.@each_entry(; String k, Object* v)
+					{
+						if (k != "cflags" || !v.is_map()) bad = "\"bundle\" takes \"cflags\": { \"<OS or target>\": \"<flags>\" }";
+						if (v.is_map()) v.@each_entry(; String target, Object* flags)
+						{
+							if (!flags.is_string() || !flags.s.len)
+							{
+								bad = string::tformat("\"cflags\" of \"bundle\" for \"%s\" must be a string", target);
+							}
+							else
+							{
+								self.bundle_cflags.push({ target.copy(mem), flags.s.copy(mem) });
+							}
+						};
 					};
 				case "recipes":
 					if (!value.is_map())
@@ -558,6 +607,13 @@ fn String Manifest.tformat(&self)
 			out.append("\n  }");
 		}
 		out.append(" },\n");
+	}
+	if (self.platforms.len) out.appendf("  \"platforms\": %s,\n", jsonw::tarray(self.platforms.tsplit(",")));
+	if (self.bundle_cflags.len())
+	{
+		out.append("  \"bundle\": { \"cflags\": {");
+		foreach (i, c : self.bundle_cflags) out.appendf("%s %s: %s", i ? "," : "", jsonw::tquote(c[0]), jsonw::tquote(c[1]));
+		out.append(" } },\n");
 	}
 	if (self.workspace)
 	{

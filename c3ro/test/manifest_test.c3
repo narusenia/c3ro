@@ -128,3 +128,24 @@ fn void fmt_settings() => @pool()
 	test::eq(m.fmt[1].value, "100");
 	test::eq(m.tformat(), text);
 }
+
+fn void parses_member_platforms_and_bundle_cflags()
+{
+	Manifest m;
+	defer m.free();
+	String text = `{ "platforms": [ "macos" ], "bundle": { "cflags": { "macos": "-mmacosx-version-min=11.0" } }, "dependencies": {} }`;
+	if (catch m.parse(text)) assert(false, "%s", m.error);
+	test::eq(m.platforms, "macos");
+	test::eq(m.for_target("macos-aarch64"), true);
+	test::eq(m.for_target("linux-x64"), false);
+	test::eq(m.bundle_cflags[0][1], "-mmacosx-version-min=11.0");
+	// written back as read
+	Manifest again;
+	defer again.free();
+	if (catch again.parse(m.tformat())) assert(false, "%s", again.error);
+	test::eq(again.platforms, "macos");
+	test::eq(again.bundle_cflags[0][0], "macos");
+	Manifest bad;
+	defer bad.free();
+	test::eq(@ok(bad.parse(`{ "platforms": "macos" }`)), false);
+}
