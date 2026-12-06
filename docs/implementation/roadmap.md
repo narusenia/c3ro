@@ -33,6 +33,7 @@ Each stage leaves c3ro usable.
 - v0.6.1 on 2026-12-05: `package --bundle` lets a module span libraries, so a library that adds to the module of the library it builds on (as cubeui does to cubeui_core) can be bundled; c3c reports declarations that really clash.
 - v0.7.0 on 2026-12-06: c3ro passes `--target <host>` when c3c's default target is another one (the c3c release for Linux aarch64), and `run` and `test` accept the host's target; `"platforms"` of a workspace member; build commands build only the dependencies of what they chose (REQ-WS-006); `"bundle": { "cflags": ... }` for one OS; the `Test Result:` line under `-q`. Fixes from an outside review before the release.
 - v0.7.1 on 2026-12-06: a member that the members a build command chose use through a path dependency gets its `project.json` written for the target, so `build -p hello` on Linux no longer fails on a `project.json` written on macOS.
+- v0.7.2 on 2026-12-06: a member's library packed as a path dependency is packed again once its `project.json` is rewritten in the same sync, so `test` of a whole workspace on Linux no longer fails on a `project.json` written on macOS.
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.
