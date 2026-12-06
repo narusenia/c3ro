@@ -74,6 +74,7 @@ Features a review of v0.5.1 found missing (semver ranges are REQ-FUT-001). Built
 - Build profiles: named sets of options (`-O`, defines) in `c3ro.json`
 - Git submodules in git dependencies
 - `c3ro vendor`: copy dependencies into the project
+- `project.json` the same on every OS: `"platforms"` (REQ-DEP-013) changes the `dependencies` c3ro writes into it, so a committed `project.json` changes between macOS and Linux. One way: pass dependencies with `"platforms"` to c3c with `--lib <name>` instead, at the cost of plain c3c builds missing them
 
 ### Dependencies
 
