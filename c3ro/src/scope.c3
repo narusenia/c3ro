@@ -193,9 +193,37 @@ fn void Scope.print_warnings(&self, App* app)
 }
 
 <* REQ-WS-006: build, check, run, test and package build only what they chose; the other packages' dependencies are locked, not built. *>
-fn void Scope.build_chosen_only(&self)
+fn void Scope.build_chosen_only(&self, App* app)
 {
-	foreach (i, &pkg : self.pkgs) if (!self.chosen.contains(i)) pkg.idle = true;
+	// members the chosen ones use through path dependencies (for this target) are built too, so c3c reads
+	// their project.json: it must be written for this target like the chosen ones'
+	String target = app.target.len ? app.target : recipe::ttarget();
+	List{sz} used;
+	used.tinit();
+	foreach (i : self.chosen) used.push(i);
+	for (sz at = 0; at < used.len(); at++)
+	{
+		sz i = used[at];
+		for (sz k = 0; k < self.projects.len(); k++)
+		{
+			if (used.contains(k) || self.pkgs[k].idle || !self.uses_on(i, k, target)) continue;
+			used.push(k);
+		}
+	}
+	foreach (i, &pkg : self.pkgs) if (!used.contains(i)) pkg.idle = true;
+}
+
+<* True when package `i` has a path dependency on package `k` that is for `target` (REQ-DEP-013). *>
+fn bool Scope.uses_on(&self, sz i, sz k, String target) @local
+{
+	if (i == k) return false;
+	foreach (d : self.manifests[i].deps)
+	{
+		if (d.source != PATH || !d.applies(target)) continue;
+		String dir = sys::is_abs(d.location) ? d.location : string::tformat("%s/%s", self.projects[i].root, d.location);
+		if ((sys::tnormal(dir) ?? dir) == self.projects[k].root) return true;
+	}
+	return false;
 }
 
 <* The package named `name` (-p), or -1. *>
@@ -314,7 +342,7 @@ fn bool Scope.depends_on(&self, sz i, sz k)
 fn bool Scope.sync(&self, App* app, SyncMode mode, String only = "", String adopt = "", sz adopt_pkg = 0)
 {
 	if (!self.take_lock(app)) return false;
-	if (app.builds) self.build_chosen_only();
+	if (app.builds) self.build_chosen_only(app);
 	// c3c does not create the parents of --build-dir; one at a time here, before members build in parallel
 	foreach (p : self.projects)
 	{

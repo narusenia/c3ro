@@ -315,4 +315,13 @@ echo "$out" | grep -q 'Skipping *elsewhere' || fail "the member for other platfo
 echo "$out" | grep -q 'Compiling *elsewhere' && fail "the member for other platforms was built: $out"
 out=$("$c3ro" build -p elsewhere 2>&1) && fail "-p built a member for other platforms"
 echo "$out" | grep -q "member 'elsewhere' is not for" || fail "-p of a member for other platforms: $out"
+# a member built as a path dependency gets its project.json for this target, though -p did not pick it
+for m in uses shared; do "$c3ro" -q new $m --kind source-lib --vcs none || fail "new $m"; done
+printf '{\n  "dependencies": { "shared": { "path": "../shared" } }\n}\n' > uses/c3ro.json
+printf '{\n  "dependencies": { "ghost": { "path": "../ghost", "platforms": [ "plan9" ] } }\n}\n' > shared/c3ro.json
+out=$("$c3ro" build -p uses 2>&1) || fail "-p with a member that has a dependency for another platform: $out"
+# shared/project.json as c3ro wrote it on plan9, with ghost (c3ro.lock has it on every platform)
+printf '{ "langrev": "1", "version": "0.1.0", "sources": [ "src/**" ], "output": "build", "dependency-search-paths": [ "../.c3ro/deps" ], "dependencies": [ "ghost" ], "targets": { "shared": { "type": "source-lib" } } }\n' > shared/project.json
+out=$("$c3ro" build -p uses 2>&1) || fail "-p with a member's project.json for another platform: $out"
+grep -q ghost shared/project.json && fail "the used member's project.json kept another platform's dependency: $(cat shared/project.json)"
 echo "workspace e2e ok"
