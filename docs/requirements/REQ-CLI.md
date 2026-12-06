@@ -153,7 +153,7 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 
 - The C compiler for the target: `"cc": { "<os-arch>": "<command>" }` in c3ro.json (for example `zig cc -target x86_64-linux-gnu`), else `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets. It compiles C sources and links (`--cc` with `--linker=cc`)
 - Libraries built by recipes are built for the target: `c3ro.target` names it and `c3ro.cc` is its C compiler (REQ-LUA-003); the cache keeps one build per target
-- `run` and `test` refuse `--target` unless it is the host's target, which is not a cross build (`<output>/`, no C compiler wrapper)
+- `run` and `test` refuse `--target` unless it is the host's target, with which they build as without `--target`. `build --target <host>` still builds into `<output>/<os-arch>/`
 - Without `--target`, when c3c's LLVM default target (`c3c --version`) is not the host's, c3ro passes `--target <host>` to c3c, so programs, dependencies and recipe-built libraries agree
 
 ### Acceptance criteria

@@ -89,7 +89,7 @@ Brings the dependencies up to date (no network when `c3ro.lock` is satisfied, se
 | Option | Meaning |
 |--------|---------|
 | `-O0` … `-O5`, `-Os`, `-Oz` | Optimization level for this build instead of `"opt"` in `project.json` |
-| `--target <os-arch>` | Cross-build for c3c's target name, such as `linux-x64` or `macos-aarch64`. The output goes to `<output>/<os-arch>/`. The host's own target is not a cross build and builds into `<output>/` |
+| `--target <os-arch>` | Cross-build for c3c's target name, such as `linux-x64` or `macos-aarch64`. The output goes to `<output>/<os-arch>/` |
 
 For a cross build, the C compiler (for C sources, linking and recipes) is `"cc"` of `c3ro.json` for that target, else `cc -arch <arch>` between macOS targets, else `<arch>-linux-gnu-gcc` between Linux targets.
 
