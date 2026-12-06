@@ -2,7 +2,7 @@
   "dependencies": [ "cubiq" ],
   "dependency-search-paths": [ "../.c3ro/deps" ],
   "langrev": "1",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "sources": [ "src/**" ],
   "test-sources": [ "test/**" ],
   "c-sources": [ "vendor/lua/**" ],

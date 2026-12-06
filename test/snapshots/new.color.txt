@@ -1,5 +1,5 @@
 
-  [1;32mC3RO[0m v0.7.0  [2mnew • exe[0m
+  [1;32mC3RO[0m v0.7.1  [2mnew • exe[0m
 
 [32m  ✓  [0mCreated demo (exe)
 
