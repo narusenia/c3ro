@@ -175,6 +175,7 @@ A workspace can hold members for one platform (a macOS backend) and members that
 - [x] `build -p here` does not run the recipe of a dependency of another member, and that dependency is in `c3ro.lock`
 - [x] A member with `"platforms": [ "plan9" ]` is skipped by `build` with a `Skipping` line, and `build -p` of it fails
 - [x] `build -p uses`, where uses has a path dependency on the member shared, rewrites a `project.json` of shared that lists a dependency for another platform
+- [x] `test` of every member, which skips the library member shared, packs `shared.c3l` from the `project.json` it has just written, so a member that uses shared builds
 
 ### Dependencies
 
