@@ -42,7 +42,7 @@ The files c3ro reads and writes are described in [configuration.md](configuratio
 
 | Option | Meaning |
 |--------|---------|
-| `-q`, `--quiet` | Print only errors and warnings (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`). Other c3c output is shown only when the command fails |
+| `-q`, `--quiet` | Print only errors and warnings (c3c's diagnostics, and lines of other tools such as the linker that contain `warning:`), and the `Test Result:` line of `test`. Other c3c output is shown only when the command fails |
 | `-v`, `--verbose` | Also print every command c3ro runs (`c3c`, `git`, recipe commands) and c3c's raw output |
 | `--strict` | Fail, instead of warning, when `c3c --version` differs from `"c3c"` in `c3ro.json` |
 | `--locked` | `build`, `check`, `run`, `test`, `package`, `tree`, `why`, `outdated`: fail when `c3ro.lock` does not match `c3ro.json` (or a recipe changed) instead of updating it |

@@ -73,7 +73,7 @@ fn void drain(LineCtx* ctx) @local
 		{
 			ctx.ui.diag(&item.diag, ctx.root);
 		}
-		else if (ctx.ui.verbosity == QUIET && !is_warning(item.raw))
+		else if (ctx.ui.verbosity == QUIET && !is_warning(item.raw) && !ui::strip_ansi(item.raw).trim().starts_with("Test Result:"))
 		{
 			ctx.held.push(item.raw.copy(mem));
 		}
