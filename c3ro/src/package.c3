@@ -135,7 +135,7 @@ fn int package_bundle(App* app, Scope* s, sz[] libs, String name) @local
 	}
 	List{BundleFile} items;
 	items.tinit();
-	String why = bundle::tmerge(parts.array_view(), name, p.version, &items);
+	String why = bundle::tmerge(parts.array_view(), name, p.version, &items, s.manifests[0].bundle_cflags.array_view());
 	if (why.len)
 	{
 		app.ui.error(string::tformat("cannot bundle %s: %s", lib, why));

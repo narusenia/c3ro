@@ -85,3 +85,18 @@ fn void what_cannot_be_merged_fails() @test => @pool()
 	Lib[] libs = { lib("a", `{ "c-sources": [ "a.c" ], "cflags": "-DA" }`), lib("b", `{ "c-sources": [ "b.c" ] }`) };
 	test::eq(merge(libs, &out), `a and b have C sources with different "cflags"`);
 }
+
+fn void bundle_cflags_go_to_the_targets_they_name() @test => @pool()
+{
+	List{BundleFile} out;
+	out.tinit();
+	Lib[] libs = { lib("a", `{ "targets": { "macos-aarch64": { }, "linux-x64": { } } }`) };
+	String[2][] flags = { { "macos", "-mmacosx-version-min=11.0" } };
+	test::eq(bundle::tmerge(libs, "top", "1.0", &out, flags), "");
+	String m = manifest_of(&out);
+	test::eq(m.contains(`"macos-aarch64": { "cflags": "-mmacosx-version-min=11.0" }`), true);
+	test::eq(m.contains(`"linux-x64": { }`), true);
+	String[2][] typo = { { "macoss", "-x" } };
+	test::eq(bundle::tmerge(libs, "top", "1.0", &out, typo), `"cflags" of "bundle" for "macoss" match no target of the bundle`);
+	test::eq(bundle::tmerge({ lib("a", `{ }`) }, "top", "1.0", &out, flags), `"cflags" of "bundle" need libraries that name their targets`);
+}

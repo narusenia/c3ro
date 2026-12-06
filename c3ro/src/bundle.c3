@@ -2,7 +2,7 @@
 module c3ro::bundle;
 import std::io, std::io::file, std::io::path, std::encoding::json, std::collections::object, std::collections::list;
 import std::compression::zip, std::sort;
-import c3ro::jsonw, c3ro::sys;
+import c3ro::jsonw, c3ro::sys, c3ro::manifest;
 
 <* The directory that holds every library's linked libraries in the bundle. *>
 const String LINK_DIR = "linked-libs";
@@ -108,9 +108,10 @@ fn bool has_c(Object* m) @local
 <*
  Merge `libs` (the chosen library first, then each library before the ones it needs) into the files of one
  library: each library below `<name>/`, every linked library below `linked-libs/`, and one manifest.json.
+ `os_cflags`: { OS or target, C flags } of the root's "bundle"."cflags", written to the targets they name.
  Returns why it cannot, or "". Temp memory.
 *>
-fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* out)
+fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* out, String[2][] os_cflags = { })
 {
 	List{String} names;
 	names.tinit();
@@ -252,6 +253,14 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 		for (sz i = targets.len(); i > 0; i--) if (!keys.contains(targets[i - 1])) targets.remove_at(i - 1);
 	}
 	if (!first && !targets.len()) return "the libraries have no target in common";
+	foreach (c : os_cflags)
+	{
+		// without "targets" the bundle supports every platform, and an OS cannot be listed as all of its targets
+		if (first) return "\"cflags\" of \"bundle\" need libraries that name their targets";
+		bool used;
+		foreach (t : targets) if (manifest::platforms_admit(c[0], t)) used = true;
+		if (!used) return string::tformat("\"cflags\" of \"bundle\" for \"%s\" match no target of the bundle", c[0]);
+	}
 	quicksort(targets.array_view(), fn int (String a, String b) => a.compare_to(b));
 
 	DString m = dstring::temp();
@@ -301,6 +310,10 @@ fn String tmerge(Lib[] libs, String provides, String version, List{BundleFile}* 
 			field(&e, "linked-libraries", t_libs.array_view(), " ");
 			field(&e, "link-args", t_args.array_view(), " ");
 			field(&e, "dependencies", t_deps.array_view(), " ");
+			List{String} t_flags;
+			t_flags.tinit();
+			foreach (c : os_cflags) if (manifest::platforms_admit(c[0], target)) t_flags.push(c[1]);
+			if (t_flags.len()) e.appendf(", \"cflags\": %s", jsonw::tquote(string::tjoin(t_flags.array_view(), " ")));
 			String body = e.str_view();
 			m.appendf("%s\n    %s: {%s }", i ? "," : "", jsonw::tquote(target), body.len ? body[1..] : "");
 		}
