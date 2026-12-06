@@ -23,3 +23,12 @@ fn void validates_module_names()
 	assert(!c3ro::valid_name("2lib"));
 	assert(!c3ro::valid_name("abcdefghijabcdefghijabcdefghijab"));
 }
+
+fn void llvm_triples_name_c3c_targets() @test => @pool()
+{
+	test::eq(toolchain::ttriple_target("x86_64-unknown-linux-gnu"), "linux-x64");
+	test::eq(toolchain::ttriple_target("aarch64-unknown-linux-gnu"), "linux-aarch64");
+	test::eq(toolchain::ttriple_target("arm64-apple-darwin25.6.0"), "macos-aarch64");
+	test::eq(toolchain::ttriple_target("x86_64-pc-windows-msvc"), "windows-x64");
+	test::eq(toolchain::ttriple_target("wasm32-unknown-unknown"), "");
+}

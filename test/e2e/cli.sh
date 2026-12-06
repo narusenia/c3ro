@@ -32,6 +32,22 @@ out=$("$c3ro" -q run -Os) || fail "run -Os"
 "$c3ro" -v test -O1 2>&1 | grep -q 'test.* -O1' || fail "-O1 not passed to c3c test"
 "$c3ro" -v test -- --test-show-output 2>&1 | grep -q 'c3c test --test-show-output' || fail "runner options not passed to c3c test"
 "$c3ro" fmt -O2 2>/dev/null && fail "-O2 accepted by fmt"
+
+# the host's target: passed to c3c when its default target is another one, and accepted by run and test
+case "$(uname -s)" in Darwin) host_os=macos ;; Linux) host_os=linux ;; *) host_os=windows ;; esac
+case "$(uname -m)" in arm64 | aarch64) host=$host_os-aarch64 ;; *) host=$host_os-x64 ;; esac
+"$c3ro" -v build 2>&1 | grep -q -- '--target' && fail "--target passed to a c3c that defaults to the host"
+[ "$("$c3ro" -q run --target "$host")" = "Hello from demo!" ] || fail "run --target $host"
+"$c3ro" -q test --target "$host" >/dev/null || fail "test --target $host"
+if [ "$host_os" != windows ]; then
+	other=x86_64-unknown-linux-gnu
+	[ "$host" = linux-x64 ] && other=aarch64-unknown-linux-gnu
+	real_c3c=$(command -v c3c)
+	printf '#!/bin/sh\nif [ "$1" = --version ]; then "%s" --version | sed "s/^LLVM default target:.*/LLVM default target: %s/"; else exec "%s" "$@"; fi\n' "$real_c3c" "$other" "$real_c3c" > "$work/c3c-other"
+	chmod +x "$work/c3c-other"
+	out=$(C3C="$work/c3c-other" "$c3ro" -v build 2>&1) || fail "build with a c3c for another default target: $out"
+	echo "$out" | grep -q -- "--target $host" || fail "--target $host not passed: $out"
+fi
 [ -z "$("$c3ro" -q build 2>&1)" ] || fail "-q build printed something"
 cp c3ro.json c3ro.json.bak
 sed -i.tmp 's|^{|{ "frob": 1,|' c3ro.json

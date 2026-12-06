@@ -81,9 +81,7 @@ fn String? tsha256_dir(String dir)
 }
 
 <* c3c's name of the host target: "macos-aarch64", "linux-x64", "windows-x64". *>
-fn String target_os() => env::DARWIN ? "macos" : env::LINUX ? "linux" : env::WIN32 ? "windows" : "unknown";
-fn String target_arch() => env::AARCH64 ? "aarch64" : env::X86_64 ? "x64" : "unknown";
-fn String ttarget() => string::tformat("%s-%s", target_os(), target_arch());
+fn String ttarget() => toolchain::thost();
 
 <* The library a recipe built before into `built`, if any. Temp memory. *>
 fn String? tcached(String built)

@@ -229,6 +229,8 @@ fn String? library_in(String dir, String* provides, bool fixed = false) @local
 	List{String} argv;
 	argv.tinit();
 	argv.push_all({ toolchain::tc3c(), "build", target, "--path", dir });
+	String host = toolchain::host_target_arg();
+	if (host.len) argv.push_all({ "--target", host });
 	// a workspace member with the root's "output" (REQ-WS-005)
 	String here = sys::tnormal(dir) ?? dir;
 	foreach (pkg : syncing)
@@ -1043,6 +1045,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 	clear_untrusted();
 	(void)untrusted_lock.init();
 	defer (void)untrusted_lock.destroy();
+	(void)toolchain::host_target_arg(); // before the jobs run in threads
 	Lock l;
 	defer l.free();
 	if (catch l.load(p.root))

@@ -93,6 +93,8 @@ fn String[] tc3c_argv(Project* p, String[] args)
 	argv.tinit();
 	argv.push(toolchain::tc3c());
 	argv.push_all(args);
+	String host = toolchain::host_target_arg();
+	if (host.len && !p.cross.len) argv.push_all({ "--target", host });
 	argv.push("--path");
 	argv.push(p.root);
 	if (p.out_abs.len)
@@ -178,6 +180,7 @@ fn bool check_c3c(App* app, Project* p)
 		c3c_missing(app);
 		return false;
 	}
+	(void)toolchain::host_target_arg(); // before members build in threads
 	defer have.free(mem);
 	if (p.c3c_version.len == 0 || p.c3c_version == have) return true;
 	String msg = string::tformat("c3c %s is in use, c3ro.json expects %s", have, p.c3c_version);

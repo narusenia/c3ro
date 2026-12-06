@@ -73,6 +73,64 @@ fn String? version()
 	return C3C_NOT_FOUND~;
 }
 
+<* c3c's name of the host target: "macos-aarch64", "linux-x64", "windows-x64". Temp memory. *>
+fn String thost()
+{
+	String os = env::DARWIN ? "macos" : env::LINUX ? "linux" : env::WIN32 ? "windows" : "unknown";
+	String arch = env::AARCH64 ? "aarch64" : env::X86_64 ? "x64" : "unknown";
+	return string::tformat("%s-%s", os, arch);
+}
+
+<* c3c's name for an LLVM triple ("x86_64-unknown-linux-gnu" is "linux-x64"), or "" when it has none. Temp memory. *>
+fn String ttriple_target(String triple)
+{
+	String arch = triple[:triple.index_of("-") ?? triple.len];
+	switch (arch)
+	{
+		case "x86_64":
+		case "amd64":
+			arch = "x64";
+		case "aarch64":
+		case "arm64":
+			arch = "aarch64";
+		default:
+			return "";
+	}
+	String os = triple.contains("darwin") || triple.contains("apple") ? "macos"
+		: triple.contains("linux") ? "linux"
+		: triple.contains("windows") || triple.contains("mingw") ? "windows"
+		: "";
+	return os.len ? string::tformat("%s-%s", os, arch) : "";
+}
+
+bool host_checked @local;
+String host_arg @local;
+
+<*
+ The host target when c3c's default target is another one, else "". A c3c binary for linux-aarch64 can
+ default to linux-x64; c3ro then passes `--target <host>`, as recipes build for the host. Call it first
+ from one thread (check_c3c, sync_all): the answer is kept without a lock.
+*>
+fn String host_target_arg()
+{
+	if (host_checked) return host_arg;
+	host_checked = true;
+	@pool()
+	{
+		char[4096] buf;
+		String? out = process::run_capture_stdout(&buf, targv({ tc3c(), "--version" }), INHERIT_ENV);
+		if (catch out) return "";
+		foreach (line : out.tsplit("\n"))
+		{
+			if (!line.starts_with("LLVM default target:")) continue;
+			String def = ttriple_target(line["LLVM default target:".len..].trim());
+			String host = thost();
+			if (def.len && def != host && !host.contains("unknown")) host_arg = host.copy(mem);
+		}
+	};
+	return host_arg;
+}
+
 alias LineFn = fn void(void* ctx, String line);
 
 <* Run `argv` with stderr merged into stdout and call `on_line` for each line. Returns the exit code. *>

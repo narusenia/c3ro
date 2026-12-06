@@ -1,5 +1,5 @@
 module c3ro;
-import std::io, std::os::env, std::collections::list, cubiq, c3ro::ui, c3ro::lua, c3ro::sys;
+import std::io, std::os::env, std::collections::list, cubiq, c3ro::ui, c3ro::lua, c3ro::sys, c3ro::recipe;
 
 const String HELP = `
   Usage: c3ro <command> [options]
@@ -233,6 +233,8 @@ fn int main(String[] args)
 	}
 	String cmd = words[0];
 	String arg = words.len() > 1 ? words[1] : "";
+	// the host's own target is not a cross build, so it builds into <output>/ and can run or test
+	if (app.target == recipe::ttarget()) app.target = "";
 	if (app.target.len && cmd != "build" && cmd != "check")
 	{
 		app.ui.error(string::tformat("--target works with build and check only, not %s", cmd));
