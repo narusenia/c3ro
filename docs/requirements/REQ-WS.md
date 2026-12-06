@@ -51,7 +51,7 @@ A `c3ro.json` with a `workspace` key makes its directory a workspace root:
 - `c3ro.lock` and `.c3ro/` exist only at the root. `requested-by` names the member that asked
 - Each member's `project.json` gets the root's `.c3ro/deps` as a relative path (for example `../../.c3ro/deps`) in `dependency-search-paths`, replacing its own `.c3ro/deps`, and only its own dependencies (direct and transitive) in `dependencies`
 - Members depend on each other with ordinary path dependencies (`c3ro add ../../libs/core`); there is no special syntax. Path dependencies inside the root are recorded in the lock relative to the root
-- `overrides`, `c3c`, `fetch-url`, `cc` and `fmt` are read from the root's `c3ro.json` only. In a member they are ignored with a warning (for `c3c`, only when it differs from the root's). Members created by `new` get no `c3c`
+- `overrides`, `c3c`, `fetch-url`, `cc`, `fmt`, `recipes` and `bundle` are read from the root's `c3ro.json` only. In a member they are ignored with a warning (for `c3c`, only when it differs from the root's). Members created by `new` get no `c3c`
 - Recipes in `recipes/<name>.lua` are looked up at the root only; a `recipes/` directory in a member gets a warning. The `build` key and a dependency's own `c3ro.build.lua` work as before
 - A member's own `c3ro.lock` and `.c3ro/` are left alone and unused, with a warning that they can be deleted
 

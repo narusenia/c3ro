@@ -102,7 +102,7 @@ An object of [c3fmt](https://github.com/lmichaudel/c3fmt)'s settings with string
 - A member's name is its directory's name, and must be unique. Members depend on each other with path dependencies (`c3ro add ../../libs/core`)
 - The root may also be a package itself (with a `project.json`), or hold only the workspace
 - `c3ro.lock` and `.c3ro/` exist only at the root, and every library has one version in the whole workspace
-- `overrides`, `c3c`, `fetch-url`, `cc`, `fmt` and `recipes/` are read at the root only; in a member they are ignored with a warning
+- `overrides`, `c3c`, `fetch-url`, `cc`, `fmt`, `recipes`, `bundle` and `recipes/` are read at the root only; in a member they are ignored with a warning
 - Workspaces do not nest
 
 ## project.json

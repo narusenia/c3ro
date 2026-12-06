@@ -114,10 +114,10 @@ Without `--target`, c3ro builds for the host. When c3c's default target is anoth
 ## test
 
 ```text
-c3ro test [target] [-O<level>] [--locked] [-- runner options]
+c3ro test [target] [-O<level>] [--target <host>] [--locked] [-- runner options]
 ```
 
-Builds and runs the test targets with `c3c test`, or only `target`; the exit code is 1 when a test fails. In a workspace, `test <target>` tests the members that have that target. Options after `--` go to c3c's test runner, such as `--test-show-output` (show what tests print) or `--test-filter <name>`. In a workspace, members with only source-lib targets are skipped.
+Builds and runs the test targets with `c3c test`, or only `target`; the exit code is 1 when a test fails. In a workspace, `test <target>` tests the members that have that target. Options after `--` go to c3c's test runner, such as `--test-show-output` (show what tests print) or `--test-filter <name>`. In a workspace, members with only source-lib targets are skipped. `--target` is refused unless it names the host.
 
 ## clean
 
