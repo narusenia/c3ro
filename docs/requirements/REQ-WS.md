@@ -153,3 +153,28 @@ Several members are built and tested in parallel, up to `-j <n>` at once (defaul
 ### Dependencies
 
 - REQ-WS-001, REQ-WS-003
+
+## REQ-WS-006: Building only what the command builds
+
+| Item | Value |
+|------|-------|
+| ID | REQ-WS-006 |
+| Priority | Should |
+| Status | Draft |
+
+### Description
+
+A workspace can hold members for one platform (a macOS backend) and members that need costly dependencies (an SDL3 recipe). `build`, `check`, `run`, `test` and `package` build only the dependencies of what they chose, and leave out members for other platforms.
+
+- `"platforms": [ "macos" ]` in a member's `c3ro.json` names the OSes or targets (`linux-x64`) it is for, as `"platforms"` of a dependency does (REQ-DEP-013). On another target those commands leave it out with a `Skipping` line, and `-p` naming it fails. Other commands (`add`, `fetch`, `tree`, ...) still work on it. In the root's own `c3ro.json` the key is ignored with a warning
+- The dependencies of packages a command does not build (not chosen with `-p` or `--exclude`, or for other platforms) are resolved and locked as before, so `c3ro.lock` stays the same, but not fetched beyond what locking needs, not built by recipes and not asked about for trust. Their `project.json` and links in `.c3ro/deps` are left as they are
+- A library that a built package and an idle one both need is built: the packages that build are resolved first
+
+### Acceptance criteria
+
+- [x] `build -p here` does not run the recipe of a dependency of another member, and that dependency is in `c3ro.lock`
+- [x] A member with `"platforms": [ "plan9" ]` is skipped by `build` with a `Skipping` line, and `build -p` of it fails
+
+### Dependencies
+
+- REQ-WS-002, REQ-WS-003, REQ-DEP-013

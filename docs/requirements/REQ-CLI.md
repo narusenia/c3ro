@@ -212,6 +212,7 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 - `<version>` is `"version"` of the member's `project.json`; a library without one fails before anything is built
 - Dependencies are not bundled: c3c lists their names in the `.c3l`'s `manifest.json`, and libraries of the same workspace are packaged next to it
 - `--bundle` instead packs one library and every library it needs into `dist/bundle/<name>.c3l` (ADR-0019); `<name>` is the target's name or `--name`. A module may span libraries, as without a bundle. A clash (a linked library file in two libraries, C sources with different `cflags`, no common target, a key that cannot be merged) fails
+- `"bundle": { "cflags": { "<OS or target>": "<flags>" } }` in the root's `c3ro.json` adds C flags to the bundle's targets of that OS or name (such as `-mmacosx-version-min` for macOS only). The bundled libraries must name their targets, and a key that matches none of them fails
 - `dist/` is in the `.gitignore` that `new` writes
 
 ### Acceptance criteria
@@ -221,6 +222,7 @@ c3ro parses c3c's normal output (not `--lsp`, which stops before code generation
 - [x] A library without `"version"` fails
 - [x] `package --bundle -p ui` in a workspace where ui needs a sibling member and a recipe-built C library writes `dist/bundle/ui.c3l`, and plain c3c builds and runs a program with only that file
 - [x] `--bundle` with two libraries fails and asks for `-p`; a module in two libraries is bundled and builds with plain c3c
+- [x] `"bundle": { "cflags": { "macos": ... } }` puts the flags in the bundle's macOS targets only
 
 ### Dependencies
 

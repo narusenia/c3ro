@@ -43,6 +43,8 @@ Every key is optional; a project without `c3ro.json` has no dependencies. An unk
 | `fmt` | c3fmt settings for `c3ro fmt` ([below](#fmt)) |
 | `recipes` | Whether recipes of dependencies run: `{ "policy": "ask" \| "allow" \| "deny", "trusted": { "<dependency>": "<sha256>" } }` ([recipes.md](recipes.md#trusting-recipes-of-dependencies)). Root only |
 | `tasks` | Commands for `c3ro x` ([below](#tasks)) |
+| `platforms` | In a workspace member: the OSes or targets it is for, such as `[ "macos" ]` or `[ "linux-x64" ]`. Elsewhere `build`, `check`, `run`, `test` and `package` skip it, and its dependencies are locked but not built |
+| `bundle` | `{ "cflags": { "<OS or target>": "<flags>" } }`: C flags that `package --bundle` adds to the bundle's targets of that OS or name, such as `{ "macos": "-mmacosx-version-min=11.0" }`. Root only |
 | `workspace` | Makes the directory a workspace root ([below](#workspace)) |
 
 ### dependencies

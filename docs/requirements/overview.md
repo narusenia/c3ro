@@ -67,6 +67,7 @@ Not planned:
 | REQ-WS-003 | Commands in a workspace | Should | Draft |
 | REQ-WS-004 | Creating workspaces and members | Should | Draft |
 | REQ-WS-005 | Output at the workspace root | Could | Draft |
+| REQ-WS-006 | Building only what the command builds | Should | Draft |
 | REQ-LUA-001 | Embedded Lua 5.4 | Must | Draft |
 | REQ-LUA-002 | Recipe discovery | Must | Draft |
 | REQ-LUA-003 | Recipe API and result | Must | Draft |

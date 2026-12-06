@@ -148,7 +148,7 @@ c3ro package --bundle [-p <member>] [--name <name>] [--locked]
 
 Builds every source-lib target and copies it to `dist/<name>-<version>.c3l` at the project or workspace root, for a release page or for users of c3c alone. `<version>` is `"version"` of `project.json`; a library without one fails. Dependencies are not bundled: c3c names them in the `.c3l`'s `manifest.json`. In a workspace, members without a source-lib target are skipped.
 
-With `--bundle`, it packs one library and every library it needs (members, git, registry and recipe-built libraries, as `c3ro.lock` records them) into `dist/bundle/<name>.c3l`. A user of c3c alone then lists one library and keeps the file name as it is. In a workspace with more than one library, pick it with `-p`.
+With `--bundle`, it packs one library and every library it needs (members, git, registry and recipe-built libraries, as `c3ro.lock` records them) into `dist/bundle/<name>.c3l`. A user of c3c alone then lists one library and keeps the file name as it is. In a workspace with more than one library, pick it with `-p`. C flags for one OS or target go in `"bundle": { "cflags": { "macos": "..." } }` of the root's `c3ro.json`.
 
 | Option | Meaning |
 |--------|---------|
@@ -290,6 +290,8 @@ Which members a command works on:
 - `-p <member>`: that member, from anywhere in the workspace; `--workspace`: every member
 
 Members are built in parallel (`-j`), each after the members it depends on through path dependencies. `build` first builds the library members (with a source-lib target) one at a time, since c3c reads every library in `.c3ro/deps` while another member builds. The first failure stops the members that have not started, unless `--keep-going`. `add` and `remove` edit one package's `c3ro.json` (at a root without a package of its own they need `-p`); `fetch` and `update` always resolve the whole workspace.
+
+`build`, `check`, `run`, `test` and `package` build only the dependencies of the members they work on: the others' dependencies stay in `c3ro.lock` but are not built, so `build -p flex` does not build a recipe that only another member needs. A member whose `c3ro.json` has `"platforms"` not naming the target (such as `[ "macos" ]` on Linux) is left out of them with a `Skipping` line ([configuration.md](configuration.md#c3rojson)).
 
 ## Several c3ro processes
 
