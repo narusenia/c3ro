@@ -825,6 +825,14 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		bool idle = parent >= 0 ? self.nodes[parent].idle : self.idle;
 		self.nodes.push({ .dep = d, .parent = parent, .depth = depth, .repeat = first >= 0, .owner = self.owner, .skip = skip, .idle = idle });
 		sz me = self.nodes.len() - 1;
+		// the name was reached first for another platform only: this request, for this one, resolves it instead,
+		// so the result does not depend on the order c3ro walks the graph in
+		if (first >= 0 && self.nodes[first].skip && !skip && same_request(&self.nodes[first].dep, &self.nodes[me].dep))
+		{
+			self.nodes[first].repeat = true;
+			self.nodes[me].repeat = false;
+			first = -1;
+		}
 		if (first >= 0)
 		{
 			if (!same_request(&self.nodes[first].dep, &self.nodes[me].dep))
