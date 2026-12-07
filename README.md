@@ -12,7 +12,7 @@ A project and package manager for [C3](https://c3-lang.org), written in C3.
 
 <img src="docs/images/add-run.png" alt="c3ro add ../mathx, then c3ro run" width="520">
 
-Status: v0.7.2, workspace fixes on v0.7.0 ([release notes](https://github.com/NaruseNia/c3ro/releases/tag/v0.7.2)); macOS, Linux and Windows x64. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
+Status: v0.7.3, workspace fixes on v0.7.0 ([release notes](https://github.com/NaruseNia/c3ro/releases/tag/v0.7.3)); macOS, Linux and Windows x64. See [docs/requirements/overview.md](docs/requirements/overview.md) and [docs/implementation/roadmap.md](docs/implementation/roadmap.md).
 
 ## Output
 
