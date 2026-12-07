@@ -346,13 +346,14 @@ A dependency entry may carry `"platforms": [ ... ]`: OS names (`macos`, `linux`,
 - A dependency that does not apply is resolved as usual (git fetched and checked out, registry file downloaded) and recorded in `c3ro.lock`, so the lock file is the same on every machine and `--locked` passes everywhere. It is not built by its recipe, not linked in `.c3ro/deps` and not listed in `project.json`; its recipe checksum in the lock is kept as recorded by a machine where it applies. The libraries it asks for are treated the same way
 - A path dependency that does not apply need not exist
 - The status line says `(not for this target)`
-- Limitation: when a library is asked for first by a dependency that does not apply and then by one that does, it is not built
+- A library asked for both by a dependency that does not apply and by one that does is built, linked and listed, whichever request c3ro reaches first
 
 ### Acceptance criteria
 
 - [x] With a git dependency for `beos` and one for the host OS, `build` locks both and links and lists only the host's; `--locked` passes
 - [x] A path dependency for `beos-x64` that does not exist does not fail
 - [x] `"platforms"` that is not a list fails with a message
+- [x] In a workspace, a library asked for by an earlier member only for `plan9` and by a later member for every OS is linked and listed in the later member's `project.json`
 
 ### Dependencies
 
