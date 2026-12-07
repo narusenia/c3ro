@@ -331,4 +331,12 @@ printf '{\n  "dependencies": { "shared": { "path": "../shared" } }\n}\n' > consu
 printf '{ "langrev": "1", "version": "0.1.0", "sources": [ "src/**" ], "output": "build", "dependency-search-paths": [ "../.c3ro/deps" ], "dependencies": [ "ghost" ], "targets": { "shared": { "type": "source-lib" } } }\n' > shared/project.json
 out=$("$c3ro" test --exclude heavy 2>&1) || fail "a test of every member with a project.json for another platform: $out"
 unzip -p shared/build/shared.c3l manifest.json | grep -q ghost && fail "shared.c3l was packed from the old project.json"
+# a library reached first through a request for another platform is still built and listed for a member that needs it here
+for m in early late vk; do "$c3ro" -q new $m --kind source-lib --vcs none || fail "new $m"; done
+printf '{\n  "dependencies": { "vk": { "path": "../vk", "platforms": [ "plan9" ] } }\n}\n' > early/c3ro.json
+printf '{\n  "dependencies": { "vk": { "path": "../vk" } }\n}\n' > late/c3ro.json
+out=$("$c3ro" build --exclude heavy 2>&1) || fail "build with a library asked for first for another platform: $out"
+grep -q '"vk"' late/project.json || fail "a dependency asked for first for another platform was left out: $(cat late/project.json)"
+grep -q '"vk"' early/project.json && fail "a dependency for another platform was listed: $(cat early/project.json)"
+[ -e .c3ro/deps/vk.c3l ] || fail "a dependency asked for first for another platform was not linked"
 echo "workspace e2e ok"
