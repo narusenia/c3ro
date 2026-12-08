@@ -35,7 +35,7 @@ Each stage leaves c3ro usable.
 - v0.7.1 on 2026-12-06: a member that the members a build command chose use through a path dependency gets its `project.json` written for the target, so `build -p hello` on Linux no longer fails on a `project.json` written on macOS.
 - v0.7.2 on 2026-12-06: a member's library packed as a path dependency is packed again once its `project.json` is rewritten in the same sync, so `test` of a whole workspace on Linux no longer fails on a `project.json` written on macOS.
 - v0.7.3 on 2026-12-08: a library asked for first by a dependency for another platform and then by one for this target is built, linked and listed, whatever order the workspace is walked in (issue #1).
-- Unreleased: a workspace member reached by git or path is packed with the dependencies its `c3ro.json` asks for on the target being built, not those of the `project.json` committed on another platform (issue #2).
+- v0.7.4 on 2026-12-08: a workspace member reached by git or path is packed with the dependencies its `c3ro.json` asks for on the target being built, not those of the `project.json` committed on another platform (issue #2).
 
 - M1 comes first so cubiq's look is refined in daily use before dependencies arrive.
 - Lua (M4) comes after the registry: the C binding is the heaviest part and benefits from a settled base.
