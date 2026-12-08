@@ -59,7 +59,7 @@ The key is the library's name as c3c sees it (`provides` of the `.c3l`). Each en
 
 `"build": "<file.lua>"` (git and path) names a recipe that builds the library ([recipes.md](recipes.md)). Without a recipe, a git dependency must be an unpacked `.c3l` (with `manifest.json`) or a project with a source-lib target.
 
-`"platforms": [ "windows", "linux-x64" ]` limits a dependency to these OSes (`macos`, `linux`, `windows`) or targets (`macos-aarch64`, `linux-x64`, …), matched against the host or `build --target`. Elsewhere it is still resolved and recorded in `c3ro.lock`, so every machine writes the same lock file, but it is not built, linked or listed in `project.json`, and neither are the libraries it alone asks for. A path for another platform need not exist.
+`"platforms": [ "windows", "linux-x64" ]` limits a dependency to these OSes (`macos`, `linux`, `windows`) or targets (`macos-aarch64`, `linux-x64`, …), matched against the host or `build --target`. Elsewhere it is still resolved and recorded in `c3ro.lock`, so every machine writes the same lock file, but it is not built, linked or listed in `project.json`, and neither are the libraries it alone asks for. A path for another platform need not exist. A dependency's `.c3l` lists the dependencies its `c3ro.json` asks for on the target being built, even when the `project.json` committed in it was written on another platform.
 
 Versions are exact: there are no ranges. A dependency's own `c3ro.json` brings its dependencies; when two requests for one name differ, c3ro shows the tree with the conflicting requests, and an entry in `overrides` settles it.
 

@@ -347,6 +347,7 @@ A dependency entry may carry `"platforms": [ ... ]`: OS names (`macos`, `linux`,
 - A path dependency that does not apply need not exist
 - The status line says `(not for this target)`
 - A library asked for both by a dependency that does not apply and by one that does is built, linked and listed, whichever request c3ro reaches first
+- A dependency packed from its own `project.json` (a workspace member reached by git or path, REQ-DEP-010, or any library with a `c3ro.json`) gets in its `.c3l` the dependencies its `c3ro.json` asks for on this target, whatever the committed `project.json` lists for the platform it was written on. Names its `project.json` lists that c3ro does not resolve were written by hand and stay. c3ro writes the corrected `.c3l` beside the packed one as `<name>.<target>.c3l` and links that one; the dependency's `project.json` is not changed
 
 ### Acceptance criteria
 
@@ -354,6 +355,7 @@ A dependency entry may carry `"platforms": [ ... ]`: OS names (`macos`, `linux`,
 - [x] A path dependency for `beos-x64` that does not exist does not fail
 - [x] `"platforms"` that is not a list fails with a message
 - [x] In a workspace, a library asked for by an earlier member only for `plan9` and by a later member for every OS is linked and listed in the later member's `project.json`
+- [x] A member of a git workspace whose `c3ro.json` asks for one library on the host OS and another on a second OS, and whose committed `project.json` lists the second one, builds and runs; its `.c3l` lists the host's library, and after `check --target` for the second OS the second one
 
 ### Dependencies
 
