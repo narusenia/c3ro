@@ -244,6 +244,34 @@ printf 'module user3;\nimport std::io, alpha;\nfn void main() => io::printfn("%%
 [ "$("$c3ro" -q run)" = "6" ] || fail "update alpha left beta on the old commit"
 [ "$(grep -o '"commit": "[0-9a-f]*"' c3ro.lock | sort -u | wc -l | tr -d ' ')" = 1 ] || fail "alpha and beta on two commits: $(cat c3ro.lock)"
 "$c3ro" -q update beta || fail "update of a dependency of a dependency"
+# a member reached by git is packed with what its c3ro.json asks for on the target built,
+# not with the dependencies of a project.json committed on another platform
+cd "$work"
+case "$(uname -s)" in Darwin) os=macos other_os=linux ;; Linux) os=linux other_os=macos ;; *) os=windows other_os=linux ;; esac
+"$c3ro" -q new multi --kind workspace --vcs none
+cd multi
+for m in ui here there; do "$c3ro" -q new libs/$m --kind source-lib --vcs none || fail "new libs/$m"; done
+printf '{\n  "dependencies": {\n    "here": { "path": "../here", "platforms": [ "%s" ] },\n    "there": { "path": "../there", "platforms": [ "%s" ] }\n  }\n}\n' "$os" "$other_os" > libs/ui/c3ro.json
+printf '{ "langrev": "1", "version": "0.1.0", "sources": [ "src/**" ], "output": "build", "dependency-search-paths": [ "../../.c3ro/deps" ], "dependencies": [ "there" ], "targets": { "ui": { "type": "source-lib" } } }\n' > libs/ui/project.json
+printf 'module here;\nfn int n() => 5;\n' > libs/here/src/here.c3
+printf 'module there;\nfn int n() => 7;\n' > libs/there/src/there.c3
+# ui does not import them, so it compiles for either target
+printf 'module ui;\nfn int n() => 6;\n' > libs/ui/src/ui.c3
+printf '.c3ro/\nbuild/\n' > .gitignore
+git init -q -b main && git add -A && git commit -qm v1 && git tag v1
+cd "$work"
+"$c3ro" -q new mui --vcs none
+cd mui
+printf 'module mui;\nimport std::io, ui;\nfn void main() => io::printfn("%%d", ui::n());\n' > src/main.c3
+out=$("$c3ro" add "file:///${work#/}/multi@v1" --name ui 2>&1) || fail "add a member whose project.json is for another platform: $out"
+[ "$("$c3ro" -q run)" = "6" ] || fail "run with a member whose project.json is for another platform"
+manifest=$(unzip -p .c3ro/deps/ui.c3l manifest.json)
+echo "$manifest" | grep -q '"here"' && ! echo "$manifest" | grep -q '"there"' || fail "ui.c3l for this platform: $manifest"
+# a cross build gets the other target's list; the one for this target stays as it was
+"$c3ro" -q check --target "$other_os-x64" || fail "check --target $other_os-x64"
+manifest=$(unzip -p .c3ro/deps/ui.c3l manifest.json)
+echo "$manifest" | grep -q '"there"' && ! echo "$manifest" | grep -q '"here"' || fail "ui.c3l for $other_os: $manifest"
+[ "$("$c3ro" -q run)" = "6" ] || fail "run after a cross check"
 
 # REQ-CLI-007: package puts every library member into dist/ at the root, named by version
 cd "$work/pub"

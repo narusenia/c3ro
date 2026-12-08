@@ -1,7 +1,7 @@
 <* Resolving and materializing dependencies (REQ-DEP-002, 003, 005, 006, 008). *>
 module c3ro;
 import std::io, std::thread, std::math, std::sort, std::io::file, std::io::path, std::encoding::json, std::encoding::hex, std::hash::sha256, std::collections::object, std::collections::list, std::compression::zip;
-import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys, c3ro::workspace;
+import cubiq, c3ro::ui, c3ro::recipe, c3ro::project, c3ro::toolchain, c3ro::manifest, c3ro::lock, c3ro::projedit, c3ro::jsonw, c3ro::sys, c3ro::workspace, c3ro::bundle;
 
 excuse DEP_FAILED;
 
@@ -251,14 +251,20 @@ fn String? library_in(String dir, String* provides, bool fixed = false, String c
 	return lib;
 }
 
-<* "provides" of the manifest in the packed .c3l `file`. Temp memory. *>
-fn String? tc3l_provides(String file) @local
+<* The manifest.json in the packed .c3l `file`. Temp memory. *>
+fn String? tc3l_manifest(String file) @local
 {
 	ZipArchive? z = zip::open(tmem, file);
 	if (catch z) return fail_dep(string::tformat("%s is not a .c3l (zip) file", file))~;
 	defer (void)z.close();
 	char[] data = z.read_file_all(tmem, "manifest.json") ?? fail_dep(string::tformat("%s has no manifest.json", file))~!;
-	Object* o = json::tparse((String)data) ?? fail_dep(string::tformat("the manifest.json of %s is not valid JSON", file))~!;
+	return (String)data;
+}
+
+<* "provides" of the manifest in the packed .c3l `file`. Temp memory. *>
+fn String? tc3l_provides(String file) @local
+{
+	Object* o = json::tparse(tc3l_manifest(file)!) ?? fail_dep(string::tformat("the manifest.json of %s is not valid JSON", file))~!;
 	return (o.get_string("provides") ?? fail_dep(string::tformat("the manifest.json of %s has no \"provides\"", file))~!).tcopy();
 }
 
@@ -616,6 +622,7 @@ struct Node
 	Dep dep; // heap copy, after overrides
 	String commit; // heap: what it resolved to
 	String recipe; // heap: sha256 of the recipe that built it, or ""
+	String dir; // heap: the directory the library came from, or ""
 	sz parent; // index in Resolver.nodes; -1: asked for by c3ro.json
 	String owner; // the package whose c3ro.json led here: "(root)" or a member's name; borrowed
 	int depth;
@@ -647,6 +654,7 @@ fn void Resolver.free(&self)
 		n.dep.free();
 		n.commit.free(mem);
 		n.recipe.free(mem);
+		n.dir.free(mem);
 	}
 	self.nodes.free();
 }
@@ -882,6 +890,7 @@ fn bool Resolver.visit(&self, Dep*[] reqs, sz parent, int depth, String base)
 		Node* n = &self.nodes[j.node];
 		n.commit = j.commit.copy(mem);
 		n.recipe = j.recipe.copy(mem);
+		n.dir = j.dir.copy(mem);
 		if (depth == 0 && !j.overridden)
 		{
 			// the library's own name, the default branch: c3ro.json is saved with them, a path as it was written
@@ -1228,6 +1237,7 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 			break;
 		}
 	}
+	if (!r.fix_packed()) return false;
 	if (mode != FROZEN)
 	{
 		String lock_path = p.root.tconcat("/c3ro.lock");
@@ -1251,6 +1261,67 @@ fn bool sync_all(App* app, Project* p, Manifest* settings, Pkg[] pkgs, SyncMode 
 		}
 	}
 	return true;
+}
+
+<*
+ REQ-DEP-010: a library packed from a project.json that c3ro did not write for this target (a dependency's, such
+ as a workspace member reached by git) lists in its .c3l what its c3ro.json asks for here. The corrected .c3l
+ goes beside the packed one, named by target: other projects, building for other targets, may read that one.
+*>
+fn bool Resolver.fix_packed(&self)
+{
+	String target = self.p.ttarget();
+	foreach (i, n : self.nodes)
+	{
+		if (n.repeat || n.skip || n.idle || n.recipe.len || !n.dir.len) continue;
+		if (!file::is_file(n.dir.tconcat("/c3ro.json")) || !file::is_file(n.dir.tconcat("/project.json"))) continue;
+		if (file::is_file(n.dir.tconcat("/manifest.json"))) continue;
+		dep_error = "";
+		if (catch self.fix_one(i, n, target))
+		{
+			self.app.ui.error(string::tformat("%s: %s", n.dep.name, dep_error.len ? dep_error : "cannot rewrite the manifest of its .c3l"));
+			return false;
+		}
+	}
+	return true;
+}
+
+fn void? Resolver.fix_one(&self, sz i, Node n, String target)
+{
+	String provides;
+	// already packed by materialize: this finds it again without building it
+	String lib = library_in(n.dir, &provides, true, self.p.cross)!;
+	String text = tc3l_manifest(lib)!;
+	Object* o = json::tparse(text) ?? fail_dep(string::tformat("the manifest.json of %s is not valid JSON", lib))~!;
+	List{String} want;
+	want.tinit();
+	// names c3ro does not resolve were written by hand and stay, as in update_project_json
+	foreach (d : bundle::tstrings(o, "dependencies"))
+	{
+		bool ours;
+		foreach (m : self.nodes) if (m.dep.name == d) ours = true;
+		if (!ours && !want.contains(d)) want.push(d);
+	}
+	List{String} own;
+	own.tinit();
+	foreach (c : self.nodes) if (c.parent == (sz)i && !c.skip) self.reach(c.dep.name, &own);
+	quicksort(own.array_view(), fn int (String a, String b) => a.compare_to(b));
+	foreach (d : own) if (!want.contains(d)) want.push(d);
+	String[] listed = bundle::tstrings(o, "dependencies");
+	bool same = listed.len == want.len();
+	foreach (d : listed) if (!want.contains(d)) same = false;
+	if (same) return;
+	String fixed = projedit::tset(text, "dependencies", jsonw::tarray(want.array_view())) ?? fail_dep("its manifest.json is not a JSON object")~!;
+	String out = string::tformat("%s.%s.c3l", lib[:lib.len - 4], target);
+	// a git checkout never changes: a copy for this target with this manifest is already right
+	if (n.dep.source != GIT || !file::is_file(out) || (tc3l_manifest(out) ?? "") != fixed)
+	{
+		Lib packed = bundle::tload(provides, lib) ?? fail_dep(string::tformat("cannot read %s", lib))~!;
+		packed.files.push({ "manifest.json", fixed });
+		bundle::save(out, packed.files.array_view()) ?? fail_dep(string::tformat("cannot write %s", out))~!;
+	}
+	sys::relink(out, string::tformat("%s/%s/%s.c3l", self.p.root, DEPS_DIR, n.dep.name)) ?? fail_dep("cannot create the link in .c3ro/deps")~!;
+	mark_used(out);
 }
 
 <* `name` and every name it leads to, once each. *>
